@@ -187,7 +187,7 @@ how to build. Usage: [README.md](README.md). English only.
   `zmk-vfx-lantern`, never the old `zmk-lantern` (canon t-g1p7, 2026-11-09;
   a rename moves all four together, canon's `build-zmk.sh --module` matches
   the module.yml name against its west project).
-- Tasks: on canon's board for now (`furrow list -r canon`, epic e-exg9).
+- Tasks: on canon's board for now (epic e-exg9).
 - README is written for a consumer, in the order a consumer reads it (the
   least, then the options, then what it does): no canon task ids, dates or
   history there (canon t-41g7); they live here. canon is named only in its
@@ -954,7 +954,7 @@ how to build. Usage: [README.md](README.md). English only.
   `glyph hook install` and `bash ../.github/scripts/picture-ban-check.sh --install-hook`
   (the picture ban's pre-commit hook, from the hub's clone beside this one; it
   fails a commit when that clone has moved, and says how to reinstall) once per
-  clone. PR bodies end with the `SetStatus-task:` line.
+  clone.
 - Public repository on free Actions minutes: PR gates are deterministic checks
   only; never add a workflow that calls a paid API. `picture-ban` (the hub's
   reusable, caller `.github/workflows/picture-ban.yml`; canon t-gm39,
