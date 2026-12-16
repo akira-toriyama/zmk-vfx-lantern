@@ -965,6 +965,6 @@ how to build. Usage: [README.md](README.md). English only.
   enters this public tree (the repository tracks no binary).
 - Fleet-managed, never edited here (fleet-sync in akira-toriyama/.github
   overwrites them from its `fleet/`):
-  `.github/workflows/{actionlint,commit-lint,repo-policy,taplo,task-status,version-preview,zizmor}.yml`,
+  `.github/workflows/{actionlint,commit-lint,repo-policy,taplo,task-lane,version-preview,zizmor}.yml`,
   `.github/zizmor.yml`, `.github/dependabot.yml`, `docs/commit-convention.md`.
   `glyph.toml` came from `glyph init --gemoji`: edit it, never regenerate it.
