@@ -1,8 +1,9 @@
 name: Assign PR
 
-# Assign every opened pull request to the maintainer, except one from a fork
-# and one Dependabot opens: `permissions` cannot give their GITHUB_TOKEN write
-# access, so the step would fail. Those two stay unassigned.
+# Assign every opened pull request to the maintainer, except one from a fork:
+# `permissions` cannot give its GITHUB_TOKEN write access, so the step would fail.
+# Dependabot's are skipped too: fleet-automerge in akira-toriyama/.github merges
+# the ones below a major, with nobody assigned.
 on:
   pull_request:
     types: [opened, reopened]
