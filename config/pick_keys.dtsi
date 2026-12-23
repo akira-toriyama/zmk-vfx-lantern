@@ -1,10 +1,10 @@
-// A check that the picks' behaviors bind as keys do (canon t-rgp5): a macro
-// never bound to a key, whose bindings the build checks against the nodes'
-// #binding-cells, so that `&effect <mask> <colour>` (the thin ring in red),
-// `&effect_next`, `&intro <mask> 0` (the star waves) and `&tempo <mask> 0`
-// (the tempo on) compile as a consumer's keymap would write them (README,
-// "Without a host"). The stock keymaps of this check build bind none of
-// them; the macro is never invoked.
+// A check that the picks' behaviors bind as keys do: a macro never bound to a
+// key, whose bindings the build checks against the nodes' #binding-cells, so
+// that `&effect <mask> <colour>` (the thin ring in red), `&effect_next`,
+// `&intro <mask> 0` (the star waves) and `&tempo <mask> 0` (the tempo on)
+// compile as a consumer's keymap would write them (README, "Without a
+// host"). The stock keymaps of this check build bind none of them; the macro
+// is never invoked.
 
 / {
     macros {

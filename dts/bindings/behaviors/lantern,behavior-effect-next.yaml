@@ -6,7 +6,8 @@ description: |
   one node, in the keymap's behaviors or an overlay, bound to a key of the
   central's keymap (a split's, or the keyboard's when it is not a split;
   `&effect_next`, no parameters). Each press picks the effect after the
-  stored pick in src/effect.h's table, round again after the last, and keeps
+  stored pick in the order of the bits in src/effect.h's LANTERN_EFFECT_LIST
+  (the layer keys before the heatmap), round again after the last, and keeps
   the pick's colour, through the effect behavior (the node effect), which
   carries it to every half of a split; with no pick stored, the effect
   after the default (a dongle: the table's first) in the conf's colour. It

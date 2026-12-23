@@ -5,9 +5,8 @@
 // ring, the beams, the thin ring, the disc, the water and the dart), for the
 // tempo, which counts them (src/keys.c), and for the wake, which lights a
 // half dark for idle at the other half's press (src/on_usb_power.c). A
-// consumer with a keymap of its own puts it among
-// the keymap's behaviors (canon: config/imprint_behaviors.dtsi); this check
-// build includes this file from every split target's overlay (the
+// consumer with a keymap of its own puts it among the keymap's behaviors;
+// this check build includes this file from every split target's overlay (the
 // Reviung41, a keyboard that is not a split, has no hit).
 
 / {

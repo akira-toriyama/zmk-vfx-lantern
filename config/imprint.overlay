@@ -1,7 +1,10 @@
-// Both halves: ZMK takes the first user overlay whose name is a prefix of
-// the shield's, so this one serves imprint_left and imprint_right (a consumer
-// with per-half overlays includes a dtsi like this from each); the dongle has
-// imprint_dongle.overlay, which ZMK tries first for that shield.
+// Both halves: ZMK reads one user overlay a build and tries the shield
+// directory's name first (zmk app/boards/post_boards_shields.cmake), imprint
+// for imprint_left and imprint_right, so this one serves both; the dongle's
+// shield has a directory of its own and its overlay (imprint_dongle.overlay).
+// The two halves share one positions list here, which only a build check can:
+// a consumer gives each half an overlay with its own keys, over a dtsi both
+// include, as config/corne_left.overlay and config/corne_right.overlay do.
 //
 // The LED rail (assimilator-bt P1.02) is the module's, not ZMK's ext_power
 // driver's: the board's EXT_POWER node stays disabled, and a gpio hog holds
@@ -15,15 +18,14 @@
 // the shield's 150 is a placeholder) and tells the key under each LED, the
 // palette slot each key shows and where each key is. This check build, on
 // Cyboard's stock keymap (imprint_function_row, 76 keys), takes the chain in
-// key order for positions, which a consumer takes from its hardware instead
-// (canon: Cyboard's own LED map, its bands seen right on the hardware,
-// t-69g7), paints slots 0..4 left to right in five bands, and lays the keys
-// on a grid for coords (hundredths of a key unit: the five rows a unit apart,
-// the halves 6.5 units apart, the two bottom keys and the thumbs below), a
-// stand-in for the consumer's physical layout (canon: imprint.json times
-// 100) by which the right half's effects and its star waves measure the
-// board (config/imprint_right.conf; the left half builds neither), and
-// canon's shares for the scatter.
+// key order for positions, which a consumer takes from its hardware instead,
+// paints slots 0..4 left to right in five bands, and lays the keys on a grid
+// for coords (hundredths of a key unit: the five rows a unit apart, the
+// halves 6.5 units apart, the two bottom keys and the thumbs below), a
+// stand-in for the consumer's physical layout by which the right half's
+// effects and its star waves measure the board (config/imprint_right.conf;
+// the left half builds neither). The scatter's shares are those of canon
+// (github.com/akira-toriyama/canon), the one consumer.
 
 #include <zephyr/dt-bindings/gpio/gpio.h>
 
