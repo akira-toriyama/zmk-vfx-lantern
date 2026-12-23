@@ -57,14 +57,15 @@
 #            translation unit as the build compiles them (port/fake.c the
 #            stubs' state): a keyboard that is not a split, a split central
 #            without key LEDs and two halves, and a split half
-#   equiv    harness_dump over unity.c with canon's halves' flags, once a
-#            picture (the bands with the countdown), REF's src/ and this
-#            tree's: the same frames to the byte, for a change to the engine,
-#            an effect or an intro that must not move a pixel (harness_dump.c
-#            says what it draws; not the rule nor the split's sources; REF
-#            has the tempo, aeec40c, or later). An effect or an intro that REF
-#            has no file for is left out of both, and named. Frames that are
-#            the same are deleted, about 80 MB a tree, half and picture
+#   equiv    harness_dump over unity.c with canon's halves' flags, but the
+#            device a step brighter than the picture, once a picture (the
+#            bands with the countdown), REF's src/ and this tree's: the same
+#            frames to the byte, for a change to the engine, an effect or an
+#            intro that must not move a pixel (harness_dump.c says what it
+#            draws; not the rule nor the split's sources; REF has the tempo,
+#            aeec40c, or later). An effect or an intro that REF has no file
+#            for is left out of both, and named. Frames that are the same are
+#            deleted, about 80 MB a tree, half and picture
 #
 # A step passes when it ran every program it built, at least one, and each
 # exited 0 (each exits non-zero on a failed check). The builds' warnings are
@@ -157,6 +158,9 @@ TEMPO=(-DCONFIG_LANTERN_TEMPO=1 -DCONFIG_LANTERN_TEMPO_PICK=1 -DCONFIG_LANTERN_T
 PRODUCT=("${ENGINE[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_LAYER_KEYS=1 "${TEMPO[@]}"
   -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
 BANDS_ALONE=(-DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1 -DCONFIG_LANTERN_INTRO_DEFAULT_BANDS=1)
+# The device a step brighter than the picture, over ENGINE's equal two: a level
+# taken for the other shows in the frame.
+BRIGHTER=(-UCONFIG_LANTERN_BRIGHTNESS -DCONFIG_LANTERN_BRIGHTNESS=17)
 COUNTDOWN=(-DCONFIG_LANTERN_COUNTDOWN=1 -DCONFIG_LANTERN_COUNTDOWN_STAGE_MS=10000
   -DCONFIG_ZMK_IDLE_TIMEOUT=300000)
 PICTURES=(bands solid gradient scatter nopic)
@@ -287,7 +291,7 @@ step_tempo() {
 # The pictures without an effect: a consumer's build with one conf line, or
 # none (README's least: the bands, no slots, the places the layout's).
 step_picture() {
-  local fl=("${KEYS[@]}" "${BANDS_ALONE[@]}") half name
+  local fl=("${KEYS[@]}" "${BRIGHTER[@]}" "${BANDS_ALONE[@]}") half name
   for name in "${PICTURES[@]}"; do
     picture_of "$name"
     [ "$name" != gradient ] || PICTURE+=(-DCONFIG_LANTERN_GEOMETRY=1)
@@ -513,8 +517,8 @@ equiv_dump() {
 }
 
 # equiv [REF]: REF's src/ (git archive) and this tree's under the same
-# program, built with canon's halves' flags and each picture in turn, the two
-# trees side by side.
+# program, built with canon's halves' flags, the device a step brighter, and
+# each picture in turn, the two trees side by side.
 step_equiv() {
   local ref=$1 at
   at=$(git -C "$REPO" rev-parse --short "$ref^{commit}")
@@ -535,6 +539,7 @@ step_equiv() {
   for flag in "${PRODUCT[@]}" "${COLOURS_0[@]}"; do
     [[ "$dropped" == *" $flag "* ]] || fl+=("$flag")
   done
+  fl+=("${BRIGHTER[@]}")
   for pic in "${PICTURES[@]}"; do
     picture_of "$pic"
     [ "$pic" != bands ] || PICTURE+=("${COUNTDOWN[@]}")
