@@ -87,27 +87,6 @@ void fake_advance(int64_t ms) {
     fake_run();
 }
 
-/* message queues */
-int k_msgq_put(struct k_msgq *q, const void *data, k_timeout_t timeout) {
-    ARG_UNUSED(timeout);
-    if (q->used == q->max) {
-        return -ENOMSG;
-    }
-    memcpy(q->buf + ((q->head + q->used) % q->max) * q->size, data, q->size);
-    q->used++;
-    return 0;
-}
-int k_msgq_get(struct k_msgq *q, void *data, k_timeout_t timeout) {
-    ARG_UNUSED(timeout);
-    if (q->used == 0) {
-        return -ENOMSG;
-    }
-    memcpy(data, q->buf + q->head * q->size, q->size);
-    q->head = (q->head + 1) % q->max;
-    q->used--;
-    return 0;
-}
-
 /* settings */
 struct value {
     char key[48];

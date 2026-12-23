@@ -4,11 +4,12 @@
 # Mac over stubbed Zephyr and ZMK, under AddressSanitizer and
 # UndefinedBehaviorSanitizer, each program checking what it draws or sends and
 # ending in a summary line ("fails 0", "0 failure(s)"). The stubs: stubs.h for
-# the engine, central/cstub_central.h for src/layer.c, port/pstub_port.h for
-# the palette, the picks and the port, and policy.c's own; what they share is
-# zephyr_util.h, and stubinc/ holds empty stand-ins for the headers the
-# sources name. CI runs every step but equiv (.github/workflows/harness.yml);
-# CLAUDE.md says when to run it by hand.
+# the engine, central/cstub_central.h for src/layer.c and link/lstub_link.h for
+# the hit, the relay and the latency, both over stubs_split.h, port/pstub_port.h
+# for the palette, the picks and the port, and policy.c's own; what they all
+# share is zephyr_util.h, and stubinc/ holds empty stand-ins for the headers
+# the sources name. CI runs every step but equiv
+# (.github/workflows/harness.yml); CLAUDE.md says when to run it by hand.
 #
 #   ./scripts/harness/run.sh                # every step below but equiv
 #   ./scripts/harness/run.sh effects tempo  # the named steps
@@ -43,6 +44,11 @@
 #   central  central/harness_central over src/layer.c: the central over
 #            canon's keymap (central/canon_keymap.h, from central/gen_keymap.py)
 #            or a synthetic 76-key one, and the half
+#   link     link/harness_latency over src/latency.c: a half's requests for
+#            its link's latency as USB power, the link and the central change;
+#            link/harness_hit over src/hit.c: a key press from the split
+#            central to the halves src/relay.c calls lit, without key LEDs and
+#            with them, and its arrival on a half
 #   lk76     harness_lk76: src/effects/layer_keys.c on a 76-key keymap
 #   port     port/harness_port over src/palette.c, src/pick.c, the picks'
 #            instances, src/effect_next.c and src/port.c, each its own
@@ -53,10 +59,10 @@
 #            picture (the bands with the countdown), REF's src/ and this
 #            tree's: the same frames to the byte, for a change to the engine,
 #            an effect or an intro that must not move a pixel (harness_dump.c
-#            says what it draws; not the rule nor src/layer.c; REF has the
-#            tempo, aeec40c, or later). An effect or an intro that REF has no
-#            file for is left out of both, and named. Frames that are the same
-#            are deleted, about 80 MB a tree, half and picture
+#            says what it draws; not the rule nor the split's sources; REF
+#            has the tempo, aeec40c, or later). An effect or an intro that REF
+#            has no file for is left out of both, and named. Frames that are
+#            the same are deleted, about 80 MB a tree, half and picture
 #
 # A step passes when it ran every program it built, at least one, and each
 # exited 0 (each exits non-zero on a failed check). The builds' warnings are
@@ -438,6 +444,25 @@ step_port() {
   done
 }
 
+# link: src/latency.c on a split half; src/hit.c on the split central, over
+# src/relay.c, without key LEDs (a dongle) and with them (a stock half as the
+# central), and on a half.
+step_link() {
+  local fl=(-I "$HERE/stubinc" -I "$SRC" -include "$HERE/link/lstub_link.h" -DCONFIG_ZMK_SPLIT=1)
+  local keys=(-DCONFIG_LANTERN_KEYS=1 -DCONFIG_LANTERN_EFFECTS=1)
+  local name flags
+  compile hl_latency "${fl[@]}" -DCONFIG_BT_CONN_PARAM_UPDATE_TIMEOUT=5000 \
+    -DCONFIG_ZMK_LOW_PRIORITY_THREAD_PRIORITY=10 "$HERE/link/harness_latency.c" && run hl_latency
+  for name in central central-keys half; do
+    case "$name" in
+      central) flags=(-DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=1) ;;
+      central-keys) flags=(-DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=1 "${keys[@]}") ;;
+      half) flags=("${keys[@]}" -DCONFIG_LANTERN_WAKE_ON_HIT=1) ;;
+    esac
+    compile "hl_hit_$name" "${fl[@]}" "${flags[@]}" "$HERE/link/harness_hit.c" && run "hl_hit_$name"
+  done
+}
+
 step_lk76() {
   build h_lk76 stubs.h harness_lk76.c -DHALF_LEFT -DCONFIG_LANTERN_KEYS=1 -DCONFIG_LANTERN_EFFECTS=1 \
     -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_LAYER_KEYS=1 -DCONFIG_LANTERN_PALETTE=1 \
@@ -502,7 +527,7 @@ step_equiv() {
   done
 }
 
-ALL=(effects colour colours intro layer tempo picture countdown policy combos central lk76 port)
+ALL=(effects colour colours intro layer tempo picture countdown policy combos central link lk76 port)
 steps=()
 while [ $# -gt 0 ]; do
   case "$1" in
