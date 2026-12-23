@@ -24,9 +24,9 @@ permissions:
   contents: read
 
 jobs:
-  # build.yaml is the single source of board/shield pairs (scripts/build.sh
-  # reads it with the same awk); the matrix is derived here, never written out
-  # a second time.
+  # build.yaml is the single source of board/shield pairs, read here and by
+  # scripts/build.sh through scripts/build-targets.sh; the matrix is derived,
+  # never written out a second time.
   matrix:
     runs-on: ubuntu-latest
     outputs:
@@ -40,13 +40,8 @@ jobs:
         name: Derive the build matrix from build.yaml
         run: |
           set -euo pipefail
-          include=$(awk '
-            /^[[:space:]]*#/ { next }
-            /^[[:space:]]*-[[:space:]]/ { if (b != "") print b "\t" s; b=""; s="" }
-            /^[[:space:]]*(-[[:space:]]*)?board:[[:space:]]/  { t=$0; sub(/.*board:[[:space:]]*/,  "", t); b=t }
-            /^[[:space:]]*(-[[:space:]]*)?shield:[[:space:]]/ { t=$0; sub(/.*shield:[[:space:]]*/, "", t); s=t }
-            END { if (b != "") print b "\t" s }
-          ' build.yaml | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {board: .[0], shield: .[1]})')
+          include=$(./scripts/build-targets.sh |
+            jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {board: .[0], shield: .[1]})')
           echo "include=$include" >> "$GITHUB_OUTPUT"
           echo "matrix: $include"
 
@@ -93,11 +88,17 @@ jobs:
             -DSHIELD="$SHIELD" \
             -DZMK_CONFIG="$RUNNER_TEMP/ws/config" \
             -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" 2>&1 | tee build.log
-          # Kconfig only warns when a line of a conf does not take (its symbol's
-          # dependencies unmet, the port off on 8428682's Reviung41): every line
-          # of config/ must take, or the image is not the check config/ says
-          # (scripts/build.sh fails the same way).
-          if grep -E '^warning: [A-Z0-9_]+ \(defined at [^)]*\) was assigned the value' build.log; then
-            echo "::error::a line of config/ did not take (the warning above)"
+          "$GITHUB_WORKSPACE/scripts/check-conf-taken.sh" build.log config/*.conf || {
+            echo "::error::a line of config/ did not take, or a file is unreadable (above)"
             exit 1
-          fi
+          }
+
+      - name: Compare the image with scripts/expect/
+        env:
+          SHIELD: ${{ matrix.shield }}
+        run: |
+          set -euo pipefail
+          "$GITHUB_WORKSPACE/scripts/check-expect.sh" "$SHIELD" "$RUNNER_TEMP/ws/build" || {
+            echo "::error::the image is not the one scripts/expect/$SHIELD.txt describes (above)"
+            exit 1
+          }
