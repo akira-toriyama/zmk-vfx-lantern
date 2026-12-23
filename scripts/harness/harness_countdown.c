@@ -2,8 +2,9 @@
  * ticked by the engine's own timers on a fake clock (run_until()), from the
  * last key to the idle timeout and past a blank. What it checks: the picture
  * of each stage and the millisecond it changes at, two colours that paint
- * alike counted once, a key bringing the bands back, one frame a stage and
- * none between, the blank stopping the tick, and the clock a light finds.
+ * alike counted once, a key bringing the bands back and the other half's not,
+ * one frame a stage and none between, the blank stopping the tick, and the
+ * clock a light finds.
  * What is expected is written out here, never read from the tables or the
  * functions under test. Built with the crossing ring over canon's halves, and
  * as README's least on the stubs' ten-key keyboard (PHYSICAL_LAYOUT, NO_SLOTS):
@@ -122,11 +123,12 @@ static void blank(void) {
     drain();
 }
 
-/* A key of this half, down or up; the relayed press of the other half. */
-static void key(bool down) {
+/* A key down or up: of this half, or with the other half's slot as its source,
+ * as a split central gets it. */
+static void key_from(uint8_t source, bool down) {
     static struct zmk_position_state_changed ev;
     static int64_t events; /* a timestamp of its own, as engine.h's press() */
-    ev = (struct zmk_position_state_changed){.source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
+    ev = (struct zmk_position_state_changed){.source = source,
                                              .position = lantern_positions[3],
                                              .state = down,
                                              .timestamp = ++events};
@@ -136,6 +138,7 @@ static void key(bool down) {
     fake_event = NULL;
     drain();
 }
+static void key(bool down) { key_from(ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, down); }
 
 int main(void) {
     palette_five();
@@ -177,10 +180,31 @@ int main(void) {
     CHECK(frames == before, "a key in the bands sent %d frames", frames - before);
     CHECK(tick_work.due == fake_now + STAGE, "a key in the bands did not restart the clock");
 
+    /* the other half's key, down and up, at a split central: no key of this
+     * clock, lit (the stage and its end stay, and no frame) or dark (the light
+     * finds the stage this half's own key says) */
+    scenario = "the other half's key";
+    uint32_t at = fake_now;
+    run_until(at + STAGE + 500);
+    before = frames;
+    key_from(0, true);
+    key_from(0, false);
+    CHECK(all(green) && frames == before, "it sent %d frames, or moved the picture", frames - before);
+    CHECK(tick_work.due == at + 2 * STAGE, "it moved the clock: due at %u", tick_work.due);
+    blank();
+    run_until(at + STAGE + 1000);
+    key_from(0, true);
+    key_from(0, false);
+    light();
+    CHECK(all(green), "in the dark it moved the clock");
+    key(false);
+    CHECK(bands_five() && tick_work.due == fake_now + STAGE, "this half's key did not: due at %u",
+          tick_work.due);
+
     /* two colours that paint alike are one picture: red, its half brightness,
      * green, red again, a cleared slot and blue are three */
     scenario = "colours alike";
-    uint32_t at = fake_now;
+    at = fake_now;
     palette(0xFF0000, 0x800000, 0x00FF00, 0xFF0000, 0, 0x0000FF);
     lantern_keys_refresh();
     CHECK(tick_work.due == fake_now, "a new palette did not run the tick");

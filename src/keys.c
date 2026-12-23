@@ -72,19 +72,19 @@
  *   alone. Up to 750f413 a stage was CONFIG_ZMK_IDLE_TIMEOUT / N and the last
  *   shade held until the dark, so that the colour read how far the dark was;
  *   on hardware a minute a colour read as still, and the user chose a ten
- *   second cycle (canon t-x82q, 2026-10-20). The clock is this half's key
- *   positions (zmk_position_state_changed, which a split peripheral raises
- *   for its own keys, on the system work queue), kept while dark too, not
- *   ZMK's activity: ZMK keeps the time of its last input to itself and
- *   raises only the ACTIVE/IDLE transitions. A light does not restart the
- *   clock, so a cable plugged into a half that typed a while ago lights it
- *   into the stage its keys say (Opus review, 2026-10-20); only a clock
- *   already past the idle timeout restarts at a light, since then something
- *   this clock does not count woke the half: a sensor or pointing input
- *   (canon t-gsm2: the Imprint's trackballs are unused), which restarts
- *   ZMK's clock too, or the other half's press (the wake,
- *   src/on_usb_power.c), which does not. A key brings the bands back and
- *   restarts the clock.
+ *   second cycle (canon t-x82q, 2026-10-20). The clock is this half's own
+ *   keys (zmk_position_state_changed, on the system work queue; the other
+ *   half's, which a split central gets too, do not count, so that both halves
+ *   follow one rule), kept while dark too, not ZMK's activity: ZMK keeps the
+ *   time of its last input to itself and raises only the ACTIVE/IDLE
+ *   transitions. A light does not restart the clock, so a cable plugged into
+ *   a half that typed a while ago lights it into the stage its keys say (Opus
+ *   review, 2026-10-20); only a clock already past the idle timeout restarts
+ *   at a light, since then something this clock does not count woke the half:
+ *   a sensor or pointing input (canon t-gsm2: the Imprint's trackballs are
+ *   unused), which restarts ZMK's clock too, or the other half's press, which
+ *   restarts ZMK's on a split central and not on a peripheral half (the wake,
+ *   src/on_usb_power.c). A key brings the bands back and restarts the clock.
  * - Threads: the frame is composed and written on ZMK's low priority work
  *   queue (zmk_workqueue_lowprio_work_q(), the one rgb_underglow.c used; the
  *   Kconfig selects it). led_strip_update_rgb() blocks for the SPI transfer
@@ -1308,11 +1308,13 @@ static void countdown_recount(void) {}
 
 #if IS_ENABLED(CONFIG_LANTERN_COUNTDOWN) || IS_ENABLED(CONFIG_LANTERN_EFFECTS)
 
-/* System work queue, where a split peripheral raises its own keys' events, on
- * press and on release. */
+/* System work queue, on press and on release. This half's own keys only: a
+ * split central (Cyboard's stock left half) gets the other half's here too,
+ * which the countdown's clock does not count and whose presses src/hit.c notes
+ * (lantern_keys_hit()). */
 static int key_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
-    if (ev == NULL) {
+    if (ev == NULL || ev->source != ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL) {
         return ZMK_EV_EVENT_BUBBLE;
     }
     bool frame = false;
@@ -1322,11 +1324,8 @@ static int key_listener(const zmk_event_t *eh) {
     frame = atomic_get(&lit) && countdown_step();
 #endif
 #if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
-    /* This half's own presses only: on a split central (Cyboard's stock left
-     * half) the other half's keys arrive here too, and no LED here shows them;
-     * none while an intro plays (the header). */
-    if (ev->state && ev->source == ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL &&
-        ev->position < KEY_COUNT && atomic_get(&lit) && !intro_plays()) {
+    /* A hit, and none while an intro plays (the header). */
+    if (ev->state && ev->position < KEY_COUNT && atomic_get(&lit) && !intro_plays()) {
         hit_note(ev->position);
         frame = true;
     }
