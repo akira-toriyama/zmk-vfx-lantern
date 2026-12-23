@@ -3,7 +3,10 @@
  * file's frame code on a Mac (stubinc/ holds the empty headers the sources
  * #include). Tables are canon's halves' (its config/lantern_keys.dtsi and
  * the halves' overlays; equal to canon's main of 2026-11-02): HALF_LEFT or
- * HALF_RIGHT picks the half. */
+ * HALF_RIGHT picks the half. Two flags give what canon does not have: NO_SLOTS
+ * a node without slots, and PHYSICAL_LAYOUT a node without coords, over a
+ * ten-key keyboard of its own (below) with a zmk,physical-layout, which the
+ * keys' places then come from. With both, the keyboard of README's least. */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -48,11 +51,18 @@
 #define DT_FOREACH_PROP_ELEM(node, prop, fn)
 #define DEVICE_DT_GET(node) (&fake_strip)
 
+#ifdef PHYSICAL_LAYOUT
+#define DT_P_chain_length 10
+#define DT_L_positions 10
+#define DT_L_slots 12
+#define DT_H_coords 0
+#else
 #define DT_P_chain_length 29
 #define DT_L_positions 29
 #define DT_L_slots 58
 #define DT_L_coords 116
 #define DT_H_coords 1
+#endif
 /* The scatter's shares, canon's trial ones (t-skdt), present only where a
  * combination builds the scatter, as a consumer writes them only then. */
 #if defined(CONFIG_LANTERN_SCATTER)
@@ -65,6 +75,41 @@
 #define DT_INST_FOREACH_PROP_ELEM_SEP(inst, prop, fn, sep) DT_SUM_##prop
 #define DT_SUM_scatter_weights (50 + 20 + 10 + 5 + 5 + 0)
 
+#ifdef PHYSICAL_LAYOUT
+/* Ten LEDs in a snake over three rows, a keymap of twelve keys: the last two
+ * are a longer layout's, which the chosen one lacks. The layout's cells are
+ * width, height, x and y, in hundredths of a key unit: keys 4 and 6 are 1.5
+ * units wide, 8 two units wide and 9 two units high, so a key's centre is not
+ * its corner moved by the same amount for every key. */
+#define DT_P_positions {3, 2, 1, 0, 4, 5, 6, 9, 8, 7}
+#define DT_P_slots {0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 0, 0}
+#define DT_L_keys 10
+#define LAYOUT_KEY_0(cell) LAYOUT_CELL_##cell(100, 100, 0, 0)
+#define LAYOUT_KEY_1(cell) LAYOUT_CELL_##cell(100, 100, 100, 0)
+#define LAYOUT_KEY_2(cell) LAYOUT_CELL_##cell(100, 100, 200, 0)
+#define LAYOUT_KEY_3(cell) LAYOUT_CELL_##cell(100, 100, 300, 0)
+#define LAYOUT_KEY_4(cell) LAYOUT_CELL_##cell(150, 100, 0, 100)
+#define LAYOUT_KEY_5(cell) LAYOUT_CELL_##cell(100, 100, 150, 100)
+#define LAYOUT_KEY_6(cell) LAYOUT_CELL_##cell(150, 100, 250, 100)
+#define LAYOUT_KEY_7(cell) LAYOUT_CELL_##cell(100, 100, 0, 200)
+#define LAYOUT_KEY_8(cell) LAYOUT_CELL_##cell(200, 100, 100, 200)
+#define LAYOUT_KEY_9(cell) LAYOUT_CELL_##cell(100, 200, 300, 200)
+#define LAYOUT_CELL_width(w, h, x, y) w
+#define LAYOUT_CELL_height(w, h, x, y) h
+#define LAYOUT_CELL_x(w, h, x, y) x
+#define LAYOUT_CELL_y(w, h, x, y) y
+#define DT_CHOSEN(prop) 0
+#define DT_PROP_LEN_OR(node, prop, otherwise) DT_L_##prop
+#define DT_PHA_BY_IDX(node, prop, idx, cell) LAYOUT_KEY_##idx(cell)
+/* Zephyr's LISTIFY (util_macro.h), for the ten keys alone. */
+#define LISTIFY(len, fn, sep, ...) LISTIFY_LEN(len, fn, sep)
+#define LISTIFY_LEN(len, fn, sep) LISTIFY_##len(fn, sep)
+#define LISTIFY_10(fn, sep)                                                                        \
+    fn(0, ) __DEBRACKET sep fn(1, ) __DEBRACKET sep fn(2, ) __DEBRACKET sep fn(3, )                \
+    __DEBRACKET sep fn(4, ) __DEBRACKET sep fn(5, ) __DEBRACKET sep fn(6, )                        \
+    __DEBRACKET sep fn(7, ) __DEBRACKET sep fn(8, ) __DEBRACKET sep fn(9, )
+#define ZMK_KEYMAP_LEN 12
+#else
 #ifdef HALF_RIGHT
 #define DT_P_positions                                                                             \
     {18, 30, 6, 19, 31, 41, 7, 20, 32, 42, 8, 21, 33, 43, 9, 22, 34, 44, 10, 23, 35, 45, 11,     \
@@ -88,6 +133,7 @@
      1000, 650, 1100, 650}
 
 #define ZMK_KEYMAP_LEN 58
+#endif /* PHYSICAL_LAYOUT */
 
 struct device {
     int unused;
@@ -149,12 +195,15 @@ static inline uint32_t sys_rand32_get(void) {
     return x;
 }
 
-/* work: the harness drives paint() itself; these only count */
+/* work: a program calls the handlers itself. A submit is only counted; a
+ * delayable item also keeps whether and when it is due, for a program that
+ * runs the engine's own timers. */
 struct k_work {
     int unused;
 };
 struct k_work_delayable {
-    int unused;
+    bool pending;
+    uint32_t due; /* on fake_now's clock */
 };
 struct k_work_q {
     int unused;
@@ -173,17 +222,17 @@ static inline int k_work_submit_to_queue(struct k_work_q *q, struct k_work *w) {
 }
 static inline int k_work_reschedule_for_queue(struct k_work_q *q, struct k_work_delayable *w,
                                               k_timeout_t d) {
-    (void)q, (void)w, (void)d;
+    (void)q;
+    w->pending = true;
+    w->due = fake_now + (uint32_t)MAX(d, 0);
     reschedules++;
     return 1;
 }
 static inline int k_work_reschedule(struct k_work_delayable *w, k_timeout_t d) {
-    (void)w, (void)d;
-    reschedules++;
-    return 1;
+    return k_work_reschedule_for_queue(NULL, w, d);
 }
 static inline int k_work_cancel_delayable(struct k_work_delayable *w) {
-    (void)w;
+    w->pending = false;
     cancels++;
     return 0;
 }
@@ -194,7 +243,7 @@ static inline int k_work_cancel_delayable(struct k_work_delayable *w) {
 #define LOG_ERR(...) fprintf(stderr, __VA_ARGS__)
 
 /* the strip: the harness reads the last frame */
-static struct led_rgb strip_out[29];
+static struct led_rgb strip_out[DT_P_chain_length];
 static inline int led_strip_update_rgb(const struct device *d, struct led_rgb *px, size_t n) {
     (void)d;
     memcpy(strip_out, px, n * sizeof(*px));
@@ -232,9 +281,18 @@ static inline bool lantern_palette_get(uint32_t c[6]) {
     return fake_have;
 }
 
-/* t-41g7: slots optional (present here), coords from the node (DT_H_coords 1
- * above), no physical layout in the stub tree. */
+/* t-41g7: slots and coords are optional; the physical layout is the ten-key
+ * keyboard's alone. */
+#ifdef NO_SLOTS
+#define DT_H_slots 0
+#else
 #define DT_H_slots 1
+#endif
 #define DT_H_positions 1
+#ifdef PHYSICAL_LAYOUT
+#define DT_HAS_COMPAT_STATUS_OKAY(compat) 1
+#define DT_HAS_CHOSEN(prop) 1
+#else
 #define DT_HAS_COMPAT_STATUS_OKAY(compat) 0
 #define DT_HAS_CHOSEN(prop) 0
+#endif

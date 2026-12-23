@@ -1,7 +1,10 @@
 /* Runs the real src/on_usb_power.c (run.sh writes it as policy_src.c,
  * included below) on the host with a fake clock and its delayable items, the
  * step's and, with CONFIG_LANTERN_WAKE_ON_HIT, the wake's: the rail rule's 11
- * scenes, and the wake's 10 in a build with it. */
+ * scenes with the boot light and the idle rule, and the wake's 10 in a build
+ * with it; without the idle rule (CONFIG_LANTERN_OFF_WHEN_IDLE) the 7 of the
+ * 11 that never idle and 2 that do; without an intro
+ * (CONFIG_LANTERN_INTROS), so no boot light, 4 of its own. */
 #include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -219,6 +222,7 @@ static int count_log(const char *what) {
 }
 
 int main(void) {
+#if IS_ENABLED(CONFIG_LANTERN_INTROS)
     /* 1. battery boot: the intro, then dark */
     scenario = "battery boot";
     reset(false, true);
@@ -247,6 +251,7 @@ int main(void) {
     CHECK(keys_lit && !keys_boot && intros == 1, "lit %d boot %d intros %d", keys_lit, keys_boot,
           intros);
 
+#if IS_ENABLED(CONFIG_LANTERN_OFF_WHEN_IDLE)
     /* 4. a cable into an idle half on battery: the intro, then dark */
     scenario = "plug idle";
     reset(false, true);
@@ -262,6 +267,7 @@ int main(void) {
           intros);
     run_until(30000 + SETTLE + LANTERN_INTRO_MS + 200);
     CHECK(!keys_lit && RAIL_OFF, "not dark after the intro on an idle half");
+#endif
 
     /* 5. a cable into an active half on battery: the intro, then lit; a key meanwhile changes nothing */
     scenario = "plug active";
@@ -320,6 +326,7 @@ int main(void) {
     run_until(20000);
     CHECK(keys_lit && !keys_boot, "not lit after");
 
+#if IS_ENABLED(CONFIG_LANTERN_OFF_WHEN_IDLE)
     /* 9. idle while the intro plays on the cable: plays out, then dark */
     scenario = "idle during intro";
     reset(true, true);
@@ -330,6 +337,7 @@ int main(void) {
     CHECK(keys_boot, "cut short by idle");
     run_until(1000 + SETTLE + LANTERN_INTRO_MS + 200);
     CHECK(!keys_lit && RAIL_OFF, "not dark after the intro on an idle cable");
+#endif
 
 #if IS_ENABLED(CONFIG_LANTERN_WAKE_ON_HIT)
 #define TIMEOUT CONFIG_ZMK_IDLE_TIMEOUT
@@ -521,6 +529,7 @@ int main(void) {
     CHECK(!keys_lit && RAIL_OFF, "lit after the intro past the wake");
 #endif
 
+#if IS_ENABLED(CONFIG_LANTERN_OFF_WHEN_IDLE)
     /* 20. a flap within the settle (canon t-gwsw): idle and in use again within
      * settle-ms of the rail going on; no frame before the LEDs are up */
     scenario = "flap within settle";
@@ -564,6 +573,107 @@ int main(void) {
     event(EV_ACTIVITY);
     run_until(40000 + SETTLE + 200);
     CHECK(!keys_lit && RAIL_OFF, "not dark again (lit %d rail %d)", keys_lit, rail_level);
+#else
+    /* 22. no idle rule: a lit half stays lit when ZMK idles and when it is
+     * back in use, no frame sent */
+    scenario = "idle without the idle rule";
+    reset(true, true);
+    run_until(1000 + SETTLE + LANTERN_INTRO_MS + 200);
+    CHECK(keys_lit && !keys_boot && RAIL_ON, "not lit on the cable");
+    int blanks_before = blanks, arms_before = arms;
+    active = false;
+    event(EV_ACTIVITY);
+    run_until(3 * CONFIG_ZMK_IDLE_TIMEOUT);
+    CHECK(keys_lit && RAIL_ON && blanks == blanks_before, "dark for idle (lit %d rail %d)", keys_lit,
+          rail_level);
+    active = true;
+    event(EV_ACTIVITY);
+    run_until(4 * CONFIG_ZMK_IDLE_TIMEOUT);
+    CHECK(keys_lit && arms == arms_before, "ZMK's activity moved the machine (%d steps)",
+          arms - arms_before);
+
+    /* 23. no idle rule: a cable into an idle half on battery: the intro, then
+     * lit; unplugged, dark */
+    scenario = "plug idle without the idle rule";
+    reset(false, false);
+    run_until(30000);
+    CHECK(!keys_lit && RAIL_OFF && intros == 1, "not dark on battery (intros %d)", intros);
+    usb = true;
+    event(EV_USB);
+    run_until(30000 + SETTLE + 10);
+    CHECK(keys_lit && keys_boot && intros == 2, "intro not playing after the plug (intros %d)",
+          intros);
+    run_until(30000 + SETTLE + LANTERN_INTRO_MS + 200);
+    CHECK(keys_lit && !keys_boot && RAIL_ON, "not lit after the intro on an idle half");
+    run_until(50000);
+    usb = false;
+    event(EV_USB);
+    run_until(50000 + BLANK_MS + 10);
+    CHECK(!keys_lit && RAIL_OFF, "lit on battery");
+#endif
+
+#else /* no intro is built: no boot light */
+    /* 24. battery boot: dark throughout, the rail never on */
+    scenario = "battery boot without an intro";
+    reset(false, true);
+    for (uint32_t t = 1000; t <= 10000; t += 50) {
+        run_until(t);
+        CHECK(!keys_lit && rail_level == 0, "lit on battery (lit %d rail %d)", keys_lit, rail_level);
+    }
+
+    /* 25. USB boot: lit once settled, no boot light; idle, dark; in use again,
+     * lit; unplugged, dark */
+    scenario = "usb boot without an intro";
+    reset(true, true);
+    run_until(1000 + SETTLE - 1);
+    CHECK(!keys_lit, "lit before the settle");
+    run_until(1000 + SETTLE + 10);
+    CHECK(keys_lit && RAIL_ON, "not lit once settled (lit %d rail %d)", keys_lit, rail_level);
+    run_until(20000);
+    active = false;
+    event(EV_ACTIVITY);
+    run_until(20000 + BLANK_MS + 10);
+    CHECK(!keys_lit && RAIL_OFF, "not dark at idle");
+    run_until(30000);
+    active = true;
+    event(EV_ACTIVITY);
+    run_until(30000 + SETTLE + 10);
+    CHECK(keys_lit && RAIL_ON, "not lit in use again");
+    run_until(40000);
+    usb = false;
+    event(EV_USB);
+    run_until(40000 + BLANK_MS + 10);
+    CHECK(!keys_lit && RAIL_OFF, "lit on battery");
+    CHECK(intros == 0 && count_log("boot light on") == 0, "a boot light (%d)", intros);
+
+    /* 26. a cable into an active half on battery: lit once settled, nothing
+     * played */
+    scenario = "plug active without an intro";
+    reset(false, true);
+    run_until(20000);
+    usb = true;
+    event(EV_USB);
+    run_until(20000 + SETTLE - 1);
+    CHECK(!keys_lit, "lit before the settle");
+    run_until(20000 + SETTLE + 10);
+    CHECK(keys_lit && RAIL_ON && intros == 0, "not lit once settled (lit %d intros %d)", keys_lit, intros);
+
+    /* 27. a cable into an idle half: dark until its next input */
+    scenario = "plug idle without an intro";
+    reset(false, true);
+    run_until(20000);
+    active = false;
+    event(EV_ACTIVITY);
+    run_until(30000);
+    usb = true;
+    event(EV_USB);
+    run_until(40000);
+    CHECK(!keys_lit && RAIL_OFF && intros == 0, "lit by the plug (lit %d intros %d)", keys_lit, intros);
+    active = true;
+    event(EV_ACTIVITY);
+    run_until(40000 + SETTLE + 10);
+    CHECK(keys_lit && RAIL_ON, "not lit by the input");
+#endif /* IS_ENABLED(CONFIG_LANTERN_INTROS) */
 
     printf("policy scenarios: %d failure(s); last log: %s\n", fails, logbuf);
     return fails != 0;

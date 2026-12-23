@@ -26,9 +26,16 @@
 #            default
 #   layer    harness_layer: the layer keys drawn from a state
 #   tempo    harness_tempo
+#   picture  harness_picture: each picture alone, no effect built, over
+#            canon's halves; the gradient, and the bands without slots, over a
+#            ten-key keyboard whose keys' places come from a physical layout
+#   countdown harness_countdown: the bands' countdown on the engine's timers,
+#            with the crossing ring over canon's halves, and as README's least
+#            (no effect, no slots) over the ten-key keyboard
 #   policy   policy.c over src/on_usb_power.c: the rail rule's 11 scenes and,
 #            in a build with the wake, the wake's 10, in four builds (the wake
-#            and the rail, each on and off)
+#            and the rail, each on and off); and without the idle rule, and
+#            without an intro, each with the rail and not
 #   combos   combo.c -fsyntax-only under Kconfig combinations
 #   central  central/harness_central over src/layer.c: the central over
 #            canon's keymap (central/canon_keymap.h, from central/gen_keymap.py)
@@ -39,11 +46,13 @@
 #            translation unit as the build compiles them (port/fake.c the
 #            stubs' state): a keyboard that is not a split, a split central
 #            without key LEDs and two halves, and a split half
-#   equiv    harness_dump over unity.c with canon's halves' flags, REF's src/
-#            and this tree's: the same frames to the byte, for a change to the
-#            engine, an effect or an intro that must not move a pixel
-#            (harness_dump.c says what it draws; not the rule nor src/layer.c;
-#            REF has the tempo, aeec40c, or later)
+#   equiv    harness_dump over unity.c with canon's halves' flags, once a
+#            picture (the bands with the countdown), REF's src/ and this
+#            tree's: the same frames to the byte, for a change to the engine,
+#            an effect or an intro that must not move a pixel (harness_dump.c
+#            says what it draws; not the rule nor src/layer.c; REF has the
+#            tempo, aeec40c, or later). Frames that are the same are deleted,
+#            about 80 MB a tree, half and picture
 #
 # A step passes when it ran every program it built, at least one, and each
 # exited 0 (each exits non-zero on a failed check). The builds' warnings are
@@ -64,6 +73,9 @@
 # harness_tempo.c's picks[]; an intro joins harness_intro.c's picks and its
 # length check, and gets a build of its own in step_intro when it can be the
 # default.
+#
+# A new picture: its symbol joins step_picture, step_equiv and the combos, and
+# harness_picture.c says what each LED shows.
 #
 # Exit 0 when every step passed, 1 when one failed (a compile error, a
 # program's non-zero exit, frames that differ, a program built and not run),
@@ -124,6 +136,9 @@ SEVEN=(-DCONFIG_LANTERN_THIN_RING=1 -DCONFIG_LANTERN_DISC=1 -DCONFIG_LANTERN_STA
   -DCONFIG_LANTERN_CROSS_RING=1 -DCONFIG_LANTERN_BEAMS=1 -DCONFIG_LANTERN_WATER=1 -DCONFIG_LANTERN_DART=1)
 ENGINE=(-DCONFIG_LANTERN_HIT=1 -DCONFIG_LANTERN_EFFECT=1 -DCONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING=1
   -DCONFIG_LANTERN_EFFECTS=1 -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_GEOMETRY=1)
+BANDS_ALONE=(-DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1 -DCONFIG_LANTERN_INTRO_DEFAULT_BANDS=1)
+COUNTDOWN=(-DCONFIG_LANTERN_COUNTDOWN=1 -DCONFIG_LANTERN_COUNTDOWN_STAGE_MS=10000
+  -DCONFIG_ZMK_IDLE_TIMEOUT=300000)
 TEMPO=(-DCONFIG_LANTERN_TEMPO=1 -DCONFIG_LANTERN_TEMPO_PICK=1 -DCONFIG_LANTERN_TEMPO_DEFAULT=1)
 
 # build NAME STUBS SOURCE FLAGS...: compile SOURCE over the effects' stubs into
@@ -242,21 +257,62 @@ step_tempo() {
   done
 }
 
+# The pictures without an effect: a consumer's build with one conf line, or
+# none (README's least: the bands, no slots, the places the layout's).
+step_picture() {
+  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${LEVELS[@]}"
+    "${BANDS_ALONE[@]}")
+  local gradient=(-DCONFIG_LANTERN_GRADIENT=1 -DCONFIG_LANTERN_GEOMETRY=1)
+  local half name picture
+  for name in bands solid gradient scatter nopic; do
+    case "$name" in
+      bands) picture=(-DCONFIG_LANTERN_BANDS=1) ;;
+      solid) picture=(-DCONFIG_LANTERN_SOLID=1) ;;
+      gradient) picture=("${gradient[@]}") ;;
+      scatter) picture=(-DCONFIG_LANTERN_SCATTER=1 -DCONFIG_LANTERN_SCATTER_MS=10000) ;;
+      nopic) picture=(-DCONFIG_LANTERN_NO_PICTURE=1) ;;
+    esac
+    for half in LEFT RIGHT; do
+      build "h_picture_${name}_$half" stubs.h harness_picture.c "-DHALF_$half" "${fl[@]}" \
+        "${picture[@]}" && run "h_picture_${name}_$half"
+    done
+  done
+  build h_picture_layout stubs.h harness_picture.c -DPHYSICAL_LAYOUT "${fl[@]}" "${gradient[@]}" &&
+    run h_picture_layout
+  build h_picture_least stubs.h harness_picture.c -DPHYSICAL_LAYOUT -DNO_SLOTS "${fl[@]}" \
+    -DCONFIG_LANTERN_BANDS=1 && run h_picture_least
+}
+
+step_countdown() {
+  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${LEVELS[@]}"
+    "${BANDS_ALONE[@]}" -DCONFIG_LANTERN_BANDS=1 "${COUNTDOWN[@]}")
+  local half
+  for half in LEFT RIGHT; do
+    build "h_countdown_$half" stubs.h harness_countdown.c "-DHALF_$half" "${fl[@]}" \
+      -DCONFIG_LANTERN_EFFECTS=1 -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_GEOMETRY=1 \
+      -DCONFIG_LANTERN_CROSS_RING=1 -DCONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING=1 \
+      -DCONFIG_LANTERN_EFFECT_COLOUR=0x0 && run "h_countdown_$half"
+  done
+  build h_countdown_least stubs.h harness_countdown.c -DPHYSICAL_LAYOUT -DNO_SLOTS "${fl[@]}" &&
+    run h_countdown_least
+}
+
 # policy.c includes the rule's file as policy_src.c, its #include and
 # DT_DRV_COMPAT lines dropped.
 step_policy() {
   grep -v '^#include\|^#define DT_DRV_COMPAT' "$SRC/on_usb_power.c" >"$OUT/policy_src.c"
-  local cf=("${CFLAGS[@]}" -I "$OUT" -DCONFIG_LANTERN_INTROS=1
+  local cf=("${CFLAGS[@]}" -I "$OUT"
     -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_USB_DEVICE_STACK=1 -DCONFIG_SETTINGS=1
-    -DCONFIG_ZMK_IDLE_TIMEOUT=300000 -DCONFIG_LANTERN_OFF_WHEN_IDLE=1)
+    -DCONFIG_ZMK_IDLE_TIMEOUT=300000)
   local name flags
-  for name in wake-rail wake-norail nowake-rail nowake-norail; do
+  for name in wake-rail wake-norail nowake-rail nowake-norail noidle-rail noidle-norail \
+      nointro-rail nointro-norail; do
     flags=()
+    case "$name" in nointro-*) ;; *) flags+=(-DCONFIG_LANTERN_INTROS=1) ;; esac
+    case "$name" in noidle-*) ;; *) flags+=(-DCONFIG_LANTERN_OFF_WHEN_IDLE=1) ;; esac
     case "$name" in wake-*) flags+=(-DCONFIG_LANTERN_WAKE_ON_HIT=1) ;; esac
     case "$name" in *-rail) flags+=(-DCONFIG_LANTERN_RAIL=1) ;; esac
-    # flags is empty for nowake-norail: macOS's bash 3.2 takes "${flags[@]}"
-    # of an empty array as unbound under set -u, hence the + form.
-    if "$CC" "${cf[@]}" ${flags[@]+"${flags[@]}"} "$HERE/policy.c" -o "$OUT/p_$name" 2>"$OUT/p_$name.log"; then
+    if "$CC" "${cf[@]}" "${flags[@]}" "$HERE/policy.c" -o "$OUT/p_$name" 2>"$OUT/p_$name.log"; then
       warnings "p_$name" "$OUT/p_$name.log"
       RAN=$((RAN + 1))
       if "$OUT/p_$name" >"$OUT/p_$name.txt" 2>&1; then
@@ -290,7 +346,7 @@ step_combos() {
   CBASE=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${LEVELS[@]}")
   local eff=(-DCONFIG_LANTERN_EFFECT_COLOUR=0x0 -DCONFIG_LANTERN_EFFECTS=1 -DCONFIG_LANTERN_FRAMES=1
     -DCONFIG_LANTERN_GEOMETRY=1 -DCONFIG_LANTERN_EFFECT=1)
-  local bands=(-DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1 -DCONFIG_LANTERN_INTRO_DEFAULT_BANDS=1)
+  local bands=("${BANDS_ALONE[@]}")
   local star=(-DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_STAR_WAVES=1
     -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_GEOMETRY=1)
   local both=(-DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1 -DCONFIG_LANTERN_INTRO_STAR_WAVES=1
@@ -300,8 +356,7 @@ step_combos() {
   combo bare-noboot -DCONFIG_LANTERN_BANDS=1
   combo bands "${bands[@]}" -DCONFIG_LANTERN_BANDS=1
   combo bands-pick "${bands[@]}" -DCONFIG_LANTERN_INTRO=1 -DCONFIG_LANTERN_BANDS=1
-  combo bands-countdown "${bands[@]}" -DCONFIG_LANTERN_BANDS=1 -DCONFIG_LANTERN_COUNTDOWN=1 \
-    -DCONFIG_LANTERN_COUNTDOWN_STAGE_MS=10000 -DCONFIG_ZMK_IDLE_TIMEOUT=300000
+  combo bands-countdown "${bands[@]}" -DCONFIG_LANTERN_BANDS=1 "${COUNTDOWN[@]}"
   combo solid "${bands[@]}" -DCONFIG_LANTERN_SOLID=1
   combo gradient "${bands[@]}" -DCONFIG_LANTERN_GRADIENT=1 -DCONFIG_LANTERN_GEOMETRY=1
   combo scatter "${bands[@]}" -DCONFIG_LANTERN_SCATTER=1 -DCONFIG_LANTERN_SCATTER_MS=10000
@@ -408,8 +463,23 @@ step_lk76() {
     -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_LAYER_KEYS=1 "${LEVELS[@]}" && run h_lk76
 }
 
+# equiv_dump NAME TREE FLAGS...: harness_dump over the src/ TREE, its frames in
+# $OUT/dump_NAME.csv; the reason in $OUT/dump_NAME.why when it fails.
+equiv_dump() {
+  local name=$1 tree=$2
+  shift 2
+  if ! "$CC" "${CFLAGS[@]}" -I "$HERE/stubinc" -I "$tree" -include "$HERE/stubs.h" "$@" \
+      "$HERE/harness_dump.c" -o "$OUT/hdump_$name" 2>"$OUT/hdump_$name.log"; then
+    echo "compile error: $(grep -m1 error "$OUT/hdump_$name.log")" >"$OUT/dump_$name.why"
+    return 1
+  fi
+  "$OUT/hdump_$name" "$OUT/dump_$name.csv" 2>"$OUT/dump_$name.err" ||
+    { echo "run failed: $(tail -1 "$OUT/dump_$name.err")" >"$OUT/dump_$name.why"; return 1; }
+}
+
 # equiv [REF]: REF's src/ (git archive) and this tree's under the same
-# program, built with canon's halves' flags.
+# program, built with canon's halves' flags and each picture in turn, the two
+# trees side by side.
 step_equiv() {
   local ref=$1 at
   at=$(git -C "$REPO" rev-parse --short "$ref^{commit}")
@@ -421,35 +491,45 @@ step_equiv() {
     return
   fi
   local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${INTROS_BOTH[@]}"
-    -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 -DCONFIG_LANTERN_NO_PICTURE=1 "${SEVEN[@]}"
+    -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 "${SEVEN[@]}"
     -DCONFIG_LANTERN_HEATMAP=1 -DCONFIG_LANTERN_LAYER_KEYS=1 "${TEMPO[@]}" "${ENGINE[@]}"
     -DCONFIG_LANTERN_EFFECT_COLOUR=0x0 "${LEVELS[@]}")
-  local half tree src
-  for half in LEFT RIGHT; do
-    for tree in base this; do
-      src=$SRC
-      [ "$tree" = base ] && src=$base/src
-      if ! "$CC" "${CFLAGS[@]}" -I "$HERE/stubinc" -I "$src" -include "$HERE/stubs.h" "-DHALF_$half" "${fl[@]}" \
-          "$HERE/harness_dump.c" -o "$OUT/hdump_${tree}_$half" \
-          2>"$OUT/hdump_${tree}_$half.log"; then
-        fail "equiv $tree $half: compile error: $(grep -m1 error "$OUT/hdump_${tree}_$half.log")"
-        continue 2
+  local pic picture half name pid ok tree
+  for pic in nopic bands solid gradient scatter; do
+    case "$pic" in
+      nopic) picture=(-DCONFIG_LANTERN_NO_PICTURE=1) ;;
+      bands) picture=(-DCONFIG_LANTERN_BANDS=1 "${COUNTDOWN[@]}") ;;
+      solid) picture=(-DCONFIG_LANTERN_SOLID=1) ;;
+      gradient) picture=(-DCONFIG_LANTERN_GRADIENT=1) ;;
+      scatter) picture=(-DCONFIG_LANTERN_SCATTER=1 -DCONFIG_LANTERN_SCATTER_MS=10000) ;;
+    esac
+    for half in LEFT RIGHT; do
+      name=${pic}_$half
+      ok=1
+      rm -f "$OUT/dump_base_$name.why" "$OUT/dump_this_$name.why"
+      equiv_dump "base_$name" "$base/src" "-DHALF_$half" "${fl[@]}" "${picture[@]}" &
+      pid=$!
+      equiv_dump "this_$name" "$SRC" "-DHALF_$half" "${fl[@]}" "${picture[@]}" || ok=0
+      wait "$pid" || ok=0
+      for tree in base this; do
+        warnings "hdump_${tree}_$name" "$OUT/hdump_${tree}_$name.log"
+        [ ! -s "$OUT/dump_${tree}_$name.why" ] ||
+          fail "equiv $tree $pic $half: $(cat "$OUT/dump_${tree}_$name.why")"
+      done
+      [ "$ok" = 1 ] || continue
+      RAN=$((RAN + 1))
+      if cmp -s "$OUT/dump_base_$name.csv" "$OUT/dump_this_$name.csv"; then
+        echo "ok   equiv $pic $half: $(tail -1 "$OUT/dump_this_$name.err") identical with $at"
+        rm -f "$OUT/dump_base_$name.csv" "$OUT/dump_this_$name.csv"
+      else
+        fail "equiv $pic $half: frames differ from $at's from line $(cmp "$OUT/dump_base_$name.csv" \
+          "$OUT/dump_this_$name.csv" | sed -n 's/.* line //p') of dump_this_$name.csv"
       fi
-      warnings "hdump_${tree}_$half" "$OUT/hdump_${tree}_$half.log"
-      "$OUT/hdump_${tree}_$half" "$OUT/dump_${tree}_$half.csv" 2>"$OUT/dump_${tree}_$half.err" ||
-        { fail "equiv $tree $half: run failed: $(tail -1 "$OUT/dump_${tree}_$half.err")"; continue 2; }
     done
-    RAN=$((RAN + 1))
-    if cmp -s "$OUT/dump_base_$half.csv" "$OUT/dump_this_$half.csv"; then
-      echo "ok   equiv $half: $(tail -1 "$OUT/dump_this_$half.err") identical with $at"
-    else
-      fail "equiv $half: frames differ from $at's from line $(cmp "$OUT/dump_base_$half.csv" \
-        "$OUT/dump_this_$half.csv" | sed -n 's/.* line //p') of dump_this_$half.csv"
-    fi
   done
 }
 
-ALL=(effects colour colours intro layer tempo policy combos central lk76 port)
+ALL=(effects colour colours intro layer tempo picture countdown policy combos central lk76 port)
 steps=()
 while [ $# -gt 0 ]; do
   case "$1" in
