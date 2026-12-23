@@ -1231,9 +1231,10 @@ python3 tools/lantern_port.py --name Corne palette $(python3 ../zmk-vfx-beacon/t
 The GIF is the one the device shows. For an image built with a sprite
 (zmk-vfx-beacon's Actions route, or its `./scripts/build.sh --sprite`) it is the
 GIF the image was built from, which zmk-vfx-beacon's `python3
-tools/sprite_fetch.py --number <n> --out <dir>` fetches as `<dir>/sprite.gif`
-(with the run's inputs as its flags where they were not the defaults); the
-image embeds the front view alone, so that GIF's colours are the screen's.
+tools/sprite_fetch.py --number <n> --lang en --out <dir>` fetches as
+`<dir>/sprite.gif` (with the run's inputs as its flags where they were not the
+defaults); the image embeds the front view alone, so that GIF's colours are the
+screen's.
 For a device whose sprite the sprite sender swaps, `sprite-sender colours
 --config <sender.json>` prints the same line for the GIF it sent last, its
 back view counted (zmk-vfx-beacon's README, The sprite sender). The colours are
