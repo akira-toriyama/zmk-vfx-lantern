@@ -7,6 +7,8 @@
  * thread runs. "fails 0" is a pass. */
 #include "layer.c"
 
+#include "../check.h"
+
 #ifndef SYNTH76
 #include "canon_keymap.h"
 /* a test's hook, run as key walk_hook_at's binding is read: a thread that
@@ -86,16 +88,6 @@ void lantern_layer_keys_clear(void) {
     memset(local, 0, sizeof(local));
 }
 #endif
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 

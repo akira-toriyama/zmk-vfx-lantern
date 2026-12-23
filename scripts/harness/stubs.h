@@ -1,7 +1,7 @@
 /* Host stubs for zmk-vfx-lantern's src/keys.c, force-included (-include) into
  * every program over the engine: just enough Zephyr/ZMK to run the real
  * file's frame code on a Mac (stubinc/ holds the empty headers the sources
- * #include). Tables are canon's halves' (its config/lantern_keys.dtsi and
+ * #include, for every set of stubs). Tables are canon's halves' (its config/lantern_keys.dtsi and
  * the halves' overlays; equal to canon's main of 2026-11-02): HALF_LEFT or
  * HALF_RIGHT picks the half. Two flags give what canon does not have: NO_SLOTS
  * a node without slots, and PHYSICAL_LAYOUT a node without coords, over a
@@ -14,27 +14,8 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Zephyr's IS_ENABLED trick */
-#define IS_ENABLED(config_macro) Z_IS_ENABLED1(config_macro)
-#define Z_IS_ENABLED1(config_macro) Z_IS_ENABLED2(_XXXX##config_macro)
-#define _XXXX1 _YYYY,
-#define Z_IS_ENABLED2(one_or_two_args) Z_IS_ENABLED3(one_or_two_args 1, 0)
-#define Z_IS_ENABLED3(ignore_this, val, ...) val
+#include "zephyr_util.h"
 
-/* Zephyr's COND_CODE_1 (util_macro.h, util_internal.h): the flag may be
- * undefined, as an unset Kconfig symbol is. */
-#define COND_CODE_1(_flag, _if_1_code, _else_code) Z_COND_CODE_1(_flag, _if_1_code, _else_code)
-#define Z_COND_CODE_1(_flag, _if_1_code, _else_code) __COND_CODE(_XXXX##_flag, _if_1_code, _else_code)
-#define __COND_CODE(one_or_two_args, _if_code, _else_code) __GET_ARG2_DEBRACKET(one_or_two_args _if_code, _else_code)
-#define __GET_ARG2_DEBRACKET(ignore_this, val, ...) __DEBRACKET val
-#define __DEBRACKET(...) __VA_ARGS__
-
-#define BUILD_ASSERT(cond, ...) _Static_assert(cond, "" __VA_ARGS__)
-#define MAX(a, b) ((a) > (b) ? (a) : (b))
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
-#define CLAMP(val, low, high) (((val) <= (low)) ? (low) : MIN(val, high))
-#define ARG_UNUSED(x) (void)(x)
-#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 #define __maybe_unused __attribute__((unused))
 #define __noinline __attribute__((noinline))
 
@@ -144,23 +125,6 @@ struct led_rgb {
     uint8_t r, g, b;
 };
 
-/* atomics */
-typedef long atomic_t;
-typedef long atomic_val_t;
-static inline atomic_val_t atomic_get(const atomic_t *p) { return *p; }
-static inline atomic_val_t atomic_set(atomic_t *p, atomic_val_t v) {
-    atomic_val_t o = *p;
-    *p = v;
-    return o;
-}
-static inline bool atomic_cas(atomic_t *p, atomic_val_t o, atomic_val_t n) {
-    if (*p != o) {
-        return false;
-    }
-    *p = n;
-    return true;
-}
-
 /* clock */
 static uint32_t fake_now, fake_cycles = 0x1234567u;
 #if defined(LANTERN_STUB_SKEW)
@@ -236,6 +200,9 @@ static inline int k_work_cancel_delayable(struct k_work_delayable *w) {
     cancels++;
     return 0;
 }
+
+/* init: a program calls what it needs itself */
+#define SYS_INIT(fn, level, prio)
 
 /* logging */
 #define LOG_MODULE_REGISTER(...)

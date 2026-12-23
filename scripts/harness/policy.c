@@ -1,10 +1,10 @@
-/* Runs the real src/on_usb_power.c (run.sh writes it as policy_src.c,
- * included below) on the host with a fake clock and its delayable items, the
- * step's and, with CONFIG_LANTERN_WAKE_ON_HIT, the wake's: the rail rule's 11
- * scenes with the boot light and the idle rule, and the wake's 10 in a build
- * with it; without the idle rule (CONFIG_LANTERN_OFF_WHEN_IDLE) the 7 of the
- * 11 that never idle and 2 that do; without an intro
- * (CONFIG_LANTERN_INTROS), so no boot light, 4 of its own. */
+/* Runs the real src/on_usb_power.c (included below) on the host with a fake
+ * clock and its delayable items, the step's and, with
+ * CONFIG_LANTERN_WAKE_ON_HIT, the wake's: the rail rule's 11 scenes with the
+ * boot light and the idle rule, and the wake's 10 in a build with it; without
+ * the idle rule (CONFIG_LANTERN_OFF_WHEN_IDLE) the 7 of the 11 that never idle
+ * and 2 that do; without an intro (CONFIG_LANTERN_INTROS), so no boot light, 4
+ * of its own. */
 #include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -13,13 +13,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define IS_ENABLED(config_macro) Z_IS_ENABLED1(config_macro)
-#define Z_IS_ENABLED1(config_macro) Z_IS_ENABLED2(_XXXX##config_macro)
-#define _XXXX1 _YYYY,
-#define Z_IS_ENABLED2(one_or_two_args) Z_IS_ENABLED3(one_or_two_args 1, 0)
-#define Z_IS_ENABLED3(ignore_this, val, ...) val
-#define BUILD_ASSERT(cond, ...) _Static_assert(cond, "" __VA_ARGS__)
-#define ARG_UNUSED(x) (void)(x)
+#include "zephyr_util.h"
+
 #define DT_NUM_INST_STATUS_OKAY(c) 1
 #define DT_INST_PROP(i, p) 100 /* settle-ms */
 /* t-41g7: the rail is CONFIG_LANTERN_RAIL's; without it rail_level stays 0 and the
@@ -82,15 +77,7 @@ static int k_work_reschedule(struct k_work_delayable *w, k_timeout_t d) {
     return 1;
 }
 
-/* atomics and the uptime, for the wake */
-typedef long atomic_t;
-typedef long atomic_val_t;
-static atomic_val_t atomic_get(const atomic_t *p) { return *p; }
-static atomic_val_t atomic_set(atomic_t *p, atomic_val_t v) {
-    atomic_val_t o = *p;
-    *p = v;
-    return o;
-}
+/* the uptime, for the wake */
 static uint32_t k_uptime_get_32(void) { return now; }
 
 #define LOG_MODULE_REGISTER(...)
@@ -134,10 +121,11 @@ static int zmk_activity_get_state(void) { return active ? ZMK_ACTIVITY_ACTIVE : 
 #define LANTERN_INTRO_MS 6000
 static bool keys_lit, keys_boot;
 static int intros; /* boot light (re)starts with the LEDs going lit */
-static uint32_t intro_at;
 static void lantern_keys_light(void) { keys_lit = true; }
 static int blanks;
 static void lantern_keys_blank(void) { keys_lit = false; blanks++; }
+#if IS_ENABLED(CONFIG_LANTERN_INTROS)
+static uint32_t intro_at;
 static uint32_t lantern_keys_boot_light(bool on) {
     if (on && !keys_boot) {
         intros++;
@@ -146,9 +134,9 @@ static uint32_t lantern_keys_boot_light(bool on) {
     keys_boot = on;
     return on ? LANTERN_INTRO_MS : 0;
 }
-#define KEYS_H_STUBBED
+#endif /* without an intro, keys.h's own, which plays nothing */
 
-#include "policy_src.c"
+#include "on_usb_power.c"
 
 static int fails;
 #define CHECK(c, ...)                                                                              \
@@ -675,6 +663,7 @@ int main(void) {
     CHECK(keys_lit && RAIL_ON, "not lit by the input");
 #endif /* IS_ENABLED(CONFIG_LANTERN_INTROS) */
 
-    printf("policy scenarios: %d failure(s); last log: %s\n", fails, logbuf);
+    printf("last log: %s\n", logbuf);
+    printf("policy scenarios: %d failure(s)\n", fails);
     return fails != 0;
 }

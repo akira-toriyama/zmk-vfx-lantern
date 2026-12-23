@@ -1,4 +1,4 @@
-/* Runs the real src/keys.c (unity.c) through the tempo on the host (canon
+/* Runs the real src/keys.c (engine.h) through the tempo on the host (canon
  * t-6ttk, CONFIG_LANTERN_TEMPO): one press at rest (the tempo as the count
  * stands, a sixteenth up), a burst to the top (twice the engine's clock, eased
  * there), each live hit's tempo age advancing by the tempo times the frame's
@@ -10,50 +10,8 @@
  * are counted never cleared as stale, and the beams, the water and the dart
  * under the tempo within the cap. */
 #include <math.h>
-#include <stdlib.h>
 
-#include "unity.c"
-
-/* src/effect.c's store, faked. */
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-}
-
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
+#include "engine.h"
 
 static int live_beats(void) {
     int n = 0;
@@ -61,35 +19,6 @@ static int live_beats(void) {
         n += beats[j] != 0;
     }
     return n;
-}
-
-static bool black(struct led_rgb p) { return p.r == 0 && p.g == 0 && p.b == 0; }
-
-/* A frame at t: the strip after it; how many LEDs lit, the channel sum. */
-static size_t frame(uint32_t t, bool *moving, uint32_t *sum) {
-    fake_now = t;
-    clock_calls = 0;
-    bool m = compose(0);
-    led_strip_update_rgb(strip, pixels, LED_COUNT);
-    size_t lit_n = 0;
-    uint32_t s = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        lit_n += !black(strip_out[i]);
-        s += strip_out[i].r + strip_out[i].g + strip_out[i].b;
-    }
-    if (moving) {
-        *moving = m;
-    }
-    if (sum) {
-        *sum = s;
-    }
-    return lit_n;
-}
-
-static void pick(uint32_t mask) {
-    fake_pick_have = true;
-    fake_pick = mask;
-    lantern_keys_effect_changed();
 }
 
 /* The brightest LED of the last frame, or -1 when none is lit. */
@@ -133,27 +62,13 @@ static bool check_ring_at_tempo(uint32_t key, const char *what) {
 #define K2 26
 #endif
 
-static int led_of(uint32_t key) {
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        if (positions[i] == key) {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
 static uint32_t race_t;
 static void race_hook(void) { press(K2); }
 
 int main(void) {
-    fake_have = true;
-    fake_palette[0] = 0xFF0000;
-    fake_palette[1] = 0x0000FF;
-    for (size_t s = 2; s < 6; s++) {
-        fake_palette[s] = 0;
-    }
+    palette_two();
     lantern_keys_light();
-    pick(LANTERN_EFFECT_CROSS_RING);
+    pick(true, LANTERN_EFFECT_CROSS_RING);
 
     /* 1. one press at rest: the tempo is the count's, 1 + 1/16, from the
      * first frame; the hit's tempo age is its real age at that tempo, within
@@ -238,7 +153,7 @@ int main(void) {
     CHECK(tempo_f == 512, "2: tempo at the top %u, want 512", tempo_f);
     /* a single fresh press now: its ring runs at the tempo's radius */
     fake_now = t + 2000;
-    pick(LANTERN_EFFECT_CROSS_RING); /* the hits go, the beats stay */
+    pick(true, LANTERN_EFFECT_CROSS_RING); /* the hits go, the beats stay */
     CHECK(live_hits() == 0 && live_beats() == 16, "2: a pick change keeps the beats (%d) and drops the hits (%d)",
           live_beats(), live_hits());
     press(K1);
@@ -273,7 +188,7 @@ int main(void) {
      * then cool on; a tempo age (twice the real) would double the cooling. */
     t = 30000;
     fake_now = t;
-    pick(LANTERN_EFFECT_HEATMAP);
+    pick(true, LANTERN_EFFECT_HEATMAP);
     for (uint32_t p = 0; p < 8; p++) {
         fake_now = t + 100 * p;
         press(K1);
@@ -294,7 +209,7 @@ int main(void) {
     /* 5. the blank drops the beats: a burst, a blank, a light and one press
      * read as one beat. */
     t = 50000;
-    pick(LANTERN_EFFECT_CROSS_RING);
+    pick(true, LANTERN_EFFECT_CROSS_RING);
     for (uint32_t p = 0; p < 10; p++) {
         fake_now = t + 50 * p;
         press(K1);
@@ -365,7 +280,7 @@ int main(void) {
     for (size_t q = 0; q < ARRAY_SIZE(picks); q++) {
         t = 300000 + 20000 * (uint32_t)q;
         fake_now = t;
-        pick(picks[q]);
+        pick(true, picks[q]);
         for (uint32_t p = 0; p < 16; p++) {
             fake_now = t + 50 * p;
             press(p % 2 == 0 ? K1 : K2);
@@ -390,7 +305,7 @@ int main(void) {
      * state (a bit this image's list lacks) is the Kconfig default, on. */
     t = 500000;
     fake_now = t;
-    pick(LANTERN_EFFECT_CROSS_RING);
+    pick(true, LANTERN_EFFECT_CROSS_RING);
     fake_tempo_have = true;
     fake_tempo = LANTERN_TEMPO_OFF;
     for (uint32_t p = 0; p < 12; p++) {
@@ -411,7 +326,7 @@ int main(void) {
     CHECK(live_beats() >= 12, "9: off: the beats are still noted (%d)", live_beats());
     fake_tempo = LANTERN_TEMPO_ON;
     fake_now = t + 600;
-    pick(LANTERN_EFFECT_CROSS_RING); /* the hits go, the beats stay: one ring */
+    pick(true, LANTERN_EFFECT_CROSS_RING); /* the hits go, the beats stay: one ring */
     press(K1);
     frame(t + 630, NULL, NULL);
     CHECK(tempo_f == 256 + 256 * 13 / 16, "9: on: the count's tempo at once, got %u", tempo_f);

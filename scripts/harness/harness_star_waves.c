@@ -1,49 +1,6 @@
-/* Runs the real src/keys.c (included below) through one intro on the host:
+/* Runs the real src/keys.c (engine.h) through one intro on the host:
  * dumps every frame as CSV and checks the cap, the end and the press rule. */
-#include <stdlib.h>
-
-#include "unity.c"
-
-/* the pick (src/effect.c): none set, so the default draws */
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-}
-
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
+#include "engine.h"
 
 int main(int argc, char **argv) {
     FILE *out = argc > 1 ? fopen(argv[1], "w") : NULL;

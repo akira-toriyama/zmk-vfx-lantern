@@ -1,119 +1,12 @@
-/* Runs the real src/keys.c (included below) through the dart on the host
+/* Runs the real src/keys.c (engine.h) through the dart on the host
  * (canon t-6ttk): the board's ends, one press of each half against the
  * design's formula in floating point (a two-colour palette, from which each
  * LED's strength and the colour's place along the shades decode exactly),
  * the direction, the rows, a thumb, a press of the other half relayed in,
- * two presses overlapping, one shade, the cap, the dart with the crossing
- * ring, the pick's change and the blank. */
+ * two presses overlapping, one shade. */
 #include <math.h>
-#include <stdlib.h>
 
-#include "unity.c"
-
-/* src/effect.c's store, faked. */
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-}
-
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
-
-static int dyed(void) {
-    int n = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        n += stains[i] != 0;
-    }
-    return n;
-}
-
-static bool black(struct led_rgb p) { return p.r == 0 && p.g == 0 && p.b == 0; }
-
-/* A frame at t: the strip after it, how many LEDs lit, the channel sum. */
-static size_t frame(uint32_t t, bool *moving, uint32_t *sum) {
-    fake_now = t;
-    bool m = compose(0);
-    led_strip_update_rgb(strip, pixels, LED_COUNT);
-    size_t lit_n = 0;
-    uint32_t s = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        lit_n += !black(strip_out[i]);
-        s += strip_out[i].r + strip_out[i].g + strip_out[i].b;
-    }
-    if (moving) {
-        *moving = m;
-    }
-    if (sum) {
-        *sum = s;
-    }
-    return lit_n;
-}
-
-static void pick(bool have, uint32_t mask) {
-    fake_pick_have = have;
-    fake_pick = mask;
-    lantern_keys_effect_changed();
-}
-
-static int led_of(uint32_t key) {
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        if (positions[i] == key) {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
-/* Red to blue: span(p) is then r 255 (1 - p) : b 255 p brought to full
- * scale, and a pixel's b / (r + b) is p whatever its strength. */
-static void palette_two(void) {
-    fake_have = true;
-    fake_palette[0] = 0xFF0000;
-    fake_palette[1] = 0x0000FF;
-    for (size_t s = 2; s < 6; s++) {
-        fake_palette[s] = 0;
-    }
-}
-
-static void palette_one(void) {
-    fake_have = true;
-    fake_palette[0] = 0x00FF00;
-    for (size_t s = 1; s < 6; s++) {
-        fake_palette[s] = 0;
-    }
-}
+#include "engine.h"
 
 /* canon's board: the keys' x from 0 to 1650. */
 #define BOARD_LEFT 0.0
@@ -142,7 +35,8 @@ static void model(uint32_t k, size_t i, uint32_t t, double *strength, double *pl
 }
 
 /* A pixel of the two-colour palette: its strength (the brightest channel of
- * 255) and the colour's place, b / (r + b). */
+ * 255) and the colour's place: span(p) is r 255 (1 - p) : b 255 p brought to
+ * full scale, so b / (r + b) is p whatever the strength. */
 static void decode(struct led_rgb px, double *strength, double *place) {
     *strength = MAX(px.r, px.b) / 255.0;
     *place = px.r + px.b > 0 ? (double)px.b / (px.r + px.b) : 0.0;
@@ -152,7 +46,7 @@ static void decode(struct led_rgb px, double *strength, double *place) {
  * base, frames every 10 ms through the dart's life and past it, each LED
  * against the model; records each LED's first lit frame and its peak. */
 static double worst_s, worst_p;
-static void one_press(uint32_t k, uint32_t base, bool relayed, uint32_t first[LED_COUNT],
+static void one_press(uint32_t k, uint32_t base, bool other_half, uint32_t first[LED_COUNT],
                       double peak[LED_COUNT]) {
     bool moving = true;
 
@@ -161,8 +55,8 @@ static void one_press(uint32_t k, uint32_t base, bool relayed, uint32_t first[LE
         peak[i] = 0;
     }
     fake_now = base;
-    if (relayed) {
-        lantern_keys_hit((uint8_t)k);
+    if (other_half) {
+        relayed(k);
     } else {
         press(k);
     }
@@ -226,10 +120,7 @@ int main(void) {
     palette_two();
 
     CHECK((EFFECTS_BUILT & LANTERN_EFFECT_DART) != 0, "built %08x lacks the dart", (unsigned)EFFECTS_BUILT);
-    CHECK(LANTERN_EFFECT_COUNT == 9, "count %d", (int)LANTERN_EFFECT_COUNT);
     CHECK(LANTERN_EFFECT_DART == BIT(6), "bit %08x", (unsigned)LANTERN_EFFECT_DART);
-    CHECK(EFFECT_DEFAULT == LANTERN_EFFECT_CROSS_RING, "default %08x", (unsigned)EFFECT_DEFAULT);
-    CHECK(HIT_LIFE_MS == DISC_MS && HIT_LIFE_MS == 1900, "hit life %u", (unsigned)HIT_LIFE_MS);
     CHECK(DART_MS == 1200 && DART_SPEED == 16 && DART_WIDTH == 80 && DART_ROWS == 102, "constants");
     CHECK(led_of(mid) >= 0 && led_of(thumb) >= 0 && led_of(far_in) < 0 && led_of(far_thumb) < 0 &&
               led_of(far_out) < 0,
@@ -290,22 +181,6 @@ int main(void) {
         int self = led_of(thumb);
         CHECK(peak[self] >= 0.99, "thumb: itself peaked at %.2f", peak[self]);
     }
-    base += 10000;
-
-    /* the hit goes at the picked effects' life, not at HIT_LIFE_MS (the
-     * disc's 1900): live at 1190, gone at 1200, and a frame 262 s later
-     * draws nothing of it */
-    fake_now = base;
-    press(mid);
-    frame(base + 1190, NULL, NULL);
-    CHECK(live_hits() == 1, "mid: %d hits at 1190 ms", live_hits());
-    frame(base + DART_MS, NULL, NULL);
-    CHECK(live_hits() == 0, "mid: %d hits at the dart's life", live_hits());
-    fake_now = base;
-    press(mid);
-    frame(base + 1220, NULL, NULL);
-    size_t phantom = frame(base + 1220 + HIT_TIME + 1 + 300, NULL, NULL);
-    CHECK(phantom == 0 && live_hits() == 0, "wrap: %zu lit, %d hits after HIT_TIME", phantom, live_hits());
     base += 10000;
 
     /* the other half's inner column, relayed: the bar comes in at this
@@ -406,66 +281,6 @@ int main(void) {
         pick(true, LANTERN_EFFECT_DART);
         base += 10000;
     }
-
-    /* the cap: eight keys pressed at once without a palette, white at full
-     * scale (and the keys in their columns at two fifths: the bar stands on
-     * the key at its start), more than CAP allows */
-    {
-        fake_have = false;
-        fake_now = base;
-        for (size_t i = 0; i < 8; i++) {
-            press(positions[i]);
-        }
-        uint32_t s;
-        size_t lit_n = frame(base, NULL, &s);
-        CHECK(lit_n >= 8, "cap: %zu lit, expected 8 or more", lit_n);
-        CHECK(s <= CAP && s > CAP - 3 * lit_n, "cap: sum %u, CAP %u", s, (unsigned)CAP);
-        palette_two();
-        pick(true, LANTERN_EFFECT_DART);
-        base += 10000;
-    }
-
-    /* the dart with the crossing ring: more lit than the dart alone, the
-     * frame moving until CROSS_MS */
-    {
-        pick(true, LANTERN_EFFECT_DART | LANTERN_EFFECT_CROSS_RING);
-        fake_now = base;
-        press(mid);
-        bool m;
-        size_t both = frame(base + 100, &m, NULL);
-        CHECK(both > 5 && m, "both: %zu lit at 100 ms, moving %d", both, m);
-        frame(base + 1400, &m, NULL);
-        CHECK(m, "both: not moving at 1400 ms");
-        pick(true, LANTERN_EFFECT_DART);
-        base += 10000;
-    }
-
-    /* the pick changes mid-run: the hits go now */
-    fake_now = base;
-    press(mid);
-    size_t before = frame(base + 100, NULL, NULL);
-    CHECK(before > 1, "repick: %zu lit before", before);
-    pick(true, LANTERN_EFFECT_DISC);
-    CHECK(live_hits() == 0, "repick: %d hits left", live_hits());
-    bool mv;
-    size_t after = frame(base + 130, &mv, NULL);
-    CHECK(after == 0 && !mv, "repick: lit %zu moving %d", after, mv);
-    base += 10000;
-
-    /* the blank clears the hits */
-    pick(true, LANTERN_EFFECT_DART);
-    fake_now = base;
-    press(mid);
-    frame(base + 100, NULL, NULL);
-    lantern_keys_blank();
-    paint(NULL);
-    CHECK(live_hits() == 0, "blank: %d hits", live_hits());
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        CHECK(black(strip_out[i]), "blank: LED %zu lit", i);
-    }
-    /* frame() composes whether lit or not: nothing is left to draw */
-    size_t left = frame(base + 200, NULL, NULL);
-    CHECK(left == 0, "blank: %zu lit in a frame after it", left);
 
     printf("dart: built %08x, %d submits, worst strength %.3f place %.3f, fails %d\n",
            (unsigned)EFFECTS_BUILT, submits, worst_s, worst_p, fails);

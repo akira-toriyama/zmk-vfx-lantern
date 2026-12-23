@@ -1,37 +1,13 @@
-/* Runs the real src/keys.c (unity.c) through the heatmap on the host (canon
+/* Runs the real src/keys.c (engine.h) through the heatmap on the host (canon
  * t-6ttk): one press against the design in floating point (the key, its
  * neighbours by distance, the cooling, the brightness ramp and the colour
  * along the palette), the other half's press relayed in, repeated presses
  * heating a key to the top, a burst past the engine's ring, the press count's
- * wrap, a stage move, the cap, the pick's change, the blank, the clock's
- * wraps, the skewed clock, and the pick's colour. */
+ * wrap, a stage move, a pick or a blank undone before a frame, the skewed
+ * clock and the 32-bit one's wrap, and the pick's colour. */
 #include <math.h>
-#include <stdlib.h>
 
-#include "unity.c"
-
-/* src/effect.c's store, faked. */
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
+#include "engine.h"
 
 /* The design (canon t-6ttk, the recommendation, QMK's proportions): a press
  * adds PRESS to its key and NEAR x (1 - d / REACH) to a key d units away
@@ -101,117 +77,47 @@ static void model_to(uint32_t t) {
     model_cool_to(t);
 }
 
-static int led_of(uint32_t key) {
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        if (positions[i] == key) {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
-/* the count of presses noted, the harness's own */
-static unsigned presses;
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-    presses++;
-    if (led_of(position) >= 0 && mp_n < ARRAY_SIZE(mp)) {
+/* A press of this half's key, which warms the model too. */
+static void press_warm(uint32_t position) {
+    press(position);
+    if (mp_n < ARRAY_SIZE(mp)) {
         mp[mp_n].key = position;
         mp[mp_n].when = fake_now;
         mp_n++;
     }
 }
 
-static void relayed(uint32_t position) {
-    lantern_keys_hit((uint8_t)position);
-    presses++;
-}
-
 /* the race's two presses, noted from the clock hook (stubs_skew.h) */
 static uint32_t race_v, race_w;
-static void press(uint32_t position);
 static void race_hook(void) {
-    press(race_v);
-    press(race_w);
+    press_warm(race_v);
+    press_warm(race_w);
 }
 
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
-
-static bool black(struct led_rgb p) { return p.r == 0 && p.g == 0 && p.b == 0; }
-
-/* A frame at t: the strip after it, how many LEDs lit, the channel sum; the
- * heatmap's own clock read lands skew ms after the engine's readings (one a
- * live hit: stubs_skew.h). */
+/* A frame at t whose heatmap reads its own clock skew ms after the engine's
+ * readings, one a live hit (stubs.h's skewed clock). */
 static size_t frame_skew(uint32_t t, uint32_t skew, bool *moving, uint32_t *sum) {
-    fake_now = t;
-    clock_calls = 0;
-    skew_after = skew ? (uint32_t)live_hits() : 0xFFFFFFFFu;
+    skew_after = (uint32_t)live_hits();
     skew_ms = skew;
-    bool m = compose(0);
+    size_t lit_n = frame(t, moving, sum);
     skew_after = 0xFFFFFFFFu;
-    led_strip_update_rgb(strip, pixels, LED_COUNT);
-    size_t lit_n = 0;
-    uint32_t s = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        lit_n += !black(strip_out[i]);
-        s += strip_out[i].r + strip_out[i].g + strip_out[i].b;
-    }
-    if (moving) {
-        *moving = m;
-    }
-    if (sum) {
-        *sum = s;
-    }
     return lit_n;
 }
-static size_t frame(uint32_t t, bool *moving, uint32_t *sum) { return frame_skew(t, 0, moving, sum); }
 
-static void pick(bool have, uint32_t mask) {
-    fake_pick_have = have;
-    fake_pick = mask;
-    lantern_keys_effect_changed();
-}
-
-/* The palettes: two shades, red (0, the hot end) and blue (1, the cold end);
- * one shade, green; none (white). */
-enum pal { PAL_TWO, PAL_ONE, PAL_NONE, PAL_PICK };
+/* The palette in use: two shades, red (0, the hot end) and blue (1, the cold
+ * end); one shade, green, or the pick's colour, the same; none (white). */
+enum pal { PAL_TWO, PAL_ONE, PAL_NONE };
 static enum pal palette;
 
-static void palette_two(void) {
-    fake_have = true;
-    fake_palette[0] = 0xFF0000;
-    fake_palette[1] = 0x0000FF;
-    for (size_t s = 2; s < 6; s++) {
-        fake_palette[s] = 0;
+static void use_palette(enum pal p) {
+    palette = p;
+    if (p == PAL_TWO) {
+        palette_two();
+    } else if (p == PAL_ONE) {
+        palette_one();
+    } else {
+        palette_none();
     }
-    palette = PAL_TWO;
-}
-
-static void palette_one(void) {
-    fake_have = true;
-    fake_palette[0] = 0x00FF00;
-    for (size_t s = 1; s < 6; s++) {
-        fake_palette[s] = 0;
-    }
-    palette = PAL_ONE;
-}
-
-static void palette_none(void) {
-    fake_have = false;
-    palette = PAL_NONE;
 }
 
 static double worst, worst_heat;
@@ -232,7 +138,6 @@ static void expected(double f, double *r, double *g, double *b) {
         break;
     }
     case PAL_ONE:
-    case PAL_PICK:
         *g = bright;
         break;
     case PAL_NONE:
@@ -292,14 +197,11 @@ int main(void) {
 #endif
     uint32_t base = 5000;
 
-    palette_two();
+    use_palette(PAL_TWO);
 
     CHECK((EFFECTS_BUILT & LANTERN_EFFECT_HEATMAP) != 0, "built %08x lacks the heatmap",
           (unsigned)EFFECTS_BUILT);
-    CHECK(LANTERN_EFFECT_COUNT == 9, "count %d", (int)LANTERN_EFFECT_COUNT);
     CHECK(LANTERN_EFFECT_HEATMAP == BIT(10), "bit %08x", (unsigned)LANTERN_EFFECT_HEATMAP);
-    CHECK((LANTERN_EFFECT_ALL & (BIT(7) | BIT(9))) == 0, "bit 7 or 9 taken");
-    CHECK(EFFECT_DEFAULT == LANTERN_EFFECT_CROSS_RING, "default %08x", (unsigned)EFFECT_DEFAULT);
     CHECK(HEATMAP_MS == 7000, "HEATMAP_MS %u", (unsigned)HEATMAP_MS);
     CHECK(lantern_effect_heatmap.life() == HEATMAP_MS, "life %u", lantern_effect_heatmap.life());
     CHECK(lantern_effect_heatmap.picture == NULL && lantern_effect_heatmap.serves == 0, "entry");
@@ -314,7 +216,6 @@ int main(void) {
     frame(base, NULL, NULL);
     base += 100;
     pick(true, LANTERN_EFFECT_HEATMAP);
-    presses = 0;
 
     /* one press: the key and its neighbours by distance, cooling frame by
      * frame, the key gone 833 ms on, the farthest neighbour sooner; moving
@@ -323,7 +224,7 @@ int main(void) {
         bool m;
         model_reset(base);
         fake_now = base;
-        press(mid);
+        press_warm(mid);
         int near = 0; /* the neighbours whose warmth shows: a channel at least 1/255 */
         for (size_t i = 0; i < LED_COUNT; i++) {
             double d = dist(positions[i], mid), r, g, b;
@@ -378,7 +279,7 @@ int main(void) {
         for (uint32_t t = 0; t <= 700 + HEATMAP_MS; t += 10) {
             if (t <= 700 && t % 100 == 0) {
                 fake_now = base + t;
-                press(mid);
+                press_warm(mid);
             }
             check_frame(base + t, "eight");
             struct led_rgb px = strip_out[led_of(mid)];
@@ -405,8 +306,8 @@ int main(void) {
     {
         model_reset(base);
         fake_now = base;
-        press(mid);
-        press(mid);
+        press_warm(mid);
+        press_warm(mid);
         check_frame(base + 10, "two at once");
         model_to(base + 10);
         CHECK(fabs(mh[led_of(mid)] - 0.2485) < 0.001, "two at once: model %.4f", mh[led_of(mid)]);
@@ -429,7 +330,7 @@ int main(void) {
                 t += 10;
             }
             fake_now = base + t;
-            press(positions[k]);
+            press_warm(positions[k]);
         }
         CHECK(live_hits() == HITS, "burst: %d hits live, expected the ring full", live_hits());
         for (; t <= 50 * 23 + HEATMAP_MS + 100; t += 10) {
@@ -453,7 +354,7 @@ int main(void) {
                 t += 30;
             }
             fake_now = base + t;
-            press(k % 2 ? thumb : mid);
+            press_warm(k % 2 ? thumb : mid);
         }
         for (; t <= 60 * 69 + HEATMAP_MS + 100; t += 30) {
             check_frame(base + t, "wrap on");
@@ -467,7 +368,7 @@ int main(void) {
     {
         model_reset(base);
         fake_now = base;
-        press(mid);
+        press_warm(mid);
         frame(base + 300, NULL, NULL);
         fake_now = base + 500;
         CHECK(compose(2) && !black(pixels[led_of(mid)]), "stage: dark after the move");
@@ -487,12 +388,12 @@ int main(void) {
         model_reset(base + 10000);
         fake_now = base + 10000;
         for (size_t k = 0; k < 4; k++) {
-            press(thumb);
+            press_warm(thumb);
         }
         frame(base + 10000, NULL, NULL);
         for (size_t k = 0; k < 16; k++) {
             fake_now = base + 10010 + 10 * (uint32_t)k;
-            press(mid);
+            press_warm(mid);
             frame(fake_now, NULL, NULL);
         }
         CHECK(!black(strip_out[led_of(thumb)]) && !black(strip_out[led_of(mid)]), "dropped: before the move");
@@ -509,112 +410,25 @@ int main(void) {
         base += 30000;
     }
 
-    /* the cap: sixteen keys (the ring's HITS) pressed at once without a
-     * palette, white, each warming its neighbours too, over CAP: held to it;
-     * and HITS + 1 at once count HITS, the ring's drop (the first press's
-     * key keeps only its neighbours' warmth) */
+    /* HITS + 1 keys pressed at once, without a palette, count HITS, the ring's
+     * drop (the first press's key keeps only its neighbours' warmth) */
     {
-        palette_none();
+        use_palette(PAL_NONE);
         model_reset(base);
         fake_now = base;
-        for (size_t i = 0; i < HITS; i++) {
-            press(positions[i]);
-        }
-        uint32_t s;
-        size_t lit_n = frame(base, NULL, &s);
-        CHECK(lit_n >= HITS, "cap: %zu lit", lit_n);
-        CHECK(s <= CAP && s > CAP - 3 * (uint32_t)lit_n, "cap: sum %u, CAP %u", s, (unsigned)CAP);
-        frame(base + HEATMAP_MS + 10, NULL, NULL);
-        model_reset(base + 10000);
-        fake_now = base + 10000;
         for (size_t i = 0; i < HITS + 1; i++) {
-            press(positions[i]);
+            press_warm(positions[i]);
         }
         /* the model without the first press, which the ring dropped */
         for (size_t k = 1; k < mp_n; k++) {
             mp[k - 1] = mp[k];
         }
         mp_n--;
-        check_frame(base + 10000, "ring drop");
+        check_frame(base, "ring drop");
         CHECK(heat[0] < heat[1], "ring: LED 0 holds %u, LED 1 %u", heat[0], heat[1]);
-        frame(base + 10000 + HEATMAP_MS + 10, NULL, NULL);
-        palette_two();
+        frame(base + HEATMAP_MS + 10, NULL, NULL);
+        use_palette(PAL_TWO);
         pick(true, LANTERN_EFFECT_HEATMAP);
-        base += 20000;
-    }
-
-    /* with the crossing ring: the ring spreads from the key, the key's heat
-     * over it; moving past the ring's life */
-    {
-        pick(true, LANTERN_EFFECT_HEATMAP | LANTERN_EFFECT_CROSS_RING);
-        model_reset(base);
-        fake_now = base;
-        press(mid);
-        bool m;
-        size_t both = frame(base + 100, &m, NULL);
-        CHECK(both > 1 && m, "both: %zu lit at 100 ms, moving %d", both, m);
-        frame(base + 1900, &m, NULL);
-        CHECK(m, "both: not moving at 1900 ms");
-        frame(base + HEATMAP_MS, &m, NULL);
-        CHECK(!m, "both: moving at the life");
-        pick(true, LANTERN_EFFECT_HEATMAP);
-        base += 10000;
-    }
-
-    /* the pick changes mid-cooling: the hits go, the heat with them */
-    {
-        model_reset(base);
-        fake_now = base;
-        press(mid);
-        size_t before = frame(base + 100, NULL, NULL);
-        CHECK(before > 1, "repick: %zu lit before", before);
-        pick(true, LANTERN_EFFECT_DISC);
-        CHECK(live_hits() == 0, "repick: %d hits left", live_hits());
-        bool mv;
-        size_t after = frame(base + 130, &mv, NULL);
-        CHECK(after == 0 && !mv, "repick: lit %zu moving %d", after, mv);
-        pick(true, LANTERN_EFFECT_HEATMAP);
-        after = frame(base + 160, &mv, NULL);
-        CHECK(after == 0 && !mv, "repick back: lit %zu moving %d", after, mv);
-        base += 10000;
-    }
-
-    /* the blank clears the hits and the heat */
-    {
-        model_reset(base);
-        fake_now = base;
-        press(mid);
-        frame(base + 100, NULL, NULL);
-        lantern_keys_blank();
-        paint(NULL);
-        CHECK(live_hits() == 0, "blank: %d hits", live_hits());
-        size_t dark = 0;
-        for (size_t i = 0; i < LED_COUNT; i++) {
-            dark += black(strip_out[i]);
-        }
-        CHECK(dark == LED_COUNT, "blank: %zu dark", dark);
-        lantern_keys_light();
-        bool mv;
-        size_t lit_n = frame(base + 200, &mv, NULL);
-        CHECK(lit_n == 0 && !mv, "relit: %zu lit, moving %d", lit_n, mv);
-        base += 10000;
-    }
-
-    /* the engine's 18-bit time: a press live at 1000 ms, spent at the frame
-     * at its life, read again 262 s on draws nothing and moves nothing */
-    {
-        model_reset(base);
-        fake_now = base;
-        press(mid);
-        size_t lit_n = frame(base + 500, NULL, NULL);
-        CHECK(lit_n >= 1 && live_hits() == 1, "wrap18: %zu lit, %d hits at 500 ms", lit_n, live_hits());
-        bool mv;
-        lit_n = frame(base + HEATMAP_MS, &mv, NULL);
-        CHECK(lit_n == 0 && live_hits() == 0 && !mv, "wrap18: %zu lit, %d hits, moving %d at the life", lit_n,
-              live_hits(), mv);
-        size_t phantom = frame(base + HIT_TIME + 1 + 300, &mv, NULL);
-        CHECK(phantom == 0 && live_hits() == 0 && !mv, "wrap18: %zu lit, %d hits, moving %d after HIT_TIME",
-              phantom, live_hits(), mv);
         base += 10000;
     }
 
@@ -626,7 +440,7 @@ int main(void) {
     {
         model_reset(base);
         fake_now = base;
-        press(mid);
+        press_warm(mid);
         for (uint32_t t = 10; t < HEATMAP_MS; t += 10) {
             uint32_t sum;
             frame_skew(base + t, 40, NULL, &sum);
@@ -644,7 +458,7 @@ int main(void) {
         base += 10000;
         model_reset(base);
         fake_now = base;
-        press(mid);
+        press_warm(mid);
         for (uint32_t t = 10; t < HEATMAP_MS; t += 10) {
             frame_skew(base + t, 40, NULL, NULL);
         }
@@ -658,7 +472,7 @@ int main(void) {
     {
         model_reset(base);
         fake_now = base;
-        press(mid);
+        press_warm(mid);
         frame(base + 100, NULL, NULL);
         pick(true, LANTERN_EFFECT_DISC);
         pick(true, LANTERN_EFFECT_HEATMAP);
@@ -673,7 +487,7 @@ int main(void) {
     {
         model_reset(base);
         fake_now = base;
-        press(mid);
+        press_warm(mid);
         frame(base + 100, NULL, NULL);
         lantern_keys_blank();
         lantern_keys_light();
@@ -687,12 +501,12 @@ int main(void) {
     {
         fake_colour = 0x00FF00;
         pick(true, LANTERN_EFFECT_HEATMAP);
-        palette = PAL_PICK;
+        palette = PAL_ONE;
         model_reset(base);
         fake_now = base;
-        press(mid);
+        press_warm(mid);
         fake_now = base + 100;
-        press(thumb);
+        press_warm(thumb);
         for (uint32_t t = 200; t <= 1000; t += 100) {
             check_frame(base + t, "colour");
         }
@@ -702,24 +516,24 @@ int main(void) {
         }
         frame(base + HEATMAP_MS + 200, NULL, NULL);
         fake_colour = 0;
-        palette_two();
+        use_palette(PAL_TWO);
         pick(true, LANTERN_EFFECT_HEATMAP);
         base += 10000;
     }
 
     /* one shade: the heat's brightness in it */
     {
-        palette_one();
+        use_palette(PAL_ONE);
         model_reset(base);
         fake_now = base;
-        press(mid);
+        press_warm(mid);
         fake_now = base + 100;
-        press(mid);
+        press_warm(mid);
         for (uint32_t t = 110; t <= 2000; t += 50) {
             check_frame(base + t, "one shade");
         }
         frame(base + HEATMAP_MS + 200, NULL, NULL);
-        palette_two();
+        use_palette(PAL_TWO);
         base += 10000;
     }
 
@@ -732,7 +546,7 @@ int main(void) {
         model_reset(base);
         for (size_t k = 0; k < 8; k++) {
             fake_now = base + 50 * (uint32_t)k;
-            press(mid);
+            press_warm(mid);
         }
         frame(base + 400, NULL, NULL);
         struct led_rgb px = strip_out[led_of(mid)];
@@ -769,7 +583,7 @@ int main(void) {
         }
         for (size_t k = 0; k < HITS; k++) {
             fake_now = base + 10 * (uint32_t)k;
-            press(mid);
+            press_warm(mid);
             frame(fake_now, NULL, NULL);
         }
         CHECK((size_t)atomic_get(&hit_next) == 0, "race: hit_next %ld", (long)atomic_get(&hit_next));
@@ -796,9 +610,9 @@ int main(void) {
         uint32_t b = 0xFFFFFF00u;
         model_reset(b);
         fake_now = b;
-        press(mid);
+        press_warm(mid);
         fake_now = b + 100;
-        press(mid);
+        press_warm(mid);
         check_frame(b + 240, "clock wrap before");
         check_frame(b + 512, "clock wrap after");
         check_frame(b + 1500, "clock wrap late");

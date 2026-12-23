@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 #
 # The host harness: the module's real sources compiled with clang for the
-# Mac over stubbed Zephyr and ZMK (stubs.h, stubinc/; central/cstub for
-# src/layer.c; port/pstub for the palette, the picks and the port), under
-# AddressSanitizer and UndefinedBehaviorSanitizer, each
-# program checking what it draws or sends and ending in a summary line
-# ("fails 0", "0 failure(s)"). CI runs every step but equiv
-# (.github/workflows/harness.yml); CLAUDE.md says when to run it by hand.
+# Mac over stubbed Zephyr and ZMK, under AddressSanitizer and
+# UndefinedBehaviorSanitizer, each program checking what it draws or sends and
+# ending in a summary line ("fails 0", "0 failure(s)"). The stubs: stubs.h for
+# the engine, central/cstub_central.h for src/layer.c, port/pstub_port.h for
+# the palette, the picks and the port, and policy.c's own; what they share is
+# zephyr_util.h, and stubinc/ holds empty stand-ins for the headers the
+# sources name. CI runs every step but equiv (.github/workflows/harness.yml);
+# CLAUDE.md says when to run it by hand.
 #
 #   ./scripts/harness/run.sh                # every step below but equiv
 #   ./scripts/harness/run.sh effects tempo  # the named steps
@@ -16,8 +18,8 @@
 #
 # Steps (the programs, both halves where a half matters; the flags are each
 # program's Kconfig combination, written out here):
-#   effects  harness_effect, _dart, _water, _beams, _heatmap and _star_waves
-#            over unity.c: canon's halves' effects and intros without the
+#   effects  harness_engine (what the engine does for every effect a press
+#            starts), _effect, _dart, _water, _beams, _heatmap and _star_waves: canon's halves' effects and intros without the
 #            tempo, the layer keys only in the heatmap's program
 #   colour   harness_colour (the pick's colour) over the bands and the no
 #            picture, and harness_next (the effect-next cycle)
@@ -51,8 +53,9 @@
 #            tree's: the same frames to the byte, for a change to the engine,
 #            an effect or an intro that must not move a pixel (harness_dump.c
 #            says what it draws; not the rule nor src/layer.c; REF has the
-#            tempo, aeec40c, or later). Frames that are the same are deleted,
-#            about 80 MB a tree, half and picture
+#            tempo, aeec40c, or later). An effect or an intro that REF has no
+#            file for is left out of both, and named. Frames that are the same
+#            are deleted, about 80 MB a tree, half and picture
 #
 # A step passes when it ran every program it built, at least one, and each
 # exited 0 (each exits non-zero on a failed check). The builds' warnings are
@@ -62,20 +65,19 @@
 # on_set and lantern_init in the policy builds) and for the programs' own
 # helpers a build leaves unused.
 #
-# A new effect or intro: its file joins the includes of unity.c and combo.c
-# (an effect a press starts joins unity.c's HIT_LIFE_MS too); its symbol joins
-# the flag lists here (SEVEN or a step's fl, `every` for the product
-# combination; INTROS_BOTH and `both` for an intro) with a combo line of its
-# own; a program checks what it draws, built and run in a step;
-# harness_dump.c runs it; the programs that assert LANTERN_EFFECT_COUNT take
-# the new count. An effect also joins harness_colour.c's one[] (each effect
-# in the pick's colour) and, when it grows with a press's age,
-# harness_tempo.c's picks[]; an intro joins harness_intro.c's picks and its
+# A new effect or intro: its file joins sources.inc; its symbol joins the flag
+# lists here (EFFECTS_ALL; HALVES and the combos' `both` for an intro) with a
+# combo line of its own; a program checks what it looks like, built and run in
+# a step. An effect also joins harness_engine.c's table, with one line, and,
+# when it grows with a press's age, harness_tempo.c's picks[], and
+# harness_effect.c takes the new count; harness_colour.c and harness_dump.c
+# read the effects from src/effect.h. An intro joins harness_intro.c's picks and its
 # length check, and gets a build of its own in step_intro when it can be the
 # default.
 #
-# A new picture: its symbol joins step_picture, step_equiv and the combos, and
-# harness_picture.c says what each LED shows.
+# A new picture: it joins PICTURES and picture_of, which step_picture and
+# step_equiv read, and the combos, and harness_picture.c says what each LED
+# shows.
 #
 # Exit 0 when every step passed, 1 when one failed (a compile error, a
 # program's non-zero exit, frames that differ, a program built and not run),
@@ -125,34 +127,61 @@ warnings() {
   return 0
 }
 
-# The effects' and intros' base, canon's halves (no picture, every effect, both
-# intros, the star waves the default), and the lines most programs share.
+# The flags. A step writes what it adds to these alone.
 COLOURS_0=(-DCONFIG_LANTERN_COLOUR_0=0 -DCONFIG_LANTERN_COLOUR_1=0 -DCONFIG_LANTERN_COLOUR_2=0
   -DCONFIG_LANTERN_COLOUR_3=0 -DCONFIG_LANTERN_COLOUR_4=0 -DCONFIG_LANTERN_COLOUR_5=0)
-LEVELS=(-DCONFIG_LANTERN_PALETTE=1 -DCONFIG_LANTERN_BRIGHTNESS=16 -DCONFIG_LANTERN_PICTURE_BRIGHTNESS=16)
-INTROS_BOTH=(-DCONFIG_LANTERN_INTRO=1 -DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1
-  -DCONFIG_LANTERN_INTRO_STAR_WAVES=1)
-SEVEN=(-DCONFIG_LANTERN_THIN_RING=1 -DCONFIG_LANTERN_DISC=1 -DCONFIG_LANTERN_STAIN=1
-  -DCONFIG_LANTERN_CROSS_RING=1 -DCONFIG_LANTERN_BEAMS=1 -DCONFIG_LANTERN_WATER=1 -DCONFIG_LANTERN_DART=1)
-ENGINE=(-DCONFIG_LANTERN_HIT=1 -DCONFIG_LANTERN_EFFECT=1 -DCONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING=1
-  -DCONFIG_LANTERN_EFFECTS=1 -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_GEOMETRY=1)
+# ENGINE: every build of the engine; KEYS: every one without the conf's colours.
+ENGINE=(-DCONFIG_LANTERN_KEYS=1 -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_LANTERN_PALETTE=1
+  -DCONFIG_LANTERN_BRIGHTNESS=16 -DCONFIG_LANTERN_PICTURE_BRIGHTNESS=16)
+KEYS=("${ENGINE[@]}" "${COLOURS_0[@]}")
+# The table's effects but the layer keys, whose symbol the steps add.
+EFFECTS_ALL=(-DCONFIG_LANTERN_THIN_RING=1 -DCONFIG_LANTERN_DISC=1 -DCONFIG_LANTERN_STAIN=1
+  -DCONFIG_LANTERN_CROSS_RING=1 -DCONFIG_LANTERN_BEAMS=1 -DCONFIG_LANTERN_WATER=1 -DCONFIG_LANTERN_DART=1
+  -DCONFIG_LANTERN_HEATMAP=1)
+STARS=-DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1
+# canon's halves but the effects, the picture and the defaults a step sets.
+HALVES=(-DCONFIG_LANTERN_INTRO=1 -DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1
+  -DCONFIG_LANTERN_INTRO_STAR_WAVES=1 -DCONFIG_LANTERN_HIT=1 -DCONFIG_LANTERN_EFFECT=1
+  -DCONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING=1 -DCONFIG_LANTERN_EFFECTS=1 -DCONFIG_LANTERN_FRAMES=1
+  -DCONFIG_LANTERN_GEOMETRY=1)
+TEMPO=(-DCONFIG_LANTERN_TEMPO=1 -DCONFIG_LANTERN_TEMPO_PICK=1 -DCONFIG_LANTERN_TEMPO_DEFAULT=1)
+# canon's halves but the picture and the conf's colours.
+PRODUCT=("${ENGINE[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_LAYER_KEYS=1 "${TEMPO[@]}"
+  -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
 BANDS_ALONE=(-DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1 -DCONFIG_LANTERN_INTRO_DEFAULT_BANDS=1)
 COUNTDOWN=(-DCONFIG_LANTERN_COUNTDOWN=1 -DCONFIG_LANTERN_COUNTDOWN_STAGE_MS=10000
   -DCONFIG_ZMK_IDLE_TIMEOUT=300000)
-TEMPO=(-DCONFIG_LANTERN_TEMPO=1 -DCONFIG_LANTERN_TEMPO_PICK=1 -DCONFIG_LANTERN_TEMPO_DEFAULT=1)
+PICTURES=(bands solid gradient scatter nopic)
 
-# build NAME STUBS SOURCE FLAGS...: compile SOURCE over the effects' stubs into
-# $OUT/NAME; the log keeps the warnings. False on a compile error.
-build() {
-  local name=$1 stubs=$2 source=$3
-  shift 3
-  if ! "$CC" "${CFLAGS[@]}" -I "$HERE/stubinc" -I "$SRC" -include "$HERE/$stubs" "$@" \
-      "$HERE/$source" -o "$OUT/$name" 2>"$OUT/$name.log"; then
+# picture_of NAME: the flags of a picture of PICTURES, in PICTURE.
+picture_of() {
+  case "$1" in
+    bands) PICTURE=(-DCONFIG_LANTERN_BANDS=1) ;;
+    solid) PICTURE=(-DCONFIG_LANTERN_SOLID=1) ;;
+    gradient) PICTURE=(-DCONFIG_LANTERN_GRADIENT=1) ;;
+    scatter) PICTURE=(-DCONFIG_LANTERN_SCATTER=1 -DCONFIG_LANTERN_SCATTER_MS=10000) ;;
+    nopic) PICTURE=(-DCONFIG_LANTERN_NO_PICTURE=1) ;;
+  esac
+}
+
+# compile NAME ARGS...: ARGS (the flags and the sources) into $OUT/NAME, its
+# messages in $OUT/NAME.log. False on a compile error, which fails the step.
+compile() {
+  local name=$1
+  shift
+  if ! "$CC" "${CFLAGS[@]}" "$@" -o "$OUT/$name" 2>"$OUT/$name.log"; then
     fail "$name: compile error: $(grep -m1 error "$OUT/$name.log")"
     return 1
   fi
   BUILT=$((BUILT + 1))
   warnings "$name" "$OUT/$name.log"
+}
+
+# build NAME STUBS SOURCE FLAGS...: compile SOURCE over the engine's stubs.
+build() {
+  local name=$1 stubs=$2 source=$3
+  shift 3
+  compile "$name" -I "$HERE/stubinc" -I "$SRC" -include "$HERE/$stubs" "$@" "$HERE/$source"
 }
 
 # run NAME ARGS...: run $OUT/NAME, its output in $OUT/NAME.txt; the line is the
@@ -169,11 +198,10 @@ run() {
 }
 
 step_effects() {
-  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${INTROS_BOTH[@]}"
-    -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 -DCONFIG_LANTERN_NO_PICTURE=1 "${SEVEN[@]}"
-    -DCONFIG_LANTERN_HEATMAP=1 "${ENGINE[@]}" -DCONFIG_LANTERN_EFFECT_COLOUR=0x0 "${LEVELS[@]}")
+  local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_NO_PICTURE=1
+    -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
   local prog half
-  for prog in effect dart water beams; do
+  for prog in engine effect dart water beams; do
     for half in LEFT RIGHT; do
       build "h_${prog}_$half" stubs.h "harness_$prog.c" "-DHALF_$half" "${fl[@]}" && run "h_${prog}_$half"
     done
@@ -187,8 +215,7 @@ step_effects() {
 }
 
 step_colour() {
-  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${INTROS_BOTH[@]}"
-    -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 "${SEVEN[@]}" "${ENGINE[@]}" "${LEVELS[@]}")
+  local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}")
   local half
   for half in LEFT RIGHT; do
     build "hc_bands_$half" stubs.h harness_colour.c "-DHALF_$half" "${fl[@]}" \
@@ -203,10 +230,7 @@ step_colour() {
 }
 
 step_colours() {
-  local fl=(-DCONFIG_LANTERN_KEYS=1 -DCONFIG_LANTERN_ON_USB_POWER=1 "${INTROS_BOTH[@]}"
-    -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 -DCONFIG_LANTERN_BANDS=1 "${SEVEN[@]}"
-    -DCONFIG_LANTERN_HEATMAP=1 -DCONFIG_LANTERN_LAYER_KEYS=1 "${TEMPO[@]}" "${ENGINE[@]}"
-    -DCONFIG_LANTERN_EFFECT_COLOUR=0x0 "${LEVELS[@]}")
+  local fl=("${PRODUCT[@]}" -DCONFIG_LANTERN_BANDS=1)
   local rest=(-DCONFIG_LANTERN_COLOUR_2=0 -DCONFIG_LANTERN_COLOUR_3=0 -DCONFIG_LANTERN_COLOUR_4=0
     -DCONFIG_LANTERN_COLOUR_5=0)
   local half
@@ -224,9 +248,8 @@ step_colours() {
 }
 
 step_intro() {
-  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${INTROS_BOTH[@]}"
-    -DCONFIG_LANTERN_NO_PICTURE=1 "${SEVEN[@]}" "${ENGINE[@]}" -DCONFIG_LANTERN_EFFECT_COLOUR=0x0
-    "${LEVELS[@]}")
+  local fl=("${KEYS[@]}" "${HALVES[@]}" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_NO_PICTURE=1
+    -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
   local half
   for half in LEFT RIGHT; do
     build "hi_STAR_WAVES_$half" stubs.h harness_intro.c "-DHALF_$half" "${fl[@]}" \
@@ -237,9 +260,8 @@ step_intro() {
 }
 
 step_layer() {
-  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${INTROS_BOTH[@]}"
-    -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 -DCONFIG_LANTERN_NO_PICTURE=1 "${SEVEN[@]}"
-    -DCONFIG_LANTERN_LAYER_KEYS=1 "${ENGINE[@]}" -DCONFIG_LANTERN_EFFECT_COLOUR=0x0 "${LEVELS[@]}")
+  local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_LAYER_KEYS=1
+    -DCONFIG_LANTERN_NO_PICTURE=1 -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
   local half
   for half in LEFT RIGHT; do
     build "h_layer_$half" stubs.h harness_layer.c "-DHALF_$half" "${fl[@]}" && run "h_layer_$half"
@@ -247,45 +269,33 @@ step_layer() {
 }
 
 step_tempo() {
-  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${INTROS_BOTH[@]}"
-    -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 -DCONFIG_LANTERN_NO_PICTURE=1 "${SEVEN[@]}"
-    -DCONFIG_LANTERN_HEATMAP=1 -DCONFIG_LANTERN_LAYER_KEYS=1 "${TEMPO[@]}" "${ENGINE[@]}"
-    -DCONFIG_LANTERN_EFFECT_COLOUR=0x0 "${LEVELS[@]}")
   local half
   for half in LEFT RIGHT; do
-    build "h_tempo_$half" stubs_skew.h harness_tempo.c "-DHALF_$half" "${fl[@]}" && run "h_tempo_$half"
+    build "h_tempo_$half" stubs_skew.h harness_tempo.c "-DHALF_$half" "${PRODUCT[@]}" "${COLOURS_0[@]}" \
+      -DCONFIG_LANTERN_NO_PICTURE=1 && run "h_tempo_$half"
   done
 }
 
 # The pictures without an effect: a consumer's build with one conf line, or
 # none (README's least: the bands, no slots, the places the layout's).
 step_picture() {
-  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${LEVELS[@]}"
-    "${BANDS_ALONE[@]}")
-  local gradient=(-DCONFIG_LANTERN_GRADIENT=1 -DCONFIG_LANTERN_GEOMETRY=1)
-  local half name picture
-  for name in bands solid gradient scatter nopic; do
-    case "$name" in
-      bands) picture=(-DCONFIG_LANTERN_BANDS=1) ;;
-      solid) picture=(-DCONFIG_LANTERN_SOLID=1) ;;
-      gradient) picture=("${gradient[@]}") ;;
-      scatter) picture=(-DCONFIG_LANTERN_SCATTER=1 -DCONFIG_LANTERN_SCATTER_MS=10000) ;;
-      nopic) picture=(-DCONFIG_LANTERN_NO_PICTURE=1) ;;
-    esac
+  local fl=("${KEYS[@]}" "${BANDS_ALONE[@]}") half name
+  for name in "${PICTURES[@]}"; do
+    picture_of "$name"
+    [ "$name" != gradient ] || PICTURE+=(-DCONFIG_LANTERN_GEOMETRY=1)
     for half in LEFT RIGHT; do
       build "h_picture_${name}_$half" stubs.h harness_picture.c "-DHALF_$half" "${fl[@]}" \
-        "${picture[@]}" && run "h_picture_${name}_$half"
+        "${PICTURE[@]}" && run "h_picture_${name}_$half"
     done
   done
-  build h_picture_layout stubs.h harness_picture.c -DPHYSICAL_LAYOUT "${fl[@]}" "${gradient[@]}" &&
-    run h_picture_layout
+  build h_picture_layout stubs.h harness_picture.c -DPHYSICAL_LAYOUT "${fl[@]}" -DCONFIG_LANTERN_GRADIENT=1 \
+    -DCONFIG_LANTERN_GEOMETRY=1 && run h_picture_layout
   build h_picture_least stubs.h harness_picture.c -DPHYSICAL_LAYOUT -DNO_SLOTS "${fl[@]}" \
     -DCONFIG_LANTERN_BANDS=1 && run h_picture_least
 }
 
 step_countdown() {
-  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${LEVELS[@]}"
-    "${BANDS_ALONE[@]}" -DCONFIG_LANTERN_BANDS=1 "${COUNTDOWN[@]}")
+  local fl=("${KEYS[@]}" "${BANDS_ALONE[@]}" -DCONFIG_LANTERN_BANDS=1 "${COUNTDOWN[@]}")
   local half
   for half in LEFT RIGHT; do
     build "h_countdown_$half" stubs.h harness_countdown.c "-DHALF_$half" "${fl[@]}" \
@@ -297,12 +307,8 @@ step_countdown() {
     run h_countdown_least
 }
 
-# policy.c includes the rule's file as policy_src.c, its #include and
-# DT_DRV_COMPAT lines dropped.
 step_policy() {
-  grep -v '^#include\|^#define DT_DRV_COMPAT' "$SRC/on_usb_power.c" >"$OUT/policy_src.c"
-  local cf=("${CFLAGS[@]}" -I "$OUT"
-    -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_USB_DEVICE_STACK=1 -DCONFIG_SETTINGS=1
+  local fl=(-I "$HERE/stubinc" -I "$SRC" -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_USB_DEVICE_STACK=1 -DCONFIG_SETTINGS=1
     -DCONFIG_ZMK_IDLE_TIMEOUT=300000)
   local name flags
   for name in wake-rail wake-norail nowake-rail nowake-norail noidle-rail noidle-norail \
@@ -312,17 +318,7 @@ step_policy() {
     case "$name" in noidle-*) ;; *) flags+=(-DCONFIG_LANTERN_OFF_WHEN_IDLE=1) ;; esac
     case "$name" in wake-*) flags+=(-DCONFIG_LANTERN_WAKE_ON_HIT=1) ;; esac
     case "$name" in *-rail) flags+=(-DCONFIG_LANTERN_RAIL=1) ;; esac
-    if "$CC" "${cf[@]}" "${flags[@]}" "$HERE/policy.c" -o "$OUT/p_$name" 2>"$OUT/p_$name.log"; then
-      warnings "p_$name" "$OUT/p_$name.log"
-      RAN=$((RAN + 1))
-      if "$OUT/p_$name" >"$OUT/p_$name.txt" 2>&1; then
-        echo "ok   p_$name | $(tail -1 "$OUT/p_$name.txt" | sed 's/; last log:.*//')"
-      else
-        fail "p_$name | $(tail -1 "$OUT/p_$name.txt" | sed 's/; last log:.*//')"
-      fi
-    else
-      fail "p_$name: compile error: $(grep -m1 error "$OUT/p_$name.log")"
-    fi
+    compile "p_$name" "${fl[@]}" "${flags[@]}" "$HERE/policy.c" && run "p_$name"
   done
 }
 
@@ -332,7 +328,7 @@ combo() {
   shift
   for half in LEFT RIGHT; do
     if "$CC" -std=gnu11 -O1 -Wall -Wextra -fsyntax-only -I "$HERE/stubinc" -I "$SRC" -include "$HERE/stubs.h" \
-        "-DHALF_$half" "${CBASE[@]}" "$@" "$HERE/combo.c" >"$OUT/combo_${name}_$half.log" 2>&1; then
+        "-DHALF_$half" "${KEYS[@]}" "$@" "$HERE/combo.c" >"$OUT/combo_${name}_$half.log" 2>&1; then
       RAN=$((RAN + 1))
       echo "ok   combo $name $half"
       warnings "combo $name $half" "$OUT/combo_${name}_$half.log"
@@ -343,7 +339,6 @@ combo() {
 }
 
 step_combos() {
-  CBASE=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${LEVELS[@]}")
   local eff=(-DCONFIG_LANTERN_EFFECT_COLOUR=0x0 -DCONFIG_LANTERN_EFFECTS=1 -DCONFIG_LANTERN_FRAMES=1
     -DCONFIG_LANTERN_GEOMETRY=1 -DCONFIG_LANTERN_EFFECT=1)
   local bands=("${BANDS_ALONE[@]}")
@@ -351,8 +346,7 @@ step_combos() {
     -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_GEOMETRY=1)
   local both=(-DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1 -DCONFIG_LANTERN_INTRO_STAR_WAVES=1
     -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_GEOMETRY=1)
-  local every=("${SEVEN[@]}" -DCONFIG_LANTERN_HEATMAP=1 -DCONFIG_LANTERN_HIT=1
-    -DCONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING=1)
+  local every=("${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_HIT=1 -DCONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING=1)
   combo bare-noboot -DCONFIG_LANTERN_BANDS=1
   combo bands "${bands[@]}" -DCONFIG_LANTERN_BANDS=1
   combo bands-pick "${bands[@]}" -DCONFIG_LANTERN_INTRO=1 -DCONFIG_LANTERN_BANDS=1
@@ -410,14 +404,8 @@ step_central() {
       synth76-default-word1)
         flags=(-DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=1 -DSYNTH76 -DLIST_DEFAULT -DCONFIG_LANTERN_LAYER_KEYS=1 -DINIT_WORD=1) ;;
     esac
-    if "$CC" "${CFLAGS[@]}" -I "$HERE/central/cstub" -I "$SRC" -include "$HERE/central/cstub_central.h" \
-        -DCONFIG_LANTERN_LAYER=1 "${flags[@]}" "$HERE/central/harness_central.c" -o "$OUT/hc_$name" \
-        2>"$OUT/hc_$name.log"; then
-      warnings "hc_$name" "$OUT/hc_$name.log"
-      run "hc_$name"
-    else
-      fail "hc_$name: compile error: $(grep -m1 error "$OUT/hc_$name.log")"
-    fi
+    compile "hc_$name" -I "$HERE/stubinc" -I "$SRC" -include "$HERE/central/cstub_central.h" \
+      -DCONFIG_ZMK_SPLIT=1 -DCONFIG_LANTERN_LAYER=1 "${flags[@]}" "$HERE/central/harness_central.c" && run "hc_$name"
   done
 }
 
@@ -429,14 +417,14 @@ step_port() {
   local picks=(-DCONFIG_SETTINGS=1 -DCONFIG_LANTERN_PALETTE=1 -DCONFIG_LANTERN_PICK=1
     -DCONFIG_LANTERN_EFFECT=1 -DCONFIG_LANTERN_INTRO=1 -DCONFIG_LANTERN_TEMPO_PICK=1
     -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
-  local keys=(-DCONFIG_LANTERN_KEYS=1 -DCONFIG_LANTERN_EFFECTS=1 "${SEVEN[@]}"
-    -DCONFIG_LANTERN_HEATMAP=1 -DCONFIG_LANTERN_EFFECT_DEFAULT_STAIN=1)
+  local keys=(-DCONFIG_LANTERN_KEYS=1 -DCONFIG_LANTERN_EFFECTS=1 "${EFFECTS_ALL[@]}"
+    -DCONFIG_LANTERN_EFFECT_DEFAULT_STAIN=1)
   local sends=(-DCONFIG_LANTERN_PORT=1 -DCONFIG_LANTERN_EFFECT_NEXT=1)
   local split=(-DCONFIG_ZMK_SPLIT=1 -DCONFIG_ZMK_SPLIT_BLE=1)
   local central=(-DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=1
     -DCONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING=1
     -DCONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE=12)
-  local name flags files src
+  local name flags files
   for name in unibody central half; do
     files=(palette.c pick.c effect.c intro.c tempo.c)
     case "$name" in
@@ -444,37 +432,22 @@ step_port() {
       central) flags=("${picks[@]}" "${sends[@]}" "${split[@]}" "${central[@]}"); files+=(effect_next.c port.c) ;;
       half) flags=("${picks[@]}" "${keys[@]}" "${split[@]}") ;;
     esac
-    src=()
-    for f in "${files[@]}"; do src+=("$SRC/$f"); done
-    if "$CC" "${CFLAGS[@]}" -I "$HERE/port/pstub" -I "$HERE/port" -I "$SRC" \
-        -include "$HERE/port/pstub_port.h" "${flags[@]}" "${src[@]}" "$HERE/port/fake.c" \
-        "$HERE/port/harness_port.c" -o "$OUT/hp_$name" 2>"$OUT/hp_$name.log"; then
-      BUILT=$((BUILT + 1))
-      warnings "hp_$name" "$OUT/hp_$name.log"
-      run "hp_$name"
-    else
-      fail "hp_$name: compile error: $(grep -m1 error "$OUT/hp_$name.log")"
-    fi
+    compile "hp_$name" -I "$HERE/stubinc" -I "$HERE/port" -I "$SRC" -include "$HERE/port/pstub_port.h" \
+      "${flags[@]}" "${files[@]/#/$SRC/}" "$HERE/port/fake.c" "$HERE/port/harness_port.c" && run "hp_$name"
   done
 }
 
 step_lk76() {
   build h_lk76 stubs.h harness_lk76.c -DHALF_LEFT -DCONFIG_LANTERN_KEYS=1 -DCONFIG_LANTERN_EFFECTS=1 \
-    -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_LAYER_KEYS=1 "${LEVELS[@]}" && run h_lk76
+    -DCONFIG_LANTERN_FRAMES=1 -DCONFIG_LANTERN_LAYER_KEYS=1 -DCONFIG_LANTERN_PALETTE=1 \
+    -DCONFIG_LANTERN_BRIGHTNESS=16 -DCONFIG_LANTERN_PICTURE_BRIGHTNESS=16 && run h_lk76
 }
 
-# equiv_dump NAME TREE FLAGS...: harness_dump over the src/ TREE, its frames in
-# $OUT/dump_NAME.csv; the reason in $OUT/dump_NAME.why when it fails.
+# equiv_dump NAME TREE FLAGS...: compile harness_dump over the src/ TREE.
 equiv_dump() {
   local name=$1 tree=$2
   shift 2
-  if ! "$CC" "${CFLAGS[@]}" -I "$HERE/stubinc" -I "$tree" -include "$HERE/stubs.h" "$@" \
-      "$HERE/harness_dump.c" -o "$OUT/hdump_$name" 2>"$OUT/hdump_$name.log"; then
-    echo "compile error: $(grep -m1 error "$OUT/hdump_$name.log")" >"$OUT/dump_$name.why"
-    return 1
-  fi
-  "$OUT/hdump_$name" "$OUT/dump_$name.csv" 2>"$OUT/dump_$name.err" ||
-    { echo "run failed: $(tail -1 "$OUT/dump_$name.err")" >"$OUT/dump_$name.why"; return 1; }
+  compile "hdump_$name" -I "$HERE/stubinc" -I "$tree" -include "$HERE/stubs.h" "$@" "$HERE/harness_dump.c"
 }
 
 # equiv [REF]: REF's src/ (git archive) and this tree's under the same
@@ -490,34 +463,33 @@ step_equiv() {
     fail "equiv: cannot read $ref's src"
     return
   fi
-  local fl=(-DCONFIG_LANTERN_KEYS=1 "${COLOURS_0[@]}" -DCONFIG_LANTERN_ON_USB_POWER=1 "${INTROS_BOTH[@]}"
-    -DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1 "${SEVEN[@]}"
-    -DCONFIG_LANTERN_HEATMAP=1 -DCONFIG_LANTERN_LAYER_KEYS=1 "${TEMPO[@]}" "${ENGINE[@]}"
-    -DCONFIG_LANTERN_EFFECT_COLOUR=0x0 "${LEVELS[@]}")
-  local pic picture half name pid ok tree
-  for pic in nopic bands solid gradient scatter; do
-    case "$pic" in
-      nopic) picture=(-DCONFIG_LANTERN_NO_PICTURE=1) ;;
-      bands) picture=(-DCONFIG_LANTERN_BANDS=1 "${COUNTDOWN[@]}") ;;
-      solid) picture=(-DCONFIG_LANTERN_SOLID=1) ;;
-      gradient) picture=(-DCONFIG_LANTERN_GRADIENT=1) ;;
-      scatter) picture=(-DCONFIG_LANTERN_SCATTER=1 -DCONFIG_LANTERN_SCATTER_MS=10000) ;;
-    esac
+  # An effect or an intro REF has no file for is left out of both trees.
+  local fl=() flag sym file dropped=" " pic half name pid ok
+  while read -r sym file; do
+    [ ! -f "$base/src/$file" ] || continue
+    dropped+="-D$sym=1 "
+    echo "     equiv: $at has no src/$file: left out of both trees"
+  done <<<"$(awk -F'[()"]' '/^#if/ {sym = $2} /^#include "(effects|intros)\// {print sym, $2}' "$HERE/sources.inc")"
+  for flag in "${PRODUCT[@]}" "${COLOURS_0[@]}"; do
+    [[ "$dropped" == *" $flag "* ]] || fl+=("$flag")
+  done
+  for pic in "${PICTURES[@]}"; do
+    picture_of "$pic"
+    [ "$pic" != bands ] || PICTURE+=("${COUNTDOWN[@]}")
     for half in LEFT RIGHT; do
       name=${pic}_$half
+      equiv_dump "base_$name" "$base/src" "-DHALF_$half" "${fl[@]}" "${PICTURE[@]}" || continue
+      equiv_dump "this_$name" "$SRC" "-DHALF_$half" "${fl[@]}" "${PICTURE[@]}" || continue
       ok=1
-      rm -f "$OUT/dump_base_$name.why" "$OUT/dump_this_$name.why"
-      equiv_dump "base_$name" "$base/src" "-DHALF_$half" "${fl[@]}" "${picture[@]}" &
+      RAN=$((RAN + 2))
+      "$OUT/hdump_base_$name" "$OUT/dump_base_$name.csv" 2>"$OUT/dump_base_$name.err" &
       pid=$!
-      equiv_dump "this_$name" "$SRC" "-DHALF_$half" "${fl[@]}" "${picture[@]}" || ok=0
-      wait "$pid" || ok=0
-      for tree in base this; do
-        warnings "hdump_${tree}_$name" "$OUT/hdump_${tree}_$name.log"
-        [ ! -s "$OUT/dump_${tree}_$name.why" ] ||
-          fail "equiv $tree $pic $half: $(cat "$OUT/dump_${tree}_$name.why")"
-      done
-      [ "$ok" = 1 ] || continue
-      RAN=$((RAN + 1))
+      "$OUT/hdump_this_$name" "$OUT/dump_this_$name.csv" 2>"$OUT/dump_this_$name.err" || ok=this
+      wait "$pid" || ok=base
+      if [ "$ok" != 1 ]; then
+        fail "equiv $ok $pic $half: run failed: $(tail -1 "$OUT/dump_${ok}_$name.err")"
+        continue
+      fi
       if cmp -s "$OUT/dump_base_$name.csv" "$OUT/dump_this_$name.csv"; then
         echo "ok   equiv $pic $half: $(tail -1 "$OUT/dump_this_$name.err") identical with $at"
         rm -f "$OUT/dump_base_$name.csv" "$OUT/dump_this_$name.csv"

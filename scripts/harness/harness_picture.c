@@ -9,22 +9,8 @@
  * test. Built over canon's halves, and over the stubs' ten-key keyboard
  * (PHYSICAL_LAYOUT), whose keys' places come from a zmk,physical-layout, with
  * and without slots (NO_SLOTS). */
-#include <stdlib.h>
-
-#include "keys.c"
-#if IS_ENABLED(CONFIG_LANTERN_INTRO_BANDS)
-#include "intros/bands.c"
-#endif
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
+#include "check.h"
+#include "sources.inc"
 
 /* Each LED's slot. canon's halves: the chain runs through the three inner
  * columns (11 LEDs), the three outer ones (12) and the thumbs (6). */

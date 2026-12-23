@@ -11,11 +11,7 @@
  * timeout of 300 s. */
 #include <stdlib.h>
 
-#include "keys.c"
-#include "intros/bands.c"
-#if IS_ENABLED(CONFIG_LANTERN_CROSS_RING)
-#include "effects/cross_ring.c"
-#endif
+#include "sources.inc"
 
 #define STAGE 10000u
 #define TIMEOUT 300000u
@@ -129,9 +125,11 @@ static void blank(void) {
 /* A key of this half, down or up; the relayed press of the other half. */
 static void key(bool down) {
     static struct zmk_position_state_changed ev;
+    static int64_t events; /* a timestamp of its own, as engine.h's press() */
     ev = (struct zmk_position_state_changed){.source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
                                              .position = lantern_positions[3],
-                                             .state = down};
+                                             .state = down,
+                                             .timestamp = ++events};
     fake_event = &ev;
     zmk_event_t e = {0};
     key_listener(&e);

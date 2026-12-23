@@ -1,4 +1,4 @@
-/* Host stubs for zmk-vfx-lantern's src/layer.c (force-included; cstub/ holds empty
+/* Host stubs for zmk-vfx-lantern's src/layer.c (force-included; stubinc/ holds empty
  * stand-ins for the headers it names): Zephyr's macros it uses, the work item
  * run by the harness, ZMK's keymap over a table (canon's, generated from the
  * dongle's zephyr.dts, or a synthetic one with -DSYNTH76), the relay and the
@@ -14,18 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define IS_ENABLED(config_macro) Z_IS_ENABLED1(config_macro)
-#define Z_IS_ENABLED1(config_macro) Z_IS_ENABLED2(_XXXX##config_macro)
-#define _XXXX1 _YYYY,
-#define Z_IS_ENABLED2(one_or_two_args) Z_IS_ENABLED3(one_or_two_args 1, 0)
-#define Z_IS_ENABLED3(ignore_this, val, ...) val
-
-#define BUILD_ASSERT(cond, ...) _Static_assert(cond, "" __VA_ARGS__)
-#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
-#define ARG_UNUSED(x) (void)(x)
-#define BIT(n) (1UL << (n))
-#define DIV_ROUND_UP(n, d) (((n) + (d) - 1) / (d))
-#define UINT8_MAX_ 255
+#include "../zephyr_util.h"
 
 /* devicetree: the one node (NODE = DT_DRV_INST(0)), its name and layers */
 #define DT_DRV_INST(n) NODE_layer
@@ -37,11 +26,6 @@
 #define DT_FOREACH_PROP_ELEM(node, prop, fn)
 #define DT_NODE_HAS_PROP(node, prop) 1
 #define DT_PROP_LEN_OR(node, prop, d) DT_PROP_LEN(node, prop)
-#define COND_CODE_1(_flag, _if_1_code, _else_code) Z_COND_CODE_1(_flag, _if_1_code, _else_code)
-#define Z_COND_CODE_1(_flag, _if_1_code, _else_code) __COND_CODE(_XXXX##_flag, _if_1_code, _else_code)
-#define __COND_CODE(one_or_two_args, _if_code, _else_code) __GET_ARG2_DEBRACKET(one_or_two_args _if_code, _else_code)
-#define __GET_ARG2_DEBRACKET(ignore_this, val, ...) __DEBRACKET val
-#define __DEBRACKET(...) __VA_ARGS__
 #define DT_FOREACH_STATUS_OKAY(compat, fn) DT_FOREACH_OKAY_##compat(fn)
 #define DT_FOREACH_OKAY_zmk_behavior_none(fn) fn(NODE_none)
 #ifdef SYNTH76
@@ -65,24 +49,6 @@
 #endif
 
 /* behaviors */
-struct zmk_behavior_binding {
-    const char *behavior_dev;
-    uint32_t param1;
-    uint32_t param2;
-};
-struct zmk_behavior_binding_event {
-    int layer;
-    uint32_t position;
-    int64_t timestamp;
-    uint8_t source;
-};
-#define ZMK_BEHAVIOR_OPAQUE 0
-#define BEHAVIOR_LOCALITY_GLOBAL 2
-struct behavior_driver_api {
-    int locality;
-    int (*binding_pressed)(struct zmk_behavior_binding *, struct zmk_behavior_binding_event);
-    int (*binding_released)(struct zmk_behavior_binding *, struct zmk_behavior_binding_event);
-};
 #define BEHAVIOR_DT_INST_DEFINE(...)
 #define POST_KERNEL 0
 #define CONFIG_KERNEL_INIT_PRIORITY_DEFAULT 0
@@ -92,22 +58,6 @@ static int warnings;
 #define LOG_MODULE_REGISTER(...)
 #define LOG_LEVEL_INF 3
 #define LOG_WRN(...) (warnings++, fprintf(stderr, "WRN: " __VA_ARGS__), fputc('\n', stderr))
-
-/* atomics */
-typedef long atomic_t;
-typedef long atomic_val_t;
-static inline atomic_val_t atomic_get(const atomic_t *p) { return *p; }
-static inline atomic_val_t atomic_set(atomic_t *p, atomic_val_t v) {
-    atomic_val_t o = *p;
-    *p = v;
-    return o;
-}
-static inline atomic_val_t atomic_clear(atomic_t *p) { return atomic_set(p, 0); }
-static inline atomic_val_t atomic_or(atomic_t *p, atomic_val_t v) {
-    atomic_val_t o = *p;
-    *p |= v;
-    return o;
-}
 
 /* time and work: a model of Zephyr's kernel/work.c (after the Opus review's
  * probe of 2026-10-28): the QUEUED, DELAYED and RUNNING flags of
@@ -319,9 +269,6 @@ static inline zmk_keymap_layer_id_t zmk_keymap_layer_index_to_id(zmk_keymap_laye
         return ZMK_KEYMAP_LAYER_ID_INVAL;
     }
     return fake_reordered ? fake_order[i] : i;
-}
-static inline bool zmk_keymap_layer_active(zmk_keymap_layer_id_t l) {
-    return l == 0 || (fake_layers & (1u << l)) != 0;
 }
 static const struct zmk_behavior_binding *fake_binding(zmk_keymap_layer_id_t l, uint16_t k);
 static inline const struct zmk_behavior_binding *
