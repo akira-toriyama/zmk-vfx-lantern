@@ -12,9 +12,10 @@
  *   build);
  * - a split central without key LEDs (a dongle) and two halves: a line goes
  *   to both halves (the palette's three invocations, a pick's one) and is
- *   kept here, a half's battery report resends the palette and the stored
- *   picks to it a second later, a report of 0 none, and &effect_next cycles
- *   the whole table;
+ *   kept here, a half's battery report, one of 0 too, resends the palette
+ *   and the stored picks to it a second later, two reports within the second
+ *   once and a report from no half none, and &effect_next cycles the whole
+ *   table;
  * - a split half with key LEDs, no port: the central's invocations stored
  *   and applied, a stored value of another size ignored at the load, a mask
  *   alone read with colour 0, an empty pick refused.
@@ -169,6 +170,20 @@ static bool sends(int from, int n, const char *behavior, int source) {
     return true;
 }
 
+/* The sends from index from on are one resend to the half source: the
+ * palette's three and the one pick the scenario makes, the effects'. */
+static bool resent(int from, int source) {
+    int palettes = 0, effects = 0;
+    for (int i = from; i < fake_nsent; i++) {
+        if (fake_sent[i].source != source) {
+            return false;
+        }
+        palettes += strcmp(fake_sent[i].behavior, "palette") == 0;
+        effects += strcmp(fake_sent[i].behavior, "effect") == 0;
+    }
+    return fake_nsent - from == 4 && palettes == 3 && effects == 1;
+}
+
 static void scenario(void) {
     fake_boot();
     ASKS_NOT_READY();
@@ -192,19 +207,28 @@ static void scenario(void) {
     fake_advance(999);
     CHECK(fake_nsent == at, "nothing resent before the second");
     fake_advance(1);
-    bool to_one = fake_nsent - at == 4;
-    int palettes = 0, effects = 0;
-    for (int i = at; i < fake_nsent; i++) {
-        to_one = to_one && fake_sent[i].source == 1;
-        palettes += strcmp(fake_sent[i].behavior, "palette") == 0;
-        effects += strcmp(fake_sent[i].behavior, "effect") == 0;
-    }
-    CHECK(to_one, "the resend: %d sent, all to half 1", fake_nsent - at);
-    CHECK(palettes == 3 && effects == 1, "the resend: the palette's three and the effect's one");
+    CHECK(resent(at, 1), "the resend to half 1: %d sent", fake_nsent - at);
+    /* a report of 0, a half back with an empty battery or one that is gone */
     at = fake_nsent;
     fake_battery(0, 0);
+    fake_advance(999);
+    CHECK(fake_nsent == at, "a report of 0: nothing resent before the second");
+    fake_advance(1);
+    CHECK(resent(at, 0), "the resend to half 0 after a report of 0: %d sent", fake_nsent - at);
+    /* gone and back within the second: one resend, a second after the last */
+    at = fake_nsent;
+    fake_battery(1, 0);
+    fake_advance(600);
+    fake_battery(1, 80);
+    fake_advance(999);
+    CHECK(fake_nsent == at, "gone and back: nothing resent before the second");
     fake_advance(2000);
-    CHECK(fake_nsent == at, "no resend after a report of 0");
+    CHECK(resent(at, 1), "gone and back: one resend to half 1: %d sent", fake_nsent - at);
+    /* a host's link that goes: ZMK's report has the source (uint8_t)-EINVAL */
+    at = fake_nsent;
+    fake_battery(234, 0);
+    fake_advance(2000);
+    CHECK(fake_nsent == at, "a report from no half: %d sent", fake_nsent - at);
 
     /* &effect_next on a dongle, which builds no effect: the whole table,
      * the dart to the layer keys */

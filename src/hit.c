@@ -81,16 +81,14 @@
 #include <zmk/events/position_state_changed.h>
 #include <zmk/split/central.h>
 
+#include "local_event.h"
 #include "press.h"
 #include "relay.h"
 #endif
 
-#include "node_name.h"
-
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
 #include "keys.h"
+#include "node_name.h"
 #include "on_usb_power.h"
-#endif
 
 LOG_MODULE_REGISTER(lantern_hit, LOG_LEVEL_INF);
 
@@ -108,10 +106,8 @@ static int on_binding_pressed(struct zmk_behavior_binding *binding,
         LOG_WRN("no key position %u", binding->param1);
         return -EINVAL;
     }
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
     lantern_keys_hit((uint8_t)binding->param1);
     lantern_rule_hit();
-#endif
     return ZMK_BEHAVIOR_OPAQUE;
 }
 
@@ -161,13 +157,8 @@ static void relay(struct k_work *work) {
                 .param1 = p.position,
                 .param2 = 0,
             };
-            struct zmk_behavior_binding_event event = {
-                .layer = 0,
-                .position = p.position,
-                .timestamp = k_uptime_get(),
-                .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
-            };
-            int err = zmk_split_central_invoke_behavior(s, &binding, event, true);
+            int err = zmk_split_central_invoke_behavior(s, &binding,
+                                                        lantern_local_event(p.position), true);
             if (err < 0) {
                 LOG_WRN("hit to half %u not sent: %d", s, err);
             }
@@ -192,12 +183,10 @@ static int press_listener(const zmk_event_t *eh) {
     } else {
         LOG_WRN("a press not relayed: %d waiting", PRESSES_WAITING);
     }
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
     /* a half's press, for this central's own LEDs (the header) */
     if (ev->source != ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL) {
         lantern_keys_hit(p.position);
     }
-#endif
     return ZMK_EV_EVENT_BUBBLE;
 }
 

@@ -27,9 +27,8 @@
  *   ZMK's split transport carries it by the node's name and why the name is at
  *   most 8 characters; on a keyboard that is not a split ZMK runs it here
  *   alone): param1 = the mask, absolute, param2 = the argument (0
- *   without one), press only (the release is nothing: src/effect.c,
- *   src/intro.c, src/tempo.c). A key of the central's keymap bound to the behavior
- *   invokes it the same way (ZMK app/src/behavior.c: a GLOBAL behavior goes
+ *   without one), press only (the release is nothing: src/pick.h). A key of
+ *   the central's keymap bound to the behavior invokes it the same way (ZMK app/src/behavior.c: a GLOBAL behavior goes
  *   to every half and then runs here), its release too, which does nothing
  *   anywhere. One
  *   invocation a pick, so the central's run queue, which src/palette.c
@@ -257,7 +256,7 @@ int lantern_pick_send(struct lantern_pick *p, uint32_t m, uint32_t a) {
         return -EAGAIN;
     }
     struct zmk_behavior_binding binding = binding_of(p, m, a);
-    return zmk_behavior_invoke_binding(&binding, lantern_local_event(), true);
+    return zmk_behavior_invoke_binding(&binding, lantern_local_event(0), true);
 }
 
 #endif /* where the keymap runs */
@@ -275,7 +274,7 @@ static void resend(struct k_work *work) {
     }
     struct zmk_behavior_binding binding =
         binding_of(p, (uint32_t)atomic_get(&p->mask), (uint32_t)atomic_get(&p->arg));
-    int err = zmk_split_central_invoke_behavior(r->source, &binding, lantern_local_event(), true);
+    int err = zmk_split_central_invoke_behavior(r->source, &binding, lantern_local_event(0), true);
     if (err < 0) {
         LOG_WRN("%s: resend to half %u failed: %d", p->name, r->source, err);
         return;

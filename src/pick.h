@@ -11,10 +11,12 @@
  * the effects (src/effect.c), the pick of the intro (src/intro.c) and the
  * pick of the tempo (src/tempo.c), each with a behavior node, a settings key
  * and a word on the port (src/port.c) of its own; the mechanism is this
- * file's and src/pick.c's, and only the instances include it. Layer contract: an instance owns the Zephyr and ZMK registrations
- * (the behavior, the settings handler, the battery listener, the init), each a
- * wrapper handing its struct lantern_pick here, and says in the struct what is
- * its own; src/pick.c stores, saves, sends and resends, and never knows what
+ * file's and src/pick.c's, and only the instances include it. Layer contract:
+ * an instance owns the Zephyr and ZMK registrations (the behavior, the settings
+ * handler, the battery listener, the init), which LANTERN_PICK_DEFINE() below
+ * writes into its file, each a wrapper handing the instance's struct
+ * lantern_pick to src/pick.c, and says in the macro's arguments what is its
+ * own; src/pick.c stores, saves, sends and resends, and never knows what
  * the bits mean; the port parses and replies and never stores.
  */
 
@@ -24,13 +26,20 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <zephyr/device.h>
+#include <zephyr/devicetree.h>
+#include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
 
+#include <drivers/behavior.h>
+#include <zmk/behavior.h>
+
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include <zmk/event_manager.h>
+#include <zmk/events/battery_state_changed.h>
 #include <zmk/split/central.h>
 #endif
 
@@ -108,3 +117,81 @@ int lantern_pick_send(struct lantern_pick *p, uint32_t mask, uint32_t arg);
 void lantern_pick_resend_after(struct lantern_pick *p, const zmk_event_t *eh);
 
 #endif /* IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL) */
+
+/* The parts of LANTERN_PICK_DEFINE() that not every device has: a macro holds
+ * no #if. */
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#define LANTERN_PICK_SEND_(word)                                                                   \
+    int lantern_##word##_send(uint32_t mask, uint32_t arg) {                                       \
+        return lantern_pick_send(&pick, mask, arg);                                                \
+    }
+#else
+#define LANTERN_PICK_SEND_(word)
+#endif
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#define LANTERN_PICK_RESEND_(word)                                                                 \
+    static int battery_listener(const zmk_event_t *eh) {                                           \
+        lantern_pick_resend_after(&pick, eh);                                                      \
+        return ZMK_EV_EVENT_BUBBLE;                                                                \
+    }                                                                                              \
+    ZMK_LISTENER(lantern_##word, battery_listener);                                                \
+    ZMK_SUBSCRIPTION(lantern_##word, zmk_peripheral_battery_state_changed);
+#else
+#define LANTERN_PICK_RESEND_(word)
+#endif
+
+/* An instance, once in its file, which defines DT_DRV_COMPAT (its behavior's
+ * node) first. word names it everywhere: the port's word, the settings key
+ * "lantern/<word>/mask", lantern_<word>_get() and lantern_<word>_send(), which
+ * its own header declares. The other arguments are struct lantern_pick's fields
+ * all, arg_max, one and changed. */
+#define LANTERN_PICK_DEFINE(word, all_, arg_max_, one_, changed_)                                  \
+    static struct lantern_pick pick = {                                                            \
+        .name = #word,                                                                             \
+        .key = "lantern/" #word "/mask",                                                           \
+        .behavior = DEVICE_DT_NAME(DT_DRV_INST(0)),                                                \
+        .all = all_,                                                                               \
+        .arg_max = arg_max_,                                                                       \
+        .one = one_,                                                                               \
+        .changed = changed_,                                                                       \
+    };                                                                                             \
+    bool lantern_##word##_get(uint32_t *mask, uint32_t *arg) {                                     \
+        return lantern_pick_get(&pick, mask, arg);                                                 \
+    }                                                                                              \
+    static int on_binding_pressed(struct zmk_behavior_binding *binding,                            \
+                                  struct zmk_behavior_binding_event event) {                       \
+        ARG_UNUSED(event);                                                                         \
+        int rc = lantern_pick_pressed(&pick, binding->param1, binding->param2);                    \
+        return rc < 0 ? rc : ZMK_BEHAVIOR_OPAQUE;                                                  \
+    }                                                                                              \
+    /* not NULL: ZMK's behavior_keymap_binding_released() returns -ENOTSUP for it */               \
+    static int on_binding_released(struct zmk_behavior_binding *binding,                           \
+                                   struct zmk_behavior_binding_event event) {                      \
+        ARG_UNUSED(binding);                                                                       \
+        ARG_UNUSED(event);                                                                         \
+        return ZMK_BEHAVIOR_OPAQUE;                                                                \
+    }                                                                                              \
+    static const struct behavior_driver_api api = {                                                \
+        .locality = BEHAVIOR_LOCALITY_GLOBAL,                                                      \
+        .binding_pressed = on_binding_pressed,                                                     \
+        .binding_released = on_binding_released,                                                   \
+    };                                                                                             \
+    BEHAVIOR_DT_INST_DEFINE(0, NULL, NULL, NULL, NULL, POST_KERNEL,                                \
+                            CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &api);                            \
+    static int on_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {      \
+        return lantern_pick_set(&pick, name, len, read_cb, cb_arg);                                \
+    }                                                                                              \
+    static int on_commit(void) {                                                                   \
+        lantern_pick_commit(&pick);                                                                \
+        return 0;                                                                                  \
+    }                                                                                              \
+    SETTINGS_STATIC_HANDLER_DEFINE(lantern_##word, "lantern/" #word, NULL, on_set, on_commit,      \
+                                   NULL);                                                          \
+    LANTERN_PICK_SEND_(word)                                                                       \
+    LANTERN_PICK_RESEND_(word)                                                                     \
+    static int word##_init(void) {                                                                 \
+        lantern_pick_init(&pick);                                                                  \
+        return 0;                                                                                  \
+    }                                                                                              \
+    SYS_INIT(word##_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY)

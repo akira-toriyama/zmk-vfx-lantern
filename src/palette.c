@@ -72,8 +72,12 @@
  *   zmk_peripheral_battery_state_changed once after every (re)connection, from
  *   the one read it makes during service discovery, then at every change of
  *   the level, and with 0 on disconnection (app/src/split/bluetooth/central.c;
- *   hence CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING, asserted);
- *   there is no event on the central for a half's connection itself (ZMK
+ *   hence CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING, asserted). A
+ *   half back with an empty battery reports 0 as well, so a 0 asks for a
+ *   resend too: ZMK drops the one to a half that is gone, with "Source not
+ *   connected" in its log for each invocation, and the report of a half back
+ *   within the wait starts the wait again, so that half gets one resend.
+ *   There is no event on the central for a half's connection itself (ZMK
  *   4dd95d78 raises zmk_split_peripheral_status_changed on the half only).
  *   The send waits LANTERN_RESEND_DELAY_MS (src/send.h, which the picks'
  *   resends share): the read's answer may arrive before the discovery has
@@ -128,14 +132,11 @@
 #include <zmk/split/central.h>
 #endif
 
+#include "keys.h"
 #include "node_name.h"
 #include "palette.h"
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include "send.h"
-#endif
-
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
-#include "keys.h"
 #endif
 
 LOG_MODULE_REGISTER(lantern_palette, LOG_LEVEL_INF);
@@ -207,12 +208,6 @@ static void save(struct k_work *work) {
 
 static K_WORK_DEFINE(save_work, save);
 
-static void repaint(void) {
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
-    lantern_keys_refresh();
-#endif
-}
-
 static int on_binding_pressed(struct zmk_behavior_binding *binding,
                               struct zmk_behavior_binding_event event) {
     ARG_UNUSED(event);
@@ -232,7 +227,7 @@ static int on_binding_pressed(struct zmk_behavior_binding *binding,
     }
     LOG_INF("slots %u-%u %06x %06x %s", first, first + 1, a, b, changed || new ? "stored" : "unchanged");
     if (changed || new) {
-        repaint();
+        lantern_keys_refresh();
     }
     return ZMK_BEHAVIOR_OPAQUE;
 }
@@ -308,7 +303,7 @@ int lantern_palette_send(const uint32_t *in, size_t count) {
     int rc = 0;
     for (uint32_t pair = 0; pair < PAIRS; pair++) {
         struct zmk_behavior_binding binding = pair_binding(pair, next[2 * pair], next[2 * pair + 1]);
-        int err = zmk_behavior_invoke_binding(&binding, lantern_local_event(), true);
+        int err = zmk_behavior_invoke_binding(&binding, lantern_local_event(0), true);
         if (err < 0 && rc == 0) {
             rc = err;
         }
@@ -337,7 +332,7 @@ static void resend(struct k_work *work) {
             pair_binding(pair, (uint32_t)atomic_get(&colours[2 * pair]),
                          (uint32_t)atomic_get(&colours[2 * pair + 1]));
         int err =
-            zmk_split_central_invoke_behavior(r->source, &binding, lantern_local_event(), true);
+            zmk_split_central_invoke_behavior(r->source, &binding, lantern_local_event(0), true);
         if (err < 0) {
             LOG_WRN("resend to half %u failed: %d", r->source, err);
             return;
