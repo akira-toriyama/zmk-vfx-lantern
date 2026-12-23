@@ -42,15 +42,16 @@
 # scripts/expect/ describes (scripts/check-expect.sh; not with --logging or
 # --kconfig, whose images differ from it).
 #
-# Workspace under $ZMK_WS (default ~/.cache/zmk-vfx-lantern), one for every checkout
-# and one run at a time (.lock), kept between runs so that west update runs once
-# per config/west.yml:
+# Workspace under $ZMK_WS, an absolute path outside this repository (default
+# ~/.cache/zmk-vfx-lantern), one for every checkout and one run at a time (.lock),
+# kept between runs so that west update runs once per config/west.yml:
 #   ws/       west topdir: ws/config (a copy of this repository's config/),
 #             .west/ (.west/lantern-updated: the config/west.yml of the last
 #             west update that ended well), zmk/, zephyr/, zmk-keyboards/,
 #             modules/, and build/<image name>/ with build.log,
 #             zephyr/.config, zephyr/zephyr.dts and zephyr/zmk.map
-#   module/   this repository's working tree, the Zephyr module root
+#   module/   this repository's working tree without what its .gitignore files
+#             name, the Zephyr module root
 #   kconfig/  this run's logging.conf (--logging) and extra.conf (--kconfig)
 #   output/   the images of the last run and the revisions of its projects,
 #             emptied at its start
@@ -68,6 +69,9 @@ WS="${ZMK_WS:-$HOME/.cache/zmk-vfx-lantern}"
 IMAGE="${ZMK_IMAGE:-zmkfirmware/zmk-build-arm:stable}"
 TOP="$WS/ws"
 MOD="$WS/module"
+# The workspace's directories in the order --clean deletes them: ws/, the slow
+# one, while module/ is still there, so that check_ws knows an interrupted one.
+WS_DIRS=(kconfig output ws module)
 CLEAN=0
 FORCE_UPDATE=0
 LOGGING=0
@@ -92,6 +96,43 @@ die() {
   exit "$rc"
 }
 
+# Whether directory $1 is $2 or lies below it. -ef compares the directories
+# themselves, so a symbolic link or another spelling of a path hides nothing.
+within() {
+  local dir
+  dir="$(cd "$1" 2>/dev/null && pwd -P)" || return 1
+  until [ "$dir" -ef "$2" ]; do
+    if [ "$dir" = / ]; then return 1; fi
+    dir="$(dirname "$dir")"
+  done
+}
+
+ws_has_dirs() {
+  local d
+  for d in "${WS_DIRS[@]}"; do
+    if [ -e "$WS/$d" ]; then return 0; fi
+  done
+  return 1
+}
+
+# A run and --clean both delete in $WS, and ZMK_WS may name any directory. A
+# relative one would be read from the repository root (the cd above), and a
+# workspace in the repository would be copied into its own module/ and put
+# west's clones in the module root.
+check_ws() {
+  local dir="$WS" d
+  case "$WS" in /*) ;; *) die 2 "ZMK_WS takes an absolute path" ;; esac
+  case "$WS/" in */./* | */../*) die 2 "ZMK_WS takes a path without . or .. in it" ;; esac
+  while [ ! -d "$dir" ]; do dir="$(dirname "$dir")"; done
+  if within "$dir" "$REPO"; then die 2 "ZMK_WS lies inside this repository: the workspace stays outside it"; fi
+  for d in "${WS_DIRS[@]}"; do
+    if within "$REPO" "$WS/$d"; then die 2 "this repository lies inside the workspace's $d/, which a run rewrites: set another ZMK_WS"; fi
+  done
+  if ws_has_dirs && { [ ! -d "$WS/ws" ] || [ ! -d "$WS/module" ]; }; then
+    die 2 "$WS holds one of ${WS_DIRS[*]} but not both ws and module: no workspace of this script, which deletes those. Move them away or set another ZMK_WS"
+  fi
+}
+
 # One run at a time on the workspace, whichever checkout it is started from: a
 # second run would put its own tree into the first one's images. The lock is on
 # the descriptor, so it is held while this script or its docker client is alive.
@@ -111,16 +152,23 @@ lock_workspace() {
 # Only what this script made: $ZMK_WS may be a directory with other things in
 # it, and the default one holds the harness's outputs (scripts/harness/run.sh).
 clean_workspace() {
-  local made=(ws module kconfig output)
-  [ -d "$WS" ] || { echo "no workspace at $WS"; return; }
-  lock_workspace
-  echo "removing ${made[*]} in the workspace $WS"
-  # On Linux the container's files belong to root, and only a container (or
-  # sudo) can delete them.
-  if ! (cd "$WS" && rm -rf "${made[@]}") 2>/dev/null; then
-    docker run --rm -v "$WS:/workspace" -w /workspace "$IMAGE" rm -rf "${made[@]}" ||
-      die 1 "cannot delete ${made[*]} in $WS (on Linux root owns the container's files: use sudo)"
+  local d
+  if ! ws_has_dirs; then
+    echo "no workspace at $WS"
+    return
   fi
+  lock_workspace
+  echo "removing ${WS_DIRS[*]} in the workspace $WS"
+  # On Linux the container's files belong to root, and only a container (or
+  # sudo) can delete them. The first directory that stays ends the loop, so that
+  # module/ goes last here too.
+  for d in "${WS_DIRS[@]}"; do
+    if ! rm -rf "${WS:?}/$d" 2>/dev/null; then
+      docker run --rm -v "$WS:/workspace" -w /workspace "$IMAGE" rm -rf "${WS_DIRS[@]}" ||
+        die 1 "cannot delete ${WS_DIRS[*]} in $WS (on Linux root owns the container's files: use sudo)"
+      break
+    fi
+  done
   # .lock stays: a run that has opened a deleted one locks it beside the next
   # run, which makes and locks its own.
 }
@@ -147,7 +195,7 @@ while [ $# -gt 0 ]; do
     -*) die 2 "unknown option $arg (see --help)" ;;
     *:*)
       case "$arg" in
-        :* | *: | *[!A-Za-z0-9_/:-]* | *:*:*) die 2 "a <board>:<shield> argument needs both parts, letters, digits, '_', '-' and '/': $arg" ;;
+        :* | *: | *[!A-Za-z0-9_/:-]* | *:*:* | *:*/*) die 2 "a <board>:<shield> argument needs both parts, letters, digits, '_' and '-', with '/' in the board only: $arg" ;;
       esac
       SHIELDS+=("$arg")
       ;;
@@ -156,6 +204,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+check_ws
 if [ "$CLEAN" -eq 1 ]; then
   clean_workspace
   exit 0
@@ -189,6 +238,19 @@ else
   done
 fi
 [ ${#TARGETS[@]} -gt 0 ] || die 1 "no build targets (check build.yaml)"
+# The container empties build/<shield>$SUFFIX before each build, and without a
+# shield that is build/ itself, with every other build in it. It also splits the
+# targets at blanks, so an item with two shields, quotes or a comment after a
+# value names others than it says. The arguments passed their own check above.
+for row in "${TARGETS[@]}"; do
+  case "${row##*	}" in
+    "") die 1 "build.yaml: the item with board ${row%%	*} has no shield" ;;
+    *[!A-Za-z0-9_-]*) die 1 "build.yaml: the item with board ${row%%	*} needs one shield, unquoted and with nothing after it" ;;
+  esac
+  case "${row%%	*}" in
+    *[!A-Za-z0-9_/@.-]*) die 1 "build.yaml: the item with shield ${row##*	} needs one board, unquoted and with nothing after it" ;;
+  esac
+done
 # The images are named by the shield alone (below).
 twice="$(printf '%s\n' "${TARGETS[@]}" | sort -u | cut -f2 | sort | uniq -d)"
 [ -z "$twice" ] || die 2 "two boards for the shield ${twice%%$'\n'*}: run them one at a time with --tag"
@@ -227,9 +289,12 @@ lock_workspace
 # during a long build must not name a tree the image was not built from.
 lantern_rev="$(git -C "$REPO" describe --always --dirty 2>/dev/null || true)"
 mkdir -p "$TOP/config" "$MOD"
-# `/.git` without a trailing slash: in a git worktree .git is a file.
-rsync -a --delete --exclude '/.git' --exclude '/.claude/' --exclude '/firmware/' "$REPO"/ "$MOD"/
-rsync -a --delete "$REPO"/config/ "$TOP"/config/
+# `/.git` without a trailing slash: in a git worktree .git is a file. What the
+# .gitignore files name is no module source (the images, .claude/);
+# --delete-excluded also drops the copies of it that --delete alone keeps.
+# config/ comes from the copy, which has been through that filter.
+rsync -a --delete --delete-excluded --exclude '/.git' --filter ':- .gitignore' "$REPO"/ "$MOD"/
+rsync -a --delete "$MOD"/config/ "$TOP"/config/
 
 rm -rf "$WS/kconfig"
 if [ "$LOGGING" -eq 1 ]; then
