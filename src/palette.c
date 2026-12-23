@@ -72,8 +72,12 @@
  *   zmk_peripheral_battery_state_changed once after every (re)connection, from
  *   the one read it makes during service discovery, then at every change of
  *   the level, and with 0 on disconnection (app/src/split/bluetooth/central.c;
- *   hence CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING, asserted);
- *   there is no event on the central for a half's connection itself (ZMK
+ *   hence CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING, asserted). A
+ *   half back with an empty battery reports 0 as well, so a 0 asks for a
+ *   resend too: ZMK drops the one to a half that is gone, with "Source not
+ *   connected" in its log for each invocation, and the report of a half back
+ *   within the wait starts the wait again, so that half gets one resend.
+ *   There is no event on the central for a half's connection itself (ZMK
  *   4dd95d78 raises zmk_split_peripheral_status_changed on the half only).
  *   The send waits LANTERN_RESEND_DELAY_MS (src/send.h, which the picks'
  *   resends share): the read's answer may arrive before the discovery has

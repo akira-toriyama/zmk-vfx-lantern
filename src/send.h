@@ -29,13 +29,14 @@
 #define LANTERN_RESEND_DELAY_MS 1000
 
 /* The half a resend goes to after the event eh: the slot of a half's battery
- * report that carries a level (ZMK reports 0 at a disconnection), below
- * count, the caller's resends; -1 for any other report or event. */
+ * report, whatever its level (src/palette.c says why 0 too), below count, the
+ * caller's resends; -1 for any other event, and for a report from no half,
+ * which ZMK raises when another link of the central's goes, a host's. */
 static inline int lantern_resend_slot(const zmk_event_t *eh, size_t count) {
     const struct zmk_peripheral_battery_state_changed *ev =
         as_zmk_peripheral_battery_state_changed(eh);
 
-    if (ev == NULL || ev->source >= count || ev->state_of_charge == 0) {
+    if (ev == NULL || ev->source >= count) {
         return -1;
     }
     return ev->source;
