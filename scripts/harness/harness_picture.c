@@ -1,7 +1,7 @@
 /* The still pictures on the host, one a build (the choice LANTERN_PICTURE:
  * the bands, the solid, the gradient, the scatter, the no picture), painted
  * by the real src/keys.c without an effect: each LED's colour, over a palette
- * of six colours, over one of two with the other slots cleared, and over
+ * of six colours, over one of two shades with slots cleared, and over
  * none; each later stage, the whole half in one shade; the boot light's
  * bands, whatever the picture; and the scatter's throws on the engine's own
  * timer. What is expected is written out here, by hand from the rules in
@@ -329,6 +329,14 @@ int main(void) {
     picture(&none);
 #if IS_ENABLED(CONFIG_LANTERN_SCATTER)
     throws();
+#elif IS_ENABLED(CONFIG_LANTERN_GRADIENT)
+    /* a key on a shade's place shows the shade: as a mix it would round twice, to (41 19 28) */
+    set_palette(&six);
+    fake_palette[0] = 0xFD77B0;
+    light();
+    for (size_t i = 0; i < LED_COUNT; i++) {
+        if (led_place[i] == 0) expect("six colours", "a shade's place", i, (struct led_rgb){41, 19, 29});
+    }
 #endif
 
     printf("picture: %d LEDs, fails %d\n", (int)LED_COUNT, fails);
