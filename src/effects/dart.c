@@ -52,15 +52,9 @@
 #define DART_MS 1200
 BUILD_ASSERT(DART_MS <= LANTERN_EFFECT_LIFE_MAX_MS, "the dart outlives a hit");
 
-/* The frame's thread: the dart's life (the design's or the board's,
- * frame.h), taken at the first frame. */
-static uint32_t dart_ms;
-
+/* The dart's life, the design's or the board's (frame.h). */
 static uint32_t dart_life(void) {
-    if (dart_ms == 0) {
-        dart_ms = lantern_life(DART_MS, (lantern_board()->width + DART_WIDTH) * 10 / DART_SPEED);
-    }
-    return dart_ms;
+    return lantern_life(DART_MS, (lantern_board()->width + DART_WIDTH) * 10 / DART_SPEED);
 }
 
 /* Each hit's dart (the header): its head DART_SPEED x the hit's age from

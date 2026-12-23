@@ -50,7 +50,7 @@
  * the acts can mix two, the star's head included. The frame's cap over a
  * black picture holds the whole (the engine applies it). Each frame is
  * composed from the time since the start, which the engine hands in, so a
- * late frame loses nothing; the depths are measured once, at the first frame.
+ * late frame loses nothing; the depths are measured once, at boot.
  * No effect is drawn and no press noted while it plays (src/keys.c): a press
  * noted then would show at its end as a disc already in flight.
  */
@@ -60,6 +60,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
@@ -140,9 +141,8 @@ BUILD_ASSERT(CORE_SWELL < CORE_FROM && CORE_FROM < CORE_FULL && CORE_FULL <= DEP
 
 static atomic_t intro_seed; /* the glitter's seed, k_cycle_get_32() at the start */
 
-/* The frame's thread: each LED's depth, measured from the keys' places at
- * the intro's first frame. */
-static bool depth_measured;
+/* Each LED's depth: written at boot (depth_init()), read by the frame's
+ * thread. */
 static uint16_t depth[LED_COUNT];
 
 /* Hundredths of a key unit from LED i's key to (mid, bottom). */
@@ -154,11 +154,12 @@ static uint32_t from_middle(size_t i, int32_t mid, int32_t bottom) {
 }
 
 /* The bottom of the board's middle: halfway between its leftmost and
- * rightmost keys, level with its lowest (y grows downwards; lantern_board(),
- * src/frame.h); the depths run from this half's farthest LED from it to its
- * nearest. */
-static void depth_measure(void) {
-    const struct lantern_board *b = lantern_board();
+ * rightmost keys, level with its lowest (y grows downwards; src/frame.h's
+ * board, which this init measures: its own may run after); the depths run
+ * from this half's farthest LED from it to its nearest. On the main thread's
+ * stack, as the board's measure. */
+static int depth_init(void) {
+    const struct lantern_board *b = lantern_board_measure();
     int32_t mid = ((int32_t)b->left + b->right) / 2;
     int32_t bottom = b->bottom;
     uint32_t far = 0, near = UINT32_MAX;
@@ -173,8 +174,10 @@ static void depth_measure(void) {
                                : (uint16_t)((far - from_middle(i, mid, bottom)) * DEPTH_ONE /
                                             (far - near));
     }
-    depth_measured = true;
+    return 0;
 }
+
+SYS_INIT(depth_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
 /* The glitter's dice: a 32-bit integer hash, the improved lowbias32 constants
  * [16 21f0aaad 15 d35a2d97 15] listed in the README of Chris Wellons'
@@ -194,6 +197,35 @@ static uint32_t dice(uint32_t x) {
  * by the key's third. */
 static const uint8_t primary[3] = {0, 2, 1};
 
+/* The light, of 255, on a key off away from a head or a ring, on either side
+ * of it: full on it, fading to none at reach. */
+static uint32_t falloff(int32_t off, int32_t reach) {
+    if (off < 0) {
+        off = -off;
+    }
+    return off < reach ? (uint32_t)(reach - off) * 255 / (uint32_t)reach : 0;
+}
+
+/* A star t ms after its start, on a key way along its path (0 to DEPTH_ONE):
+ * its head's light in the key's own colour, and once that has left the key,
+ * the glitter, a beat's primary by the roll of dice. Begun under the head,
+ * the glitter outshone its trailing side (Opus review, 2026-10-27). */
+static void star(uint32_t c[3], size_t own, uint32_t t, uint32_t way, uint32_t roll) {
+    uint32_t head = falloff((int32_t)(t * DEPTH_ONE / STAR_MS) - (int32_t)way, STAR_REACH);
+    uint32_t passed = way * STAR_MS / DEPTH_ONE;
+
+    c[own] += head;
+    if (head > 0 || t < passed || t - passed >= GLITTER_MS) {
+        return;
+    }
+    uint32_t age = t - passed;
+
+    roll = dice(roll ^ (age / GLITTER_BEAT_MS));
+    if ((roll & 0xFF) < GLITTER_ON) {
+        c[(roll >> 8) % 3] += GLITTER_PEAK * (GLITTER_MS - age) / GLITTER_MS;
+    }
+}
+
 /* LED i's colour t ms into the intro, before the cap: the strongest primary
  * of the light on it, c[0] red, c[1] green, c[2] blue (the header). */
 static struct led_rgb intro_led(size_t i, uint32_t t, uint32_t seed) {
@@ -203,24 +235,8 @@ static struct led_rgb intro_led(size_t i, uint32_t t, uint32_t seed) {
     size_t third = MIN((uint32_t)d * 3 / DEPTH_ONE, 2u);
 
     /* the star */
-    int32_t off = (int32_t)(t * DEPTH_ONE / STAR_MS) - d;
-    if (off < 0) {
-        off = -off;
-    }
-    if (off < STAR_REACH) {
-        c[primary[third]] += (uint32_t)(STAR_REACH - off) * 255 / STAR_REACH;
-    }
-    /* the glitter, once the head's light has left the key: begun under the
-     * head it outshone its trailing side (Opus review, 2026-10-27) */
-    uint32_t passed = (uint32_t)d * STAR_MS / DEPTH_ONE;
-    if (t >= passed && t - passed < GLITTER_MS && off >= STAR_REACH) {
-        uint32_t age = t - passed;
-        uint32_t roll = dice(seed ^ ((uint32_t)i << 8) ^ (age / GLITTER_BEAT_MS));
-
-        if ((roll & 0xFF) < GLITTER_ON) {
-            c[(roll >> 8) % 3] += GLITTER_PEAK * (GLITTER_MS - age) / GLITTER_MS;
-        }
-    }
+    uint32_t roll = seed ^ ((uint32_t)i << 8);
+    star(c, primary[third], t, (uint32_t)d, roll);
 
     /* the waves; reached counts those whose light has come to this LED */
     size_t reached = 0;
@@ -300,12 +316,9 @@ static struct led_rgb intro_led(size_t i, uint32_t t, uint32_t seed) {
         for (size_t j = 0; j < 3 && since >= j * BURST_GAP_MS; j++) {
             int32_t front =
                 DEPTH_ONE - (int32_t)((since - j * BURST_GAP_MS) * DEPTH_ONE / BURST_MS);
-            off = front > d ? front - d : d - front;
-            if (off < BURST_REACH) {
-                c[primary[j]] += (uint32_t)(BURST_REACH - off) * 255 / BURST_REACH;
-            }
+            c[primary[j]] += falloff(front - d, BURST_REACH);
         }
-        passed = 2 * BURST_GAP_MS + (uint32_t)(DEPTH_ONE - d) * BURST_MS / DEPTH_ONE;
+        uint32_t passed = 2 * BURST_GAP_MS + (uint32_t)(DEPTH_ONE - d) * BURST_MS / DEPTH_ONE;
         if (since >= passed && t < FLOW_FROM_MS) {
             c[primary[third]] += THIRDS_LEVEL;
         }
@@ -327,22 +340,10 @@ static struct led_rgb intro_led(size_t i, uint32_t t, uint32_t seed) {
             THIRDS_LEVEL - THIRDS_LEVEL * ramp * (255 - crest) / (255 * 256);
     }
 
-    /* the star out, and the glitter once its head's light has left the key */
+    /* the star out: the star from the innermost key, on dice of its own */
     if (t >= STAR_OUT_FROM_MS) {
-        off = DEPTH_ONE - (int32_t)((t - STAR_OUT_FROM_MS) * DEPTH_ONE / STAR_MS) - d;
-        if (off < 0) {
-            off = -off;
-        }
-        if (off < STAR_REACH) {
-            c[primary[third]] += (uint32_t)(STAR_REACH - off) * 255 / STAR_REACH;
-        } else if (t >= out && t - out < GLITTER_MS) {
-            uint32_t age = t - out;
-            uint32_t roll = dice(seed ^ ((uint32_t)i << 8) ^ (age / GLITTER_BEAT_MS) ^ 0x80000000u);
-
-            if ((roll & 0xFF) < GLITTER_ON) {
-                c[(roll >> 8) % 3] += GLITTER_PEAK * (GLITTER_MS - age) / GLITTER_MS;
-            }
-        }
+        star(c, primary[third], t - STAR_OUT_FROM_MS, (uint32_t)(DEPTH_ONE - d),
+             roll ^ 0x80000000u);
     }
 
     size_t top = c[1] > c[0] ? 1 : 0;
@@ -371,9 +372,6 @@ static void star_waves_start(void) { atomic_set(&intro_seed, (atomic_val_t)k_cyc
 static __noinline bool star_waves_draw(struct led_rgb px[], const struct shades *sh, uint32_t t) {
     ARG_UNUSED(sh);
 
-    if (!depth_measured) {
-        depth_measure();
-    }
     if (t >= STAR_WAVES_MS) {
         memset(px, 0, LED_COUNT * sizeof(*px));
         return false;
