@@ -1,0 +1,49 @@
+name: Harness
+
+# The host harness (scripts/harness/run.sh, every step but equiv): the only
+# check that runs what src/ draws and sends; the build checks compile it. On
+# the macOS runner because run.sh takes its lock with macOS's lockf. One job,
+# not one a step: GitHub runs a few macOS jobs at a time for the whole
+# account, and a job a step would queue behind, and hold up, the other
+# repositories' macOS builds. Not among the main ruleset's required checks: a
+# pull request outside these paths starts no run, and a required check that
+# never reports blocks the merge.
+on:
+  # push only on main: a PR branch is checked once, through pull_request.
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/harness/**"
+      - ".github/workflows/harness.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/harness/**"
+      - ".github/workflows/harness.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  harness:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Test-only, never pushes.
+          persist-credentials: false
+      - name: Run the harness
+        run: LANTERN_HARNESS_OUT="$RUNNER_TEMP/harness" ./scripts/harness/run.sh
+      # run.sh prints one line a program; the compiler's messages, a failed
+      # check's lines and a sanitizer's report are in these files.
+      - name: Show the outputs' tails
+        if: failure()
+        run: |
+          find "$RUNNER_TEMP/harness" \( -name '*.txt' -o -name '*.log' \) -size +0 | sort |
+            while IFS= read -r f; do
+              echo "== ${f##*/}"
+              tail -n 60 "$f"
+            done
