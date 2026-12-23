@@ -39,6 +39,8 @@ CONFIG_LANTERN_PALETTE=y
 !CONFIG_ZMK_RGB_UNDERGLOW
 CONFIG_ZMK_SPLIT=y
 obj keys.c.obj
+obj board.c.obj
+!obj hits.c.obj
 obj bands.c.obj
 !obj star_waves.c.obj
 !obj thin_ring.c.obj

@@ -3,12 +3,12 @@
  *
  * SPDX-License-Identifier: MIT
  *
- * The tempo's pick (src/tempo.c): whether the tempo runs (src/keys.c,
+ * The tempo's pick (src/tempo.c): whether the tempo runs (src/hits.c,
  * CONFIG_LANTERN_TEMPO: the effects faster the faster the user types),
  * chosen at run time by the host on the central (a split's, or the keyboard
  * itself when it is not a split) and kept by every device.
  * For the port (src/port.c), which names the two states, and the key LEDs
- * (src/keys.c), which read it. Layer contract: the port parses and replies
+ * (src/hits.c), which read it. Layer contract: the port parses and replies
  * and never stores a pick; every change goes through the tempo behavior, on
  * the central and the halves alike; the key LEDs only read.
  *

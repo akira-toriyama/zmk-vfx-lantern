@@ -131,8 +131,8 @@ static uint32_t fake_now, fake_cycles = 0x1234567u;
 #if defined(LANTERN_STUB_SKEW)
 /* stubs_skew.h's clock: skew_ms added from the skew_after-th reading on, and
  * a "preemption" at the clock_hook_at-th reading since clock_calls was reset
- * (in hits_read(), the reading after slot j's value was taken), one shot; the
- * hook's own readings (hit_note()) do not fire it again. */
+ * (in lantern_hits_read(), the reading after slot j's value was taken), one
+ * shot; the hook's own readings (lantern_hits_note()) do not fire it again. */
 static uint32_t clock_calls, skew_after = 0xFFFFFFFFu, skew_ms;
 static void (*clock_hook)(void);
 static uint32_t clock_hook_at;

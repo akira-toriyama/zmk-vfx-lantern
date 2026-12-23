@@ -7,7 +7,7 @@
  * faster the user types (the bits of src/tempo.h, on or off, one a pick),
  * chosen by the host on the central's port (src/port.c), kept by the
  * central and every half in their settings across boots and read by the key
- * LEDs at every frame that reads the hits (src/keys.c: on for the on bit,
+ * LEDs at every frame that reads the hits (src/hits.c: on for the on bit,
  * off for the off bit, and with no pick stored, or neither bit in it, the
  * Kconfig default LANTERN_TEMPO_DEFAULT). An instance of the pick (src/pick.h,
  * which says how it is stored, sent and resent): the node

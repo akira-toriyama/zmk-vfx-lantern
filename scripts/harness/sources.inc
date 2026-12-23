@@ -4,6 +4,12 @@
  * the programs of a build without every effect. A new effect or intro joins
  * the list here; its symbol keeps it out where a tree lacks its file. */
 #include "keys.c"
+#if !defined(ENGINE_IN_KEYS_C) /* unity.c, for a base tree */
+#include "board.c"
+#if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
+#include "hits.c"
+#endif
+#endif
 #if IS_ENABLED(CONFIG_LANTERN_INTRO_BANDS)
 #include "intros/bands.c"
 #endif
