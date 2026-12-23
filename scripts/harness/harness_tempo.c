@@ -110,16 +110,18 @@ static uint32_t off(uint32_t d, uint32_t r) { return d > r ? d - r : r - d; }
 
 /* The crossing ring of a single live hit of key was drawn at the tempo's
  * radius, not the real one: the brightest LED sits nearer the tempo's radius
- * where the two differ by more than a key (else the frame tells nothing). */
-static void check_ring_at_tempo(uint32_t key, const char *what) {
+ * where the two differ by more than a key. False when they do not, or no LED
+ * is lit: the frame tells nothing, and nothing was checked. */
+static bool check_ring_at_tempo(uint32_t key, const char *what) {
     uint32_t rt = (uint32_t)tempo_ages[0] * CROSS_SPEED / 10, rr = (uint32_t)real_ages[0] * CROSS_SPEED / 10;
     int i = brightest();
     if (off(rt, rr) <= 100 || i < 0) {
-        return;
+        return false;
     }
     uint32_t d = distance(led_key((size_t)i), (uint8_t)key);
     CHECK(off(d, rt) < off(d, rr), "%s: brightest LED %d at %u from key %u: tempo radius %u, real %u", what,
           i, d, key, rt, rr);
+    return true;
 }
 
 /* A home-row key of this half, and another. */
@@ -240,10 +242,12 @@ int main(void) {
     CHECK(live_hits() == 0 && live_beats() == 16, "2: a pick change keeps the beats (%d) and drops the hits (%d)",
           live_beats(), live_hits());
     press(K1);
+    int told = 0;
     for (uint32_t k = 1; k <= 8; k++) {
         frame(t + 2000 + 30 * k, NULL, NULL);
-        check_ring_at_tempo(K1, "2: ring");
+        told += check_ring_at_tempo(K1, "2: ring");
     }
+    CHECK(told > 0, "2: no frame told the tempo's radius from the real one");
 
     /* 3. the beats leave the window: the tempo eases down while frames run,
      * and the next press after a rest takes the count's tempo at once. */
@@ -407,19 +411,25 @@ int main(void) {
     CHECK(live_beats() >= 12, "9: off: the beats are still noted (%d)", live_beats());
     fake_tempo = LANTERN_TEMPO_ON;
     fake_now = t + 600;
+    pick(LANTERN_EFFECT_CROSS_RING); /* the hits go, the beats stay: one ring */
     press(K1);
     frame(t + 630, NULL, NULL);
     CHECK(tempo_f == 256 + 256 * 13 / 16, "9: on: the count's tempo at once, got %u", tempo_f);
     CHECK(tempo_running, "9: on: the tempo runs");
-    check_ring_at_tempo(K1, "9: on");
+    told = 0;
+    for (uint32_t k = 2; k <= 8; k++) {
+        frame(t + 600 + 30 * k, NULL, NULL);
+        told += check_ring_at_tempo(K1, "9: on");
+    }
+    CHECK(told > 0, "9: on: no frame told the tempo's radius from the real one");
     fake_tempo = BIT(5);
-    frame(t + 660, NULL, NULL);
+    frame(t + 870, NULL, NULL);
     CHECK(tempo_running, "9: a pick with neither state: the default, on");
     fake_tempo_have = false;
-    frame(t + 690, NULL, NULL);
+    frame(t + 900, NULL, NULL);
     CHECK(tempo_running, "9: no pick: the default, on");
     for (uint32_t k = 1; k <= 100; k++) {
-        frame(t + 690 + 30 * k, &moving, NULL);
+        frame(t + 900 + 30 * k, &moving, NULL);
         if (!moving) {
             break;
         }

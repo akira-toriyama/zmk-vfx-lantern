@@ -386,8 +386,12 @@ int main(void) {
     lantern_keys_blank();
     paint(NULL);
     CHECK(live_hits() == 0, "blank: %d hits", live_hits());
-    size_t dark = frame(base + 200, NULL, NULL);
-    CHECK(dark == 0 || !atomic_get(&lit), "blank: %zu lit", dark);
+    for (size_t i = 0; i < LED_COUNT; i++) {
+        CHECK(black(strip_out[i]), "blank: LED %zu lit", i);
+    }
+    /* frame() composes whether lit or not: nothing is left to draw */
+    size_t left = frame(base + 200, NULL, NULL);
+    CHECK(left == 0, "blank: %zu lit in a frame after it", left);
 
     printf("beams: built %08x, %d submits, fails %d\n", (unsigned)EFFECTS_BUILT, submits, fails);
     return fails != 0;

@@ -1,7 +1,8 @@
 /* Dumps every frame of a fixed script as CSV, for comparing two trees of the
  * key LEDs frame for frame (run.sh equiv; run.sh's -I names the tree, REF's
  * src/ or this one's). run.sh builds it with canon's halves' flags (every
- * effect, both intros, the tempo, the no picture), so a tree it compares has
+ * effect, both intros, the tempo), once a picture (the no picture, canon's,
+ * and the other four; the bands with the countdown), so a tree it compares has
  * all of them: aeec40c (the tempo) or later. It draws src/keys.c, the intros
  * and the effects; the rule (src/on_usb_power.c) and the central's layers
  * (src/layer.c) are the policy and central steps'. The script:
@@ -19,7 +20,11 @@
  *   them, and a colour change while the stain dyes;
  * - a burst of presses at eight a second under the crossing ring with the
  *   tempo not picked (the Kconfig default), picked off and picked on, and
- *   under the heatmap and the layer keys, which keep their own time. */
+ *   under the heatmap and the layer keys, which keep their own time;
+ * - with the scatter, a throw at each light and one mid-ring in each pick;
+ * - with the countdown, its tick run at each stage's end from a key on, over
+ *   five colours and over three, a key between, and a light a stage and a half
+ *   after a key and one past the idle timeout. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,6 +69,20 @@ static void frame_at(const char *tag, uint32_t t, size_t at) {
 
 static void frame(const char *tag, uint32_t t) { frame_at(tag, t, 0); }
 
+/* The scatter's timer, by hand: a throw. */
+static void throw_slots(void) {
+#if IS_ENABLED(CONFIG_LANTERN_SCATTER)
+    scatter_tick(NULL);
+#endif
+}
+
+/* The LEDs go lit: the scatter's throw, then the frame. */
+static void light(void) {
+    lantern_keys_light();
+    throw_slots();
+    paint(NULL);
+}
+
 static void pick(bool have, uint32_t mask) {
     fake_pick_have = have;
     fake_pick = mask;
@@ -97,6 +116,7 @@ static void script(const char *tag, uint32_t base, bool have, uint32_t mask) {
         }
         if (t == 400) press(own_thumb);
         if (t == 700) lantern_keys_hit(other_thumb);
+        if (t == 1000) throw_slots();
         if (t == 1300) lantern_keys_hit(other);
         frame(tag, now);
     }
@@ -128,8 +148,7 @@ static void script(const char *tag, uint32_t base, bool have, uint32_t mask) {
                 strip_out[i].g, strip_out[i].b);
     }
     fake_now = base + 3110;
-    lantern_keys_light();
-    paint(NULL);
+    light();
     snprintf(t2, sizeof(t2), "%s-relit", tag);
     fake_now = base + 3115;
     press(own_a);
@@ -161,8 +180,7 @@ static void burst(const char *tag, uint32_t base, uint32_t mask) {
     lantern_keys_blank();
     paint(NULL);
     fake_now = base + 4010;
-    lantern_keys_light();
-    paint(NULL);
+    light();
 }
 
 /* An intro from base: the boot light, frames every step ms to its end, this
@@ -246,6 +264,46 @@ static uint32_t all_runs(const char *prefix, const struct run *r, size_t n, uint
     return base;
 }
 
+#if IS_ENABLED(CONFIG_LANTERN_COUNTDOWN)
+/* The stages from the last key (at base) on: the tick a millisecond before
+ * each stage's end and at it, the frame of the stage it stored after each. */
+static void stages(const char *tag, uint32_t base, uint32_t n) {
+    for (uint32_t k = 1; k <= n; k++) {
+        for (uint32_t at = k * CONFIG_LANTERN_COUNTDOWN_STAGE_MS - 1, end = at + 1; at <= end; at++) {
+            fake_now = base + at;
+            tick(NULL);
+            frame_at(tag, fake_now, (size_t)atomic_get(&stage));
+        }
+    }
+}
+
+/* The countdown's script from base, over the palette as set, the effects as
+ * picked: a key (its ring gone by the first stage's end), seven stages, a key
+ * again and two, a light a stage and a half after a key, and one past the
+ * idle timeout. */
+static void countdown(const char *tag, uint32_t base) {
+    fake_now = base;
+    press(own_a);
+    frame_at(tag, base, (size_t)atomic_get(&stage));
+    stages(tag, base, 7);
+    base = fake_now + 500;
+    fake_now = base;
+    press(own_b);
+    frame_at(tag, base, (size_t)atomic_get(&stage));
+    stages(tag, base, 2);
+    const uint32_t since_key[2] = {CONFIG_LANTERN_COUNTDOWN_STAGE_MS * 3 / 2, CONFIG_ZMK_IDLE_TIMEOUT};
+    for (size_t i = 0; i < 2; i++) {
+        base = fake_now;
+        press(own_a);
+        lantern_keys_blank();
+        paint(NULL);
+        fake_now = base + since_key[i];
+        light();
+        frame_at(tag, fake_now, (size_t)atomic_get(&stage));
+    }
+}
+#endif
+
 int main(int argc, char **argv) {
     out = argc > 1 ? fopen(argv[1], "w") : stdout;
 
@@ -287,8 +345,7 @@ int main(int argc, char **argv) {
     uint32_t base = 80000;
     palette_five();
     fake_now = base;
-    lantern_keys_light();
-    paint(NULL);
+    light();
     lantern_layer_keys_set(0, true, BIT(1) | BIT(8) | BIT(14) | BIT(20) | BIT(27),
                            BIT(33 - 32) | BIT(40 - 32) | BIT(44 - 32) | BIT(57 - 32) |
                                (2u << LANTERN_LAYER_SLOT_SHIFT));
@@ -324,8 +381,7 @@ int main(int argc, char **argv) {
     lantern_keys_blank();
     paint(NULL);
     fake_now = base + 1510;
-    lantern_keys_light();
-    paint(NULL);
+    light();
     fake_colour = 0;
 
     /* the tempo: not picked (the default), off, on; and under the effects
@@ -344,6 +400,15 @@ int main(int argc, char **argv) {
     burst("tempo-heatmap", base, LANTERN_EFFECT_HEATMAP);
     base += 5000;
     burst("tempo-layer-keys", base, LANTERN_EFFECT_LAYER_KEYS | LANTERN_EFFECT_THIN_RING);
+
+#if IS_ENABLED(CONFIG_LANTERN_COUNTDOWN)
+    base += 5000;
+    pick(true, LANTERN_EFFECT_CROSS_RING);
+    countdown("countdown-five", base);
+    fake_palette[3] = fake_palette[1];
+    fake_palette[4] = 0x800000; /* red at half its brightness: the same shade */
+    countdown("countdown-three", fake_now + 5000);
+#endif
 
     fprintf(stderr, "%lu frames\n", frames);
     if (out != stdout) {
