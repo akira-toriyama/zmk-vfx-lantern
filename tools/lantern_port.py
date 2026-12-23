@@ -11,8 +11,9 @@ The word and its arguments are the line src/port.c reads, passed as they are:
 the word alone asks (`palette?`). The reply goes to stdout: `<word> ok ...`
 for a set, the values for an ask, `<word> none`, or `<word> error: <reason>`.
 This tool knows no name and no colour: the firmware refuses what it does not
-know and says why, so a new effect needs nothing here. Exit 0 for `ok` or an
-ask's answer, 1 for an error reply, no reply or no device, 2 for bad usage.
+know and says why (for an unknown name, with the names it knows), so a new
+effect needs nothing here. Exit 0 for `ok` or an ask's answer, 1 for an error
+reply, no reply or no device, 2 for bad usage.
 
 The device is the central, found by its USB product string
 (CONFIG_ZMK_KEYBOARD_NAME; on a stock split shield the central's), `--name
@@ -79,8 +80,8 @@ BAUD = termios.B115200
 POLL_S = 0.5  # --wait's poll, and the pause before asking or trying again
 QUIET_S = 0.2  # what arrived before the line is read away until this long without a byte...
 DRAIN_LIMIT_S = 3.0  # ...or this long in all (a logging image never falls silent)
-# More than src/port.c's LINE_LIMIT (167 with nine effect names: 23 + 16 a
-# name of the longest table), so a leftover of any length overflows with it.
+# More than src/port.c's LINE_LIMIT (the tests compute it from the sources), so
+# a leftover of any length overflows with it.
 PRELUDE = b" " * 1024 + b"\n"
 PORTS_WORD = "ports"
 WORDS = ("palette", "effect", "intro", "tempo")  # the port's words today, for the messages only
@@ -232,6 +233,8 @@ def open_port(path):
         attrs[2] = termios.CS8 | termios.CREAD | termios.CLOCAL  # cflag
         attrs[3] = 0  # lflag
         attrs[4] = attrs[5] = BAUD
+        # select() waits for VMIN bytes, and the port may still have an earlier program's count.
+        attrs[6][termios.VMIN], attrs[6][termios.VTIME] = 1, 0
         termios.tcsetattr(fd, termios.TCSANOW, attrs)
         try:
             fcntl.ioctl(fd, termios.TIOCMBIS, struct.pack("I", termios.TIOCM_DTR | termios.TIOCM_RTS))
@@ -436,8 +439,8 @@ def main(argv=None):
             if not ARGUMENT.fullmatch(a):
                 raise Failure("an argument is printable ASCII without a space, not %r" % a, 2)
         if args.arguments and args.arguments[0] in REPLY_SHAPES:
-            raise Failure("'%s %s' is the shape of a reply, which the firmware ignores: a set names values, a pick "
-                          "one or more of the built names, and there is no none" % (args.word, args.arguments[0]), 2)
+            raise Failure("'%s %s' is the shape of a reply, which the firmware ignores: a set names values, a pick one "
+                          "or more of the firmware's names, and there is no none" % (args.word, args.arguments[0]), 2)
         return ask(args)
     except Failure as e:
         print("lantern_port: %s" % e, file=sys.stderr)

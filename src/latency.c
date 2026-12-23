@@ -77,7 +77,8 @@ LOG_MODULE_REGISTER(lantern_latency, LOG_LEVEL_INF);
 BUILD_ASSERT(CHECK_MS > CONFIG_BT_CONN_PARAM_UPDATE_TIMEOUT,
              "look again only after the host has sent a held request");
 
-K_THREAD_STACK_DEFINE(latency_stack, STACK_SIZE);
+/* External linkage (Zephyr's macro), hence the module's prefix. */
+K_THREAD_STACK_DEFINE(lantern_latency_stack, STACK_SIZE);
 static struct k_work_q latency_q;
 
 static atomic_t usb_powered;
@@ -221,7 +222,8 @@ ZMK_SUBSCRIPTION(lantern_latency, zmk_usb_conn_state_changed);
 static int latency_init(void) {
     static const struct k_work_queue_config config = {.name = "lantern_latency"};
 
-    k_work_queue_start(&latency_q, latency_stack, K_THREAD_STACK_SIZEOF(latency_stack),
+    k_work_queue_start(&latency_q, lantern_latency_stack,
+                       K_THREAD_STACK_SIZEOF(lantern_latency_stack),
                        CONFIG_ZMK_LOW_PRIORITY_THREAD_PRIORITY, &config);
     return 0;
 }
