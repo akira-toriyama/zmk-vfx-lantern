@@ -39,7 +39,8 @@
 #   policy   policy.c over src/on_usb_power.c: the rail rule's 11 scenes and,
 #            in a build with the wake, the wake's 10, in four builds (the wake
 #            and the rail, each on and off); and without the idle rule, and
-#            without an intro, each with the rail and not
+#            without an intro, each with the rail and not; every build with
+#            the rail also runs the 4 of ZMK's power-off
 #   combos   combo.c -fsyntax-only under Kconfig combinations
 #   central  central/harness_central over src/layer.c: the central over
 #            canon's keymap (central/canon_keymap.h, from central/gen_keymap.py)
