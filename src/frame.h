@@ -16,43 +16,38 @@
  * measure at boot: below), so nothing here locks.
  * Integers only: that queue's 768-byte stack is shared with ZMK's battery
  * sampling, and a thread that once uses the FPU keeps a larger context from
- * then on (src/keys.c).
+ * then on.
  *
- * - The geometry (CONFIG_LANTERN_GEOMETRY, which each effect that measures
- *   the board selects, the star waves for the keys' places and the square
- *   root, and the gradient for the board's ends): distances come from the
- *   consumer's coords, each key position's x and y in hundredths of a key unit (canon:
- *   imprint.json, keymap-drawer's physical layout, each key's top left
- *   corner; every key is one unit, so the offset to the centre cancels), or
- *   without the property from the keyboard's chosen zmk,physical-layout,
- *   each key's centre in the same unit (src/board.c), so a
- *   ring is round on the board, not in the matrix. An integer square root a
- *   hit an LED a frame, 8 x 29 of them every frame, costs a few percent of
- *   the CPU at most with eight live hits (about 0.7 ms a frame from the
- *   disassembly, Opus review 2026-10-21, when the ring held eight; it holds
- *   sixteen now; unmeasured) on the preemptible low priority thread, and
- *   keeps the FPU out of it.
- * - The effects' table: one entry a file under src/effects/, named by its
- *   line in LANTERN_EFFECT_LIST (src/effect.h), from which src/keys.c builds
- *   the table of the effects this image builds, in the list's order. Each
- *   frame the engine paints the picture, lets every picked entry paint its
- *   lasting state into it (picture: the stain's dye, which the cap then
- *   counts as picture), keeps that as the picture under the effects, lets
- *   every picked entry draw the live hits over it (draw, in the table's
- *   order, so a later entry draws over an earlier one), and holds the frame
- *   to the cap. A hit lives the picked entries' longest life, each the
- *   design's or the board's (lantern_life()); at a blank
- *   and when the stage or the pick moves, every entry's state goes (clear).
- *   An entry draws for its own line's bit, which the table gives it, and
- *   for any other line it names (serves: the thin ring's entry names the
- *   stain's bit, the stain being the ring that dyes, so that the ring is
- *   drawn once and first whichever of the two is picked; the stain's entry
- *   keeps the dye).
+ * - The geometry (CONFIG_LANTERN_GEOMETRY, which each effect that measures the
+ *   board selects, the star waves for the keys' places and the square root, and
+ *   the gradient for the board's ends): distances come from the consumer's
+ *   coords, each key position's x and y in hundredths of a key unit (canon:
+ *   imprint.json, keymap-drawer's physical layout, each key's top left corner;
+ *   every key is one unit, so the offset to the centre cancels), or without the
+ *   property from the keyboard's chosen zmk,physical-layout, each key's centre
+ *   in the same unit (src/board.c), so a ring is round on the board, not in the
+ *   matrix. A distance takes an integer square root, one a live hit an LED a
+ *   frame, sixteen hits at most (LANTERN_HITS); integers keep the FPU off the
+ *   thread.
+ * - The effects' table: one entry a file under src/effects/, named by its line
+ *   in LANTERN_EFFECT_LIST (src/effect.h), from which src/keys.c builds the
+ *   table of the effects this image builds, in the list's order. Each frame the
+ *   engine paints the picture, lets every picked entry paint its lasting state
+ *   into it (picture), which the cap then counts as picture, keeps that as the
+ *   picture under the effects, lets every picked entry draw the live hits over
+ *   it (draw, in the table's order, so a later entry draws over an earlier
+ *   one), and holds the frame to the cap. A hit lives the picked entries'
+ *   longest life, each the design's or the board's (lantern_life()), and the
+ *   frames go on while one lives; at a blank and when the stage or the pick
+ *   moves, every entry's state goes (clear). An entry draws for its own line's
+ *   bit, which the table gives it, and for any other line it names (serves;
+ *   src/effects/thin_ring.c has the one use).
  * - The tempo (CONFIG_LANTERN_TEMPO): an entry that says so (tempo) is handed
  *   each hit's age on the tempo's clock, which runs up to twice as fast as
  *   the engine's the faster the user types (src/hits.c says how); the hit's
- *   life is still judged on the engine's clock, so such an entry skips a hit
- *   whose tempo age has reached its life, as every entry skips one past it.
+ *   life is still judged on the engine's clock, so the frames move as long as
+ *   without the tempo, and such an entry skips a hit whose tempo age has
+ *   reached its life, as every entry skips one past it.
  * - The intros' table: one entry a file under src/intros/, named by its line
  *   in LANTERN_INTRO_LIST (src/intro.h), from which src/keys.c builds the
  *   table of the intros this image builds, in the list's order. While the
@@ -61,9 +56,8 @@
  *   while the entry says it moves, and holds each to the cap; the rail rule
  *   keeps the LEDs lit for the entry's length.
  * - The helpers below are inline in this header, a copy in every file that
- *   uses them (about a kilobyte of flash on canon's halves, measured at the
- *   split), so that the per-LED loops keep them inlined as they were in the
- *   one file.
+ *   uses them (about a kilobyte of flash on canon's halves, measured), so that
+ *   the per-LED loops keep them inlined.
  */
 
 #pragma once
@@ -124,9 +118,9 @@ static inline uint16_t key_y(uint8_t k) { return lantern_coords[2 * k + 1]; }
 
 /* The shades a frame is made of: the palette's colours at PICTURE_LEVEL, the
  * distinct ones in slot order (a cleared slot is slot 0's; with neither the
- * host's palette nor the conf's colours one white), each with the 0xRRGGBB it was scaled from, for an effect that
- * paints it at another level and for the gradient's full-scale blend, and
- * each slot's rank among them. */
+ * host's palette nor the conf's colours one white), each with the 0xRRGGBB it
+ * was scaled from, for an effect that paints it at another level and for the
+ * gradient's full-scale blend, and each slot's rank among them. */
 struct shades {
     size_t n; /* 1..LANTERN_PALETTE_SLOTS */
     struct led_rgb at_level[LANTERN_PALETTE_SLOTS];
@@ -293,8 +287,7 @@ static inline uint32_t lantern_life(uint32_t design_ms, uint32_t board_ms) {
  * file under src/effects/ and built when CONFIG_LANTERN_<SYMBOL> is. */
 struct lantern_effect_entry {
     /* The pick's bits of other lines this entry draws for as well as its own
-     * line's, which the table gives it (src/effect.h): the thin ring's entry
-     * names the stain's; 0 for none. */
+     * line's, which the table gives it (src/effect.h); 0 for none. */
     uint32_t serves;
     /* How long after a press it still draws (lantern_life()): asked every
      * frame, a few sums on the board measured at boot, so an entry keeps
@@ -306,8 +299,8 @@ struct lantern_effect_entry {
      * wants; false for one that keeps a clock of its own (the heatmap) or
      * draws no press (the layer keys), which read the age as it is. */
     bool tempo;
-    /* Its lasting state into the picture px, before any effect draws, which
-     * the cap then counts as picture (the stain's dye); NULL for none. */
+    /* Its lasting state into the picture px, before any effect draws; NULL for
+     * none. */
     void (*picture)(struct led_rgb px[], const struct shades *sh);
     /* The n live hits over the picture in px, n at most LANTERN_HITS; picked
      * is what this frame draws, the pick's bits built here (src/effect.h),

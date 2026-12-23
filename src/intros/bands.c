@@ -7,12 +7,9 @@
  * intros' table (src/frame.h): the palette's bands for BANDS_MS at boot and
  * whenever USB power arrives, each key its slot's shade (the lantern,keys
  * node's slots) at the picture's level, so that a half shows it has power
- * whatever its picture (the no picture paints every key black; canon t-6ttk,
- * the user's choice of 2026-10-19), and the intro a consumer has without a
- * line. What the boot light of before the table showed for the no picture and
- * the bands picture; for the solid, the gradient and the scatter it showed
- * their own picture, which this does not. One still frame: the engine ticks
- * nothing for it, and the rail rule ends the light.
+ * whatever its picture (the no picture paints every key black), and the intro
+ * a consumer has without a line. One still frame: the engine ticks nothing for
+ * it, and the rail rule ends the light.
  */
 
 #include <stdbool.h>

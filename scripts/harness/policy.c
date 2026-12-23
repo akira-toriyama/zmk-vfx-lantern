@@ -18,7 +18,7 @@
 
 #define DT_NUM_INST_STATUS_OKAY(c) 1
 #define DT_INST_PROP(i, p) 100 /* settle-ms */
-/* t-41g7: the rail is CONFIG_LANTERN_RAIL's; without it rail_level stays 0 and the
+/* the rail is CONFIG_LANTERN_RAIL's; without it rail_level stays 0 and the
  * checks on it read as the rule alone */
 #if IS_ENABLED(CONFIG_LANTERN_RAIL)
 #define RAIL_ON (rail_level != 0)
@@ -546,8 +546,8 @@ int main(void) {
 #endif
 
 #if IS_ENABLED(CONFIG_LANTERN_OFF_WHEN_IDLE)
-    /* 20. a flap within the settle (canon t-gwsw): idle and in use again within
-     * settle-ms of the rail going on; no frame before the LEDs are up */
+    /* 20. a flap within the settle: idle and in use again within settle-ms of
+     * the rail going on; no frame before the LEDs are up */
     scenario = "flap within settle";
     reset(true, true);
     run_until(1000 + SETTLE + LANTERN_INTRO_MS + 200); /* lit on the cable */

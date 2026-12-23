@@ -16,51 +16,48 @@
  * TYPING_HEATMAP written from its idea (QMK is GPL: nothing copied), the
  * brightness ramp included, so that one press shows and a few turn the
  * colour. Each half keeps its own heat and warms from its own presses only:
- * the other half's relayed presses (src/hit.c) warm nothing here, their keys
- * being on the other half, under its LEDs (canon t-6ttk, 2026-10-28: the
- * design's choice); their hits still live the picked effects' life in the
- * engine's ring and keep the frames moving that long, warming nothing.
+ * the other half's relayed presses (src/hit.c) warm nothing here, by design:
+ * their keys are on the other half, under its LEDs. Their hits still live the
+ * picked effects' life in the engine's ring and keep the frames moving that
+ * long.
  *
  * - Its own state (heat[]): each LED's heat, in HEAT_ONE-ths, raised by the
  *   presses the live hits bring and cooled by the time between two frames on
- *   the engine's clock (k_uptime_get_32(), read here after the engine read
- *   it for the ages, so the frame's time never runs ahead of a hit's). A
- *   press is counted once, by its number: the engine's ring (src/frame.h:
- *   LANTERN_HITS, the last sixteen presses of both halves) lists a hit at
- *   every frame while it lives, and the entry keeps the numbers that were
- *   live at the last frame (seen, a bit a number), so a live hit whose
- *   number was not is new, whatever order the ring lists it in and whether a
- *   frame's reading of the ring was overtaken by a press (a first version
- *   kept the newest counted number and took a hit behind it for counted: a
- *   press noted into a slot the frame had read already, with a newer one
- *   into a slot it had not, was never counted; Opus review, 2026-11-02). A
- *   number comes round after LANTERN_HIT_SEQ_CYCLE presses of both halves,
- *   so a press is mistaken for one seen at the last frame only after that
- *   many presses between two frames, which the ring's length rules out short
- *   of a stall of seconds. The frame replays the presses it finds new in the
- *   order of their times (now less the hit's age), cooling every key up to
- *   each press's time before it adds the press, then up to now, so that a
- *   late frame (a frame's period after the press at best, a stalled frame's
- *   delay at worst) warms and cools as the frames on time would have: the
- *   cooling is the key's, at one rate whatever its heat, so a press's heat is
- *   never cooled apart from the key's (a first version did, and two presses
- *   in one frame cooled twice). A press the ring drops before a frame runs,
- *   more than LANTERN_HITS of both halves' within one frame, is never seen:
- *   the frame counts the last LANTERN_HITS. The heat outlives the hit's place
- *   in the ring: a burst of typing drops the oldest hits, and their heat
- *   cools on as it should.
- * - The life is the cooling of the hottest key, HEAT_ONE at HEAT_COOL a
- *   second (HEATMAP_MS, which the assert below keeps at or past it): a hit
- *   keeps the frames moving until every key it could have warmed is cold,
- *   and the frame with no live hit draws nothing and clears the heat and the
- *   numbers, so that nothing of a spent run reaches the next (the heat is
- *   cold by then and the next run would cool it across the gap anyway, so
- *   this is hygiene, not a fix: the host harness passes without it). The engine's clear (a blank, a change of the stage
- *   or the pick) goes the same way; after a stage's move the live hits are
- *   replayed from the oldest, so the keys warm again to what they were, less
- *   what a press the ring had dropped gave them (a countdown with stages
- *   shorter than the cooling would cut a glow at every move; canon has no
- *   countdown).
+ *   the engine's clock (k_uptime_get_32(), read here after the engine read it
+ *   for the ages, so the frame's time never runs ahead of a hit's). A press is
+ *   counted once, by its number: the engine's ring (src/frame.h: LANTERN_HITS,
+ *   the last sixteen presses of both halves) lists a hit at every frame while
+ *   it lives, and the entry keeps the numbers that were live at the last frame
+ *   (seen, a bit a number), so a live hit whose number was not is new, whatever
+ *   order the ring lists it in and whether a frame's reading of the ring was
+ *   overtaken by a press. The newest counted number alone would not do: a press
+ *   noted into a slot the frame has read already, with a newer one into a slot
+ *   it has not, would never count. A number comes round after
+ *   LANTERN_HIT_SEQ_CYCLE presses of both halves, so a press is mistaken for
+ *   one seen at the last frame only after that many presses between two frames,
+ *   which the ring's length rules out short of a stall of seconds. The frame
+ *   replays the presses it finds new in the order of their times (now less the
+ *   hit's age), cooling every key up to each press's time before it adds the
+ *   press, then up to now, so that a late frame (a frame's period after the
+ *   press at best, a stalled frame's delay at worst) warms and cools as the
+ *   frames on time would have: the cooling is the key's, at one rate whatever
+ *   its heat, so a press's heat is never cooled apart from the key's (two
+ *   presses in one frame would cool it twice). A press the ring drops before a
+ *   frame runs, more than LANTERN_HITS of both halves' within one frame, is
+ *   never seen: the frame counts the last LANTERN_HITS. The heat outlives the
+ *   hit's place in the ring: a burst of typing drops the oldest hits, and their
+ *   heat cools on as it should.
+ * - The life is the cooling of the hottest key, HEAT_ONE at HEAT_COOL a second
+ *   (HEATMAP_MS, which the assert below keeps at or past it): a hit keeps the
+ *   frames moving until every key it could have warmed is cold, and the frame
+ *   with no live hit draws nothing and clears the heat and the numbers, so that
+ *   nothing of a spent run reaches the next (the heat is cold by then and the
+ *   next run would cool it across the gap anyway, so this is hygiene, not a
+ *   fix: the host harness passes without it). The engine's clear goes the same
+ *   way; after a stage's move the live hits are replayed from the oldest, so
+ *   the keys warm again to what they were, less what a press the ring had
+ *   dropped gave them (a countdown with stages shorter than the cooling would
+ *   cut a glow at every move; canon has no countdown).
  */
 
 #include <stdbool.h>
@@ -78,8 +75,7 @@
 #define HEAT_ONE 65536u
 /* What a press adds to its own key, and the most it adds to a key within
  * HEAT_REACH (hundredths of a key unit) of it, falling to nothing at the
- * reach; what a key sheds a second (canon t-6ttk's starting values, QMK's
- * proportions, tuned on hardware). */
+ * reach; what a key sheds a second (QMK's proportions, tuned on hardware). */
 #define HEAT_PRESS (HEAT_ONE / 8)
 #define HEAT_NEAR (HEAT_ONE * 6 / 100)
 #define HEAT_REACH 290u

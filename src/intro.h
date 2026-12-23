@@ -4,23 +4,30 @@
  * SPDX-License-Identifier: MIT
  *
  * The intros' table and the pick (src/intro.c): the shows the boot light can
- * play, those built into a half's image, of which the host's pick says which
- * (canon t-qvgv), chosen at run time by the host on the central (a split's,
- * or the keyboard itself when it is not a split) and kept by every device. For the port (src/port.c), which names them, the key LEDs
- * (src/keys.c), which play them and hand the rail rule (src/on_usb_power.c)
- * the picked one's length. Layer contract: the port parses and replies and
- * never stores a pick; every change goes through the intro behavior, on the
- * central and the halves alike; the key LEDs only read.
+ * play, those built into a half's image, of which the host's pick says which,
+ * chosen at run time by the host on the central (a split's, or the keyboard
+ * itself when it is not a split) and kept by every device. For the port
+ * (src/port.c), which names them, and the key LEDs (src/keys.c), which play
+ * them and hand the rail rule (src/on_usb_power.c) the picked one's length.
+ * Layer contract: the port parses and replies and never stores a pick; every
+ * change goes through the intro behavior, on the central and the halves alike;
+ * the key LEDs only read.
  *
- * A new intro is one line in LANTERN_INTRO_LIST, its Kconfig symbol
- * LANTERN_INTRO_<SYMBOL> (which selects LANTERN_INTROS, and LANTERN_FRAMES
- * when it moves) and a default-choice member LANTERN_INTRO_DEFAULT_<SYMBOL>,
- * its file under src/intros/ defining the entry lantern_intro_<ops>
- * (src/frame.h's struct lantern_intro_entry) and that file's line in
- * CMakeLists.txt; the bit, the name, the mask of what is built and the
- * engine's table (src/keys.c) follow from the line. The bit is a wire format
- * (the behavior's param1, the settings value, canon's dongle.py names it):
- * never renumber a line, append.
+ * A new intro:
+ * - one line in LANTERN_INTRO_LIST. The bit, the name, the mask of what is
+ *   built and the engine's table (src/keys.c, which never changes for an
+ *   intro, nor does src/on_usb_power.c) follow from it. The bit is a wire
+ *   format (the behavior's param1, the settings value, canon's dongle.py names
+ *   it): never renumber a line, append;
+ * - its Kconfig symbol LANTERN_INTRO_<SYMBOL>, which depends on
+ *   LANTERN_ON_USB_POWER and selects LANTERN_INTROS, LANTERN_FRAMES when it
+ *   moves and LANTERN_GEOMETRY when it measures the board; and the member
+ *   LANTERN_INTRO_DEFAULT_<SYMBOL> of the choice LANTERN_INTRO_DEFAULT;
+ * - its file under src/intros/ and that file's line in CMakeLists.txt. The
+ *   file defines the entry lantern_intro_<ops> (src/frame.h's struct
+ *   lantern_intro_entry);
+ * - its checks: the host harness (scripts/harness/run.sh's header) and the
+ *   check builds' expectations (scripts/check-expect.sh's header).
  */
 
 #pragma once
@@ -34,9 +41,8 @@
  * list them and a half prefers them when a stored pick names several. SYMBOL
  * is the Kconfig suffix, the name the host's word for it, ops the entry its
  * file defines, lantern_intro_<ops>. The bands are a second of the palette's
- * bands whatever the picture (what the boot light of before the table showed
- * for the no picture); the star waves the ten-second show in red, blue and
- * green (canon t-5v1f). */
+ * bands whatever the picture; the star waves the ten-second show in red, blue
+ * and green. */
 #define LANTERN_INTRO_LIST(X)                                                                      \
     X(BANDS, 0, "bands", bands)                                                                    \
     X(STAR_WAVES, 1, "star-waves", star_waves)

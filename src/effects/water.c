@@ -3,35 +3,33 @@
  *
  * SPDX-License-Identifier: MIT
  *
- * The water (CONFIG_LANTERN_WATER, canon t-6ttk; the pick's water), an entry
- * of the effects' table (src/frame.h): from a pressed key waves spread, a
- * front at WATER_SPEED key units a second and behind it the sine of the
- * front's distance past each key over WATER_WAVE, fading out over its life
- * (WATER_MS, or the front's crossing of the board when longer, water_life())
- * and falling off with the distance from the key (by WATER_FALL), and the
- * waves of every live press add up at each LED, so that two crests meeting
- * rise higher and a crest meeting a trough stays still:
- * zmk-advanced-underglow-effects-vfx's water, from its idea (nothing copied).
- * The LED is pulled along span() (src/frame.h), the shades end to end, by the
- * surface's height, a full crest to shade 0, a full trough to the last shade
- * and a lower wave to the shades between, and as far as the height's size, so
- * the still surface shows the picture (the no picture's black), the pressed
- * key's first waves flicker between the first and last shades, once a
- * wavelength (four times a second at the speed and wavelength above), and
- * lower waves, later or farther out, between shades nearer the middle. Three
- * changes from the design (canon t-6ttk's research): its px = G(0.5 - 0.5 w)
- * over a lit picture gave the still surface the middle shade, and over the
- * no picture's black the height's size is the brightness, or a still surface
- * would glow; span() brings a blend of two shades back to full scale where G
- * is a plain mix; and the wavelength is three key units, not two, which on
- * canon's grid of keys a unit apart was two keys a wave, every key on a row
- * or column in step with the sign swapping key to key, a blinking
- * checkerboard that never showed the travel (Opus review, 2026-10-26). With
- * the hit the other half's presses start waves too, which come in across the
- * split low: from an inner column at about a fifth of a crest (6.5 units
- * off), from a thumb to the other half's thumb at three fifths (1.5 units).
- * The sine is a quarter-wave table of 65 entries folded (sine()); the
- * distance and its square root are the geometry's, as the thin ring's.
+ * The water (CONFIG_LANTERN_WATER; the pick's water), an entry of the effects'
+ * table (src/frame.h): from a pressed key waves spread, a front at WATER_SPEED
+ * key units a second and behind it the sine of the front's distance past each
+ * key over WATER_WAVE, fading out over its life (WATER_MS, or the front's
+ * crossing of the board when longer, water_life()) and falling off with the
+ * distance from the key (by WATER_FALL), and the waves of every live press add
+ * up at each LED, so that two crests meeting rise higher and a crest meeting a
+ * trough stays still: zmk-advanced-underglow-effects-vfx's water, from its idea
+ * (nothing copied). The LED is pulled along span() (src/frame.h), the shades
+ * end to end, by the surface's height, a full crest to shade 0, a full trough
+ * to the last shade and a lower wave to the shades between, and as far as the
+ * height's size, so the still surface shows the picture (the no picture's
+ * black), the pressed key's first waves flicker between the first and last
+ * shades, once a wavelength (four times a second at the speed and wavelength
+ * above), and lower waves, later or farther out, between shades nearer the
+ * middle. Three changes from the design: its px = G(0.5 - 0.5 w) gives a still
+ * surface the middle shade, and here the height's size is the brightness, or a
+ * still surface would glow over the no picture's black; span() brings a blend
+ * of two shades back to full scale where G is a plain mix; and the wavelength
+ * is three key units, not two, which on canon's grid of keys a unit apart is
+ * two keys a wave, every key on a row or column in step with the sign swapping
+ * key to key, a blinking checkerboard that never shows the travel. With the hit
+ * the other half's presses start waves too, which come in across the split low:
+ * from an inner column at about a fifth of a crest (6.5 units off), from a
+ * thumb to the other half's thumb at three fifths (1.5 units). The sine is a
+ * quarter-wave table of 65 entries folded (sine()); the distance and its square
+ * root are the geometry's, as the thin ring's.
  */
 
 #include <stddef.h>

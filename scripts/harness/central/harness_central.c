@@ -1,10 +1,9 @@
-/* Runs the real src/layer.c on the host (canon t-6ttk, the layer keys' first trial):
- * the central over canon's keymap (generated from the Imprint Dongle's
- * zephyr.dts) or a synthetic 76-key keymap (-DSYNTH76: two chunks, a &trans,
- * a reordered keymap, the default layer named with -DLIST_DEFAULT), and the
- * half's handler. Every send is recorded; the work item follows Zephyr's
- * kernel/work.c flags (stubs_split.h), run when the harness says the relay's
- * thread runs. "fails 0" is a pass. */
+/* Runs the real src/layer.c on the host: the central over canon's keymap
+ * (generated from the Imprint Dongle's zephyr.dts) or a synthetic 76-key keymap
+ * (-DSYNTH76: two chunks, a &trans, a reordered keymap, the default layer named
+ * with -DLIST_DEFAULT), and the half's handler. Every send is recorded; the
+ * work item follows Zephyr's kernel/work.c flags (stubs_split.h), run when the
+ * harness says the relay's thread runs. "fails 0" is a pass. */
 #include "layer.c"
 
 #include "../check.h"
@@ -52,9 +51,8 @@ static void synth_init(void) {
 static uint32_t fake_lit = 0x3;
 static struct k_work_q fake_relay_q = {.started = true};
 struct k_work_q *lantern_relay_queue(void) { return &fake_relay_q; }
-/* a test's hook, run as the lit halves are read: right after the run's look
- * for a pending wait in round 1's order, after its read of the state in
- * round 2's */
+/* a test's hook, run as the lit halves are read, after the run's read of the
+ * state */
 static void (*fake_before_lit)(void);
 uint32_t lantern_relay_lit(void) {
     if (fake_before_lit != NULL) {
@@ -181,12 +179,12 @@ static void latency0(int64_t now, int slot) {
     lantern_layer_links.le_param_updated(&c, 6, 0, 400);
 }
 
-/* round 2's window: the system work queue preempts the relay's run as it
- * reads the flags and raises Num */
+/* W's window: the system work queue preempts the relay's run as it reads the
+ * flags and raises Num */
 static void hook_press_num(void) { change(fake_now, 1, true); }
-/* round 3's: it releases Num */
+/* X's: it releases Num */
 static void hook_release_num(void) { change(fake_now, 1, false); }
-/* the final review's X4: half 1 comes to latency 0 as the run reads the flags */
+/* X4's: half 1 comes to latency 0 as the run reads the flags */
 static void latency0(int64_t now, int slot);
 static void hook_latency0_half1(void) { latency0(fake_now, 1); }
 
@@ -310,7 +308,7 @@ int main(void) {
     expect("all off", w, NULL, 0);
 #endif
 #else
-    /* canon's layers (config/layers.h), keys from canon t-6ttk's research 2.4 */
+    /* canon's layers (config/layers.h) and their keys, from its imprint.keymap */
     static const int num[] = {7, 8, 9, 19, 20, 21, 30, 31, 32, 33, -1};
     static const int sym[] = {6, 7, 8, 9, 10, 18, 19, 20, 21, 22, 23, 30, 31, 32, 33, 34, -1};
     static const int fn[] = {7, 8, 9, 10, 19, 20, 21, 22, 31, 32, 33, 34, -1};
@@ -406,11 +404,10 @@ int main(void) {
     run(t + 800);
     t += 2000;
 
-    /* the Opus review's cases (2026-10-28): nothing cuts a settle short.
-     * B: Sym1 shown; Sym1 released and Num pressed before the relay runs (the
-     * release's run queued, then Num's settle): the queued run sends nothing,
-     * Num shows at its settle; a Num tapped 30 ms instead shows never, and the
-     * release then clears Sym1 */
+    /* nothing cuts a settle short. B: Sym1 shown; Sym1 released and Num pressed
+     * before the relay runs (the release's run queued, then Num's settle): the
+     * queued run sends nothing, Num shows at its settle; a Num tapped 30 ms
+     * instead shows never, and the release then clears Sym1 */
     change(t, 2, true);
     run(t + SETTLE_MS);
     first = nsends;
@@ -451,10 +448,10 @@ int main(void) {
     expect("D: half 1, none", w, NULL, 0);
     CHECK(decode(first, 0, w) == 0, "D: half 0 sent");
     t += 2000;
-    /* W (round 2): Sym1 shown; its release's run is preempted as it reads the
-     * flags, and Num comes into view then; Num released 30 ms later. Num is
-     * never sent; Sym1 goes at Num's release (the run that read the release
-     * found Num's settle and left it) */
+    /* W: Sym1 shown; its release's run is preempted as it reads the flags, and
+     * Num comes into view then; Num released 30 ms later. Num is never sent;
+     * Sym1 goes at Num's release (the run that read the release found Num's
+     * settle and left it) */
     change(t, 2, true);
     run(t + SETTLE_MS);
     first = nsends;
@@ -469,10 +466,9 @@ int main(void) {
     CHECK(decode(first, 0, w) == 1, "W: states");
     expect("W: Sym1 cleared, Num never", w, NULL, 0);
     t += 2000;
-    /* W2: the same, Num coming into view right after the run's look for a
-     * wait (round 1's order read the state only then and sent Num at once,
-     * the review's probe_window): the run sends the release's none, and Num,
-     * released 30 ms later, never shows */
+    /* W2: the same, Num coming into view as the run reads the lit halves (a
+     * run that read the state only then would send Num at once): the run sends
+     * the release's none, and Num, released 30 ms later, never shows */
     change(t, 2, true);
     run(t + SETTLE_MS);
     first = nsends;
@@ -494,11 +490,10 @@ int main(void) {
     expect("W2: none at the end", w, NULL, 0);
     t += 2000;
 
-    /* round 3 (Opus review 2026-10-28): a release between the run's read and
-     * its look for a wait.
-     * X: case B's setup (Sym1 shown; Sym1 released and Num pressed before the
-     * relay runs), then Num released as the run reads the flags: Num is never
-     * sent; Sym1 goes at the run after */
+    /* a release between the run's read and its look for a wait. X: case B's
+     * setup (Sym1 shown; Sym1 released and Num pressed before the relay runs),
+     * then Num released as the run reads the flags: Num is never sent; Sym1
+     * goes at the run after */
     change(t, 2, true);
     run(t + SETTLE_MS);
     first = nsends;
@@ -707,9 +702,9 @@ int main(void) {
         usb_listener(&usb); /* powered: nothing */
         usb_listener(&other);
         CHECK(local_clears == 0, "half: cleared while powered");
-        /* round 2: a dip shorter than ZMK's notifier (no event, the live
-         * status unpowered) keeps a chunk, and the one merged event, powered,
-         * clears nothing */
+        /* a dip shorter than ZMK's notifier (no event, the live status
+         * unpowered) keeps a chunk, and the one merged event, powered, clears
+         * nothing */
         int sets = local_sets;
         fake_usb_powered = false;
         b.param1 = 0x0;

@@ -1,7 +1,7 @@
 /* The palette, the picks and the port over their real sources (src/palette.c,
  * src/pick.c, src/effect.c, src/intro.c, src/tempo.c, src/effect_next.c,
- * src/port.c), each its own translation unit, linked with fake.c (canon
- * t-5tyw). Three builds (run.sh port), as the Kconfig gates leave them:
+ * src/port.c), each its own translation unit, linked with fake.c. Three builds
+ * (run.sh port), as the Kconfig gates leave them:
  * - a keyboard that is not a split, with key LEDs and the port: a line on the
  *   port is stored here and applied to its own LEDs (the palette's repaint,
  *   the pick's clearing of the effects), saved, asked back, refused, an ask

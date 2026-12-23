@@ -6,24 +6,31 @@
  * The effects' table and the pick (src/effect.c): which of the effects built
  * into a half's image draw, and in which colour, chosen at run time by the
  * host on the central (a split's, or the keyboard itself when it is not a
- * split), or by a key of the keymap bound to the
- * behavior (the next effect in turn: src/effect_next.c), and kept by every
- * device. For the port (src/port.c), which names them, and the key LEDs
- * (src/keys.c), which draw them. Layer contract: the port parses and replies
- * and never stores a pick; every change goes through the effect behavior, on
- * the central and the halves alike; the key LEDs only read.
+ * split), or by a key of the keymap bound to the behavior (the next effect in
+ * turn: src/effect_next.c), and kept by every device. For the port
+ * (src/port.c), which names them, and the key LEDs (src/keys.c), which draw
+ * them. Layer contract: the port parses and replies and never stores a pick;
+ * every change goes through the effect behavior, on the central and the halves
+ * alike; the key LEDs only read.
  *
- * A new effect is one line in LANTERN_EFFECT_LIST, its Kconfig symbol
- * LANTERN_<SYMBOL> (which selects LANTERN_EFFECTS, or an effect that does, as
- * the stain's the thin ring) and a default-choice member
- * LANTERN_EFFECT_DEFAULT_<SYMBOL>, its file under src/effects/ defining the
- * entry lantern_effect_<ops> (src/frame.h's struct lantern_effect_entry) and that
- * file's line in CMakeLists.txt; the bit, the name, the mask of what is built
- * and the engine's table (src/keys.c) follow from the line. The bit is a wire
- * format (the behavior's param1, the settings value, canon's dongle.py names
- * it): never renumber a line; a new line takes the next free bit and goes
- * above the layer keys, which stay the last line (the engine draws in the
- * list's order, and src/effects/layer_keys.c says why they draw last).
+ * A new effect:
+ * - one line in LANTERN_EFFECT_LIST. The bit, the name, the mask of what is
+ *   built and the engine's table (src/keys.c, which never changes for an
+ *   effect) follow from it. The bit is a wire format (the behavior's param1,
+ *   the settings value, canon's dongle.py names it): never renumber a line; a
+ *   new line takes the next free bit and goes above the layer keys, which stay
+ *   the last line (the engine draws in the list's order, and
+ *   src/effects/layer_keys.c says why they draw last);
+ * - its Kconfig symbol LANTERN_<SYMBOL>, which depends on LANTERN_KEYS and
+ *   selects LANTERN_EFFECTS (or an effect that does, as the stain's the thin
+ *   ring) and, when it measures the board, LANTERN_GEOMETRY; and the member
+ *   LANTERN_EFFECT_DEFAULT_<SYMBOL> of the choice LANTERN_EFFECT_DEFAULT;
+ * - its file under src/effects/ and that file's line in CMakeLists.txt. The
+ *   file defines the entry lantern_effect_<ops> (src/frame.h's struct
+ *   lantern_effect_entry), keeps the effect's constants and state, and asserts
+ *   its design's life against LANTERN_EFFECT_LIFE_MAX_MS;
+ * - its checks: the host harness (scripts/harness/run.sh's header) and the
+ *   check builds' expectations (scripts/check-expect.sh's header).
  */
 
 #pragma once
@@ -36,12 +43,8 @@
 /* X(SYMBOL, bit, "name", ops): the effects, in the order the host's replies
  * list them and the engine draws them. SYMBOL is the Kconfig suffix, the name
  * the host's word for it, ops the entry its file defines, lantern_effect_<ops>
- * (the stain's is in the thin ring's file: the stain is that ring, dyeing).
- * Bits 7 and 9 are no line's and never will be: canon t-6ttk's trial of an
- * effect that never reached main had 7 (2026-10-27), and the footprints,
- * dropped the day they reached main (2026-11-02, the user kept the heatmap
- * of the two), had 9; a device that ran either may still hold the bit in
- * its settings. */
+ * (the stain's is in src/effects/thin_ring.c). Never use bits 7 and 9: a
+ * device may still hold them in its settings from an older image. */
 #define LANTERN_EFFECT_LIST(X)                                                                     \
     X(THIN_RING, 0, "thin-ring", thin_ring)                                                        \
     X(DISC, 1, "disc", disc)                                                                       \
@@ -79,9 +82,9 @@ BUILD_ASSERT(__builtin_popcount(LANTERN_EFFECT_ALL) == LANTERN_EFFECT_COUNT,
 BUILD_ASSERT(!IS_ENABLED(CONFIG_LANTERN_STAIN) || IS_ENABLED(CONFIG_LANTERN_THIN_RING),
              "CONFIG_LANTERN_STAIN dyes with the thin ring (its Kconfig selects it)");
 
-/* The pick's colour (the behavior's param2, canon t-rgp5): 0xRRGGBB, the one
- * colour every picked effect draws in, or 0 for the effects' own colours, the
- * palette's (src/keys.c says how). */
+/* The pick's colour (the behavior's param2): 0xRRGGBB, the one colour every
+ * picked effect draws in, or 0 for the effects' own colours, the palette's
+ * (src/keys.c says how). */
 #define LANTERN_EFFECT_COLOUR_MAX 0xFFFFFF
 
 /* The pick after mask in a cycle over the bits of set (src/effect_next.c:

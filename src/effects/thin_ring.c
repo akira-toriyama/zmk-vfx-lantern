@@ -5,40 +5,36 @@
  *
  * The thin ring (CONFIG_LANTERN_THIN_RING; the pick's thin-ring) and the
  * stain (CONFIG_LANTERN_STAIN; the pick's stain), the thin ring that dyes:
- * two entries of the effects' table (src/frame.h). The ring's entry draws for
- * both bits, with the dye when the stain is picked, so that the ring is drawn
- * once whichever is picked; the stain's entry keeps the dye, paints it into
- * the picture and clears it.
+ * two entries of the effects' table (src/frame.h). The stain's bit draws the
+ * ring with the dye, the thin ring's bit the ring alone, and both together the
+ * dyeing ring. The ring's entry draws for both bits (its serves names the
+ * stain's), so that the ring is drawn once, and first, whichever is picked;
+ * the stain's entry keeps the dye, paints it into the picture and clears it.
  *
- * - The thin ring: from a pressed key a ring one key wide spreads at
- *   RING_SPEED key units a second and fades out over its life (RING_MS, or
- *   the half's crossing when longer, ring_life()), so it has crossed the
- *   half when it is gone; each press takes the palette's next
- *   shade (the press's number mod the shade count), at HI_LEVEL, and an LED
- *   under two rings shows the stronger one's colour at their summed strength.
- *   The idea is zmk-rgb-matrix's ripple, written from its description (its
- *   code is no clean room, its author says). The distances are the
- *   geometry's (src/frame.h: the keys' places, an integer square root), so
- *   the ring is round on the board, not in the matrix.
- * - The stain: the thin ring dyes the keys it passes. An LED within
- *   the stain's reach of the press keeps the ring's shade as its picture colour, at
- *   the picture's level like a band, from the frame in which the ring's crest
- *   reaches it, so the half is painted over in the day's colours as the user
- *   types; zmk-pk-underglow's rainbow ripple, from its idea. The reach is
+ * - The thin ring: from a pressed key a ring one key wide spreads at RING_SPEED
+ *   key units a second and fades out over its life (RING_MS, or the half's
+ *   crossing when longer, ring_life()), so it has crossed the half when it is
+ *   gone; each press takes the palette's next shade (the press's number mod the
+ *   shade count), at HI_LEVEL, and an LED under two rings shows the stronger
+ *   one's colour at their summed strength. The idea is zmk-rgb-matrix's ripple,
+ *   written from its description (its code is no clean room, its author says).
+ *   The distances are the geometry's (src/frame.h: the keys' places, an integer
+ *   square root), so the ring is round on the board, not in the matrix.
+ * - The stain: the thin ring dyes the keys it passes. An LED within the
+ *   stain's reach of the press keeps the ring's shade as its picture colour,
+ *   at the picture's level like a band, from the frame in which the ring's
+ *   crest reaches it, so the half is painted over in the day's colours as the
+ *   user types; zmk-pk-underglow's rainbow ripple, from its idea. The reach is
  *   where the crest still has STAIN_LEAST of full strength (the ring fades as
  *   it spreads), the design's 0.6; it is judged by the crest's position, not
- *   by the strength a frame happens to sample, because the crest is narrow
- *   and frames 30 ms apart (the engine's FRAME_MS) miss it beyond about
- *   three units (Opus review,
- *   2026-10-21). The newest ring to have passed an LED dyes it. The dye is
- *   the frame thread's alone (stains[], written where the ring is drawn),
- *   goes into the picture before any effect draws (the engine counts it as
- *   picture for the cap) and goes when the countdown moves the picture (the
- *   next key brings it back, and its ring dyes it afresh), when the pick
- *   changes and when the LEDs blank (the entry's clear). In the pick the
- *   stain is the thin ring that dyes: its bit draws the ring, the thin ring's
- *   bit the ring alone, and both together the dyeing ring. It indexes the
- *   shades, so a new palette recolours the dye with it, and a dye past the
+ *   by the strength a frame happens to sample, because the crest is narrow and
+ *   frames 30 ms apart (the engine's FRAME_MS) miss it beyond about three
+ *   units. The newest ring to have passed an LED dyes it. The dye is the frame
+ *   thread's alone (stains[], written where the ring is drawn), goes into the
+ *   picture before any effect draws and goes when the countdown moves the
+ *   picture (the next key brings it back, and its ring dyes it afresh), when
+ *   the pick changes and when the LEDs blank (the entry's clear). It indexes
+ *   the shades, so a new palette recolours the dye with it, and a dye past the
  *   new shade count shows the picture.
  */
 

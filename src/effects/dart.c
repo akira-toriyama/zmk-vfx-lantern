@@ -3,28 +3,26 @@
  *
  * SPDX-License-Identifier: MIT
  *
- * The dart (CONFIG_LANTERN_DART, canon t-6ttk; the pick's dart), an entry of
- * the effects' table (src/frame.h): from a pressed key a bar runs across the
- * rows toward the far side of the board at DART_SPEED key units a second (a
- * key left of the board's middle sends it right, one right of it left), full
- * at its head and gone DART_WIDTH from it, full on the pressed key's row and
- * DART_ROWS of 256 on the others (a key is on the row within DART_LINE of
- * its y, the beams' rule), fading out over its life (DART_MS, or the board's
- * width at its speed when longer, dart_life()), and in the shade of how
- * far it has run along span() (src/frame.h), shade 0 at the key and the last
- * shade a board's width away, so the bar's colour slides along the palette
- * as it runs: zmk-advanced-underglow-effects-vfx's dart, from its idea
- * (nothing copied), the research's light that runs at a press. The board's
- * ends and width are lantern_board()'s (src/frame.h). With the hit the bar
- * runs on through the other half: a press
- * of this half sends it out through the inner column and the thumbs, and a
- * press of the other half, relayed, brings it in across the split (from an
- * inner column, 6.5 units off on canon's Imprint, 406 ms at 16 and two
- * thirds of its strength at the head, less by the frame's phase; from a
- * thumb, 1.5 units, nearly full) and on to the outer column. Along the rows
- * the distance is the difference of x, so the dart takes no square root. An
- * LED under two darts takes the strongest one's colour at their summed
- * strength.
+ * The dart (CONFIG_LANTERN_DART; the pick's dart), an entry of the effects'
+ * table (src/frame.h): from a pressed key a bar runs across the rows toward the
+ * far side of the board at DART_SPEED key units a second (a key left of the
+ * board's middle sends it right, one right of it left), full at its head and
+ * gone DART_WIDTH from it, full on the pressed key's row and DART_ROWS of 256
+ * on the others (a key is on the row within DART_LINE of its y, the beams'
+ * rule), fading out over its life (DART_MS, or the board's width at its speed
+ * when longer, dart_life()), and in the shade of how far it has run along
+ * span() (src/frame.h), shade 0 at the key and the last shade a board's width
+ * away, so the bar's colour slides along the palette as it runs:
+ * zmk-advanced-underglow-effects-vfx's dart, from its idea (nothing copied).
+ * The board's ends and width are lantern_board()'s (src/frame.h). With the hit
+ * the bar runs on through the other half: a press of this half sends it out
+ * through the inner column and the thumbs, and a press of the other half,
+ * relayed, brings it in across the split (from an inner column, 6.5 units off
+ * on canon's Imprint, 406 ms at 16 and two thirds of its strength at the head,
+ * less by the frame's phase; from a thumb, 1.5 units, nearly full) and on to
+ * the outer column. Along the rows the distance is the difference of x, so the
+ * dart takes no square root. An LED under two darts takes the strongest one's
+ * colour at their summed strength.
  */
 
 #include <stdbool.h>

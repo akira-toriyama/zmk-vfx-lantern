@@ -1,21 +1,19 @@
-/* Runs the real src/keys.c (engine.h) through the water on the host
- * (canon t-6ttk): the sine table against libm, span() at its ends, one press
- * against the design's formula in floating point (a two-colour palette, from
- * which the surface's height and the colour's place decode exactly), the
- * front, the crests' and troughs' colours, two presses adding and
- * cancelling, a press of the other half relayed in, one shade, and the ring
- * full. */
+/* Runs the real src/keys.c (engine.h) through the water on the host: the sine
+ * table against libm, span() at its ends, one press against the design's
+ * formula in floating point (a two-colour palette, from which the surface's
+ * height and the colour's place decode exactly), the front, the crests' and
+ * troughs' colours, two presses adding and cancelling, a press of the other
+ * half relayed in, one shade, and the ring full. */
 #include <math.h>
 
 #include "engine.h"
 
-/* The design's formula (canon t-6ttk's research, 2.1) with the code's
- * numbers, for LED i under hits at keys[] pressed ages[] ms ago: w = sum
- * over the hits whose front has passed of sin(2 pi (v t - d) / lambda)
- * (1 - t / T) / (1 + f d), t in s, d in key units, v WATER_SPEED, lambda
- * WATER_WAVE / 100 (the design's 2.0 was a standing wave on canon's grid:
- * the code says), T WATER_MS / 1000, f WATER_FALL / 10; *reached says
- * whether any has. */
+/* The design's formula with the code's numbers, for LED i under hits at keys[]
+ * pressed ages[] ms ago: w = sum over the hits whose front has passed of
+ * sin(2 pi (v t - d) / lambda) (1 - t / T) / (1 + f d), t in s, d in key units,
+ * v WATER_SPEED, lambda WATER_WAVE / 100 (src/effects/water.c says why not the
+ * design's 2.0), T WATER_MS / 1000, f WATER_FALL / 10; *reached says whether
+ * any has. */
 static double model(size_t i, const uint32_t keys[], const uint32_t ages[], size_t n,
                     bool *reached) {
     double w = 0;

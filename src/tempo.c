@@ -3,17 +3,16 @@
  *
  * SPDX-License-Identifier: MIT
  *
- * The pick of the tempo (canon t-6ttk): whether the effects run faster the
- * faster the user types (the bits of src/tempo.h, on or off, one a pick),
- * chosen by the host on the central's port (src/port.c), kept by the
- * central and every half in their settings across boots and read by the key
- * LEDs at every frame that reads the hits (src/hits.c: on for the on bit,
- * off for the off bit, and with no pick stored, or neither bit in it, the
- * Kconfig default LANTERN_TEMPO_DEFAULT). An instance of the pick (src/pick.h,
- * which says how it is stored, sent and resent): the node
- * lantern,behavior-tempo, named tempo on every device, the key
- * "lantern/tempo/mask", one bit a pick and no argument, and nothing to do on
- * a half when it changes, since the next frame reads it.
+ * The pick of the tempo: whether the effects run faster the faster the user
+ * types (the bits of src/tempo.h, on or off, one a pick), chosen by the host on
+ * the central's port (src/port.c), kept by the central and every half in their
+ * settings across boots and read by the key LEDs at every frame that reads the
+ * hits (src/hits.c: on for the on bit, off for the off bit, and with no pick
+ * stored, or neither bit in it, the Kconfig default LANTERN_TEMPO_DEFAULT). An
+ * instance of the pick (src/pick.h, which says how it is stored, sent and
+ * resent): the node lantern,behavior-tempo, named tempo on every device, the
+ * key "lantern/tempo/mask", one bit a pick and no argument, and nothing to do
+ * on a half when it changes, since the next frame reads it.
  */
 
 #define DT_DRV_COMPAT lantern_behavior_tempo

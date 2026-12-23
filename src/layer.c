@@ -5,11 +5,11 @@
  *
  * The layer: which keys the keymap's layer of the moment binds, carried from
  * the split central to the halves for the layer keys
- * (src/effects/layer_keys.c, canon t-6ttk): while a layer is held, the keys
- * it gives a meaning of its own light in its colour. ZMK's halves know
- * nothing of the keymap or its layers: both live on the central, where the
- * keymap runs, and nothing comes back to a half but what a behavior sends it
- * (src/hit.c says the same of the presses).
+ * (src/effects/layer_keys.c): while a layer is held, the keys it gives a
+ * meaning of its own light in its colour. ZMK's halves know nothing of the
+ * keymap or its layers: both live on the central, where the keymap runs, and
+ * nothing comes back to a half but what a behavior sends it (src/hit.c says the
+ * same of the presses).
  *
  * - One behavior, lantern,behavior-layer, the node named layer on every
  *   device of the split (the consumer's keymap or an overlay, as the hit's):
@@ -35,17 +35,16 @@
  *   layers: the central computes everything, and the halves' images need not
  *   change with the property below.
  * - Which layer shows: the node's layers property, pairs of a layer and a
- *   palette slot (the consumer's; canon's config/imprint_behaviors.dtsi),
- *   names the layers that show and the colour of each; only the central
- *   reads it. The highest active layer it names shows, an active layer it
- *   does not name is passed over (canon's arrow layers, which an arrow key's
- *   hold-tap raises for the length of a mere tap: canon t-6ttk's research,
- *   2.4), and with none of them active nothing shows. The walk goes down to
- *   the default layer, as ZMK's own resolution does, which shows only where
- *   the property names it. A layer is ZMK's layer id, its index in the keymap
- *   at build time (canon: config/layers.h), walked by index from the top, so
- *   a keymap reordered at run time (ZMK Studio) keeps each named layer's
- *   colour and shows the one on top.
+ *   palette slot (the consumer's; canon's config/imprint_behaviors.dtsi), names
+ *   the layers that show and the colour of each; only the central reads it. The
+ *   highest active layer it names shows, an active layer it does not name is
+ *   passed over (canon's arrow layers, which an arrow key's hold-tap raises for
+ *   the length of a mere tap), and with none of them active nothing shows. The
+ *   walk goes down to the default layer, as ZMK's own resolution does, which
+ *   shows only where the property names it. A layer is ZMK's layer id, its
+ *   index in the keymap at build time (canon: config/layers.h), walked by index
+ *   from the top, so a keymap reordered at run time (ZMK Studio) keeps each
+ *   named layer's colour and shows the one on top.
  * - Which keys: those whose binding on the shown layer is neither a &none
  *   nor a &trans (every zmk,behavior-none and zmk,behavior-transparent node)
  *   and, on a layer other than the default, not the default layer's at the
@@ -57,30 +56,27 @@
  *   so a binding ZMK Studio changes is the one read.
  * - When: a layer coming into view shows SETTLE_MS after the change that
  *   brought it, each change meanwhile restarting the wait, so a layer that a
- *   hold-tap or a macro raises for a short tap only does not flash (canon
- *   t-6ttk's research: 60 ms); a change that leaves no layer in view clears
- *   at once. The listener runs on the system work queue, where ZMK raises
- *   zmk_layer_state_changed (for a real change only, keymap.c's
- *   set_layer_state()), notes the layers it heard and only schedules the
- *   relay's work, which takes the layers once, computes the state from them
- *   and sends it. Nothing sends a layer outside its settle: a run sends only
- *   what it computed from the layers the listener last heard, with no wait
- *   pending and no other run queued after its own read (Opus reviews
- *   2026-10-28, three rounds: a run's look for a pending wait before its
- *   read, and then a release between its read and its look, each sent a
- *   layer outside its settle). A release that comes after the look (the run
- *   may still be sending, a put into ZMK's run queue waiting up to 100 ms)
- *   lets that run send the layer just released, held through its settle,
- *   and the run the release queued clears it right behind, in the same
- *   queue (the final review's probe, 2026-10-28). Anything else, a change
- *   the listener has yet to hear (it may run behind another subscriber that
- *   blocks, as canon's vkey listener can on USB), a wait armed or a run
- *   queued since the read, leaves the sending to the run that follows, which
- *   ZMK's event and Zephyr's work guarantee (Zephyr's reschedule leaves a
- *   queued run queued, kernel/work.c); a half that comes to latency 0
- *   meanwhile is sent the state then. The state is computed once a second
- *   after boot too, for a central's own LEDs when the property names the
- *   default layer.
+ *   hold-tap or a macro raises for a short tap only does not flash; a change
+ *   that leaves no layer in view clears at once. The listener runs on the
+ *   system work queue, where ZMK raises zmk_layer_state_changed (for a real
+ *   change only, keymap.c's set_layer_state()), notes the layers it heard and
+ *   only schedules the relay's work, which takes the layers once, computes the
+ *   state from them and sends it. Nothing sends a layer outside its settle: a
+ *   run sends only what it computed from the layers the listener last heard,
+ *   with no wait pending and no other run queued after its own read (looking
+ *   for a pending wait before the read, or missing a release between the read
+ *   and the look, would each send a layer outside its settle). A release that
+ *   comes after the look (the run may still be sending, a put into ZMK's run
+ *   queue waiting up to 100 ms) lets that run send the layer just released,
+ *   held through its settle, and the run the release queued clears it right
+ *   behind, in the same queue. Anything else, a change the listener has yet to
+ *   hear (it may run behind another subscriber that blocks, as canon's vkey
+ *   listener can on USB), a wait armed or a run queued since the read, leaves
+ *   the sending to the run that follows, which ZMK's event and Zephyr's work
+ *   guarantee (Zephyr's reschedule leaves a queued run queued, kernel/work.c);
+ *   a half that comes to latency 0 meanwhile is sent the state then. The state
+ *   is computed once a second after boot too, for a central's own LEDs when the
+ *   property names the default layer.
  * - To whom: the halves the relay calls lit (src/relay.c), each sent the
  *   state when it differs from the last it was sent. A half that was not
  *   lit meanwhile (on battery, away) is sent the state of the moment when
@@ -167,8 +163,8 @@ LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0));
  * then powered or unpowered. A half drops a chunk only while the listener has
  * seen the power gone, and the listener clears the state as it sees that, so
  * no drop goes without its clear: ZMK merges a dip shorter than its notifier
- * into one event, which reads powered, and a chunk the dip met is kept
- * (Opus review 2026-10-28). Before the first event, the live status. */
+ * into one event, which reads powered, and a chunk the dip met is kept. Before
+ * the first event, the live status. */
 enum { USB_NOT_SEEN, USB_POWERED, USB_UNPOWERED };
 static atomic_t usb_seen;
 
@@ -495,16 +491,14 @@ BT_CONN_CB_DEFINE(lantern_layer_links) = {
  * (zmk_physical_layouts_init(), keymap_init(), at this file's priority, the
  * link deciding the order; after this file's in canon's images), and an init
  * linked between that waited past BOOT_MS (on flash, on the controller) would
- * let the relay's queue run the work before them. None does today (Opus
- * review 2026-10-28; Bluetooth's waits at priority 50, before this file's
- * 90). */
+ * let the relay's queue run the work before them. None does today (Bluetooth's
+ * waits at priority 50, before this file's 90). */
 #define BOOT_MS 1000
 
 static int layer_init(void) {
     /* heard starts from ZMK's word, a static initialiser valid before
      * keymap_init(), so that the boot run and an early latency-0 resend pass
-     * the heard comparison whatever ZMK starts it at (0 at canon's pin; the
-     * final review of 2026-10-28) */
+     * the heard comparison whatever ZMK starts it at */
     atomic_set(&heard, (atomic_val_t)zmk_keymap_layer_state());
     k_work_schedule_for_queue(lantern_relay_queue(), &state_work, K_MSEC(BOOT_MS));
     return 0;

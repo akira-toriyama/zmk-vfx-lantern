@@ -1,9 +1,8 @@
-/* Runs the real src/keys.c (engine.h) through the dart on the host
- * (canon t-6ttk): the board's ends, one press of each half against the
- * design's formula in floating point (a two-colour palette, from which each
- * LED's strength and the colour's place along the shades decode exactly),
- * the direction, the rows, a thumb, a press of the other half relayed in,
- * two presses overlapping, one shade. */
+/* Runs the real src/keys.c (engine.h) through the dart on the host: the board's
+ * ends, one press of each half against the design's formula in floating point
+ * (a two-colour palette, from which each LED's strength and the colour's place
+ * along the shades decode exactly), the direction, the rows, a thumb, a press
+ * of the other half relayed in, two presses overlapping, one shade. */
 #include <math.h>
 
 #include "engine.h"
@@ -12,11 +11,10 @@
 #define BOARD_LEFT 0.0
 #define BOARD_RIGHT 1650.0
 
-/* The design's formula (canon t-6ttk's research, 2.2, "light that runs at a
- * press") with the code's numbers, for LED i under one hit at key k aged t
- * ms: the head x_k +- v t (right from a key left of the middle), I = tri((x_i
- * - head) / width) x (1 on the row, 0.4 off it) x (1 - t / T), and the
- * colour's place along the shades min(1, run / the board's width). */
+/* The design's formula with the code's numbers, for LED i under one hit at key
+ * k aged t ms: the head x_k +- v t (right from a key left of the middle),
+ * I = tri((x_i - head) / width) x (1 on the row, 0.4 off it) x (1 - t / T),
+ * and the colour's place along the shades min(1, run / the board's width). */
 static void model(uint32_t k, size_t i, uint32_t t, double *strength, double *place) {
     double run = (double)DART_SPEED * t / 10.0; /* hundredths */
     double xk = coords[2 * k], yk = coords[2 * k + 1];

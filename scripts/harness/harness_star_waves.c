@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
         for (size_t i = 0; i < LED_COUNT; i++) {
             struct led_rgb p = strip_out[i];
             sum += p.r + p.g + p.b;
-            /* one primary at a time, the star's head included (canon t-ky8x) */
+            /* one primary at a time, the star's head included */
             CHECK((p.r != 0) + (p.g != 0) + (p.b != 0) <= 1,
                   "t=%u LED %zu (depth %u) mixes %u,%u,%u", t, i, depth[i], p.r, p.g, p.b);
             struct led_rgb q = t < LANTERN_INTRO_MS ? intro_led(i, t, (uint32_t)intro_seed)

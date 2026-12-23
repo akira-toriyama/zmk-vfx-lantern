@@ -1,10 +1,10 @@
-/* The intro pick on the host (canon t-qvgv): which intro the boot light plays
- * and for how long, from the pick the central's host stored: none (the Kconfig
- * default), the bands, a bit this image does not build (the default again),
- * two bits (the first in the table's order), a change between two boot lights,
- * and the press rule during each (no hit while it plays, a hit after). Built
- * with the product flags; EXPECT_DEFAULT_BANDS=1 when the choice names the
- * bands (-DCONFIG_LANTERN_INTRO_DEFAULT_BANDS=1 in place of the star waves'). */
+/* The intro pick on the host: which intro the boot light plays and for how
+ * long, from the pick the central's host stored: none (the Kconfig default),
+ * the bands, a bit this image does not build (the default again), two bits (the
+ * first in the table's order), a change between two boot lights, and the press
+ * rule during each (no hit while it plays, a hit after). Built with the product
+ * flags; EXPECT_DEFAULT_BANDS=1 when the choice names the bands
+ * (-DCONFIG_LANTERN_INTRO_DEFAULT_BANDS=1 in place of the star waves'). */
 #include "engine.h"
 
 #ifndef EXPECT_DEFAULT_BANDS

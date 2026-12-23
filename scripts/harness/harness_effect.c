@@ -1,7 +1,7 @@
-/* Runs the real src/keys.c (engine.h) through the pick of the effects
- * on the host (canon t-5hqx): the default without a pick, each effect picked,
- * two at once, a bit this image does not build, and a change of the pick
- * mid-ring (the hits and the stain's dye go). */
+/* Runs the real src/keys.c (engine.h) through the pick of the effects on the
+ * host: the default without a pick, each effect picked, two at once, a bit this
+ * image does not build, and a change of the pick mid-ring (the hits and the
+ * stain's dye go). */
 #include "engine.h"
 
 /* The key at the half's middle, pressed at base; frames at ages 0, 100, 500,
