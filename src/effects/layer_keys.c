@@ -59,6 +59,11 @@
 #include "../layer.h"
 #include "../palette.h"
 
+/* An assert, not Kconfig, as the crossing ring's (src/effects/cross_ring.c). */
+BUILD_ASSERT(!IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) || IS_ENABLED(CONFIG_LANTERN_LAYER),
+             "CONFIG_LANTERN_LAYER_KEYS needs the lantern,behavior-layer node on this device and on "
+             "the split central (CONFIG_LANTERN_LAYER, on by default with it)");
+
 /* The state (the header): the chunks as they arrive, the writer's alone, and
  * the last whole state, which the frame reads. */
 static uint32_t staged[LANTERN_LAYER_WORDS];

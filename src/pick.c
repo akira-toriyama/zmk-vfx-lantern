@@ -116,6 +116,12 @@ LOG_MODULE_REGISTER(lantern_pick, LOG_LEVEL_INF);
 BUILD_ASSERT(IS_ENABLED(CONFIG_SETTINGS),
              "CONFIG_LANTERN_PICK needs CONFIG_SETTINGS: a pick lives in the settings");
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
+/* Alone, as the palette's (src/palette.c says why). */
+BUILD_ASSERT(0, "a pick (CONFIG_LANTERN_EFFECT, CONFIG_LANTERN_INTRO, CONFIG_LANTERN_TEMPO_PICK) on "
+                "a split central needs ZMK's Bluetooth split (CONFIG_ZMK_SPLIT_BLE): on a wired "
+                "split leave the picks' behavior nodes out");
+#else
 BUILD_ASSERT(IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING),
              "a pick on a split central needs CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING: "
              "a half's battery report is what tells the central the half is back, and the pick is "
@@ -131,6 +137,7 @@ BUILD_ASSERT(RESEND_INVOCATIONS * ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT <=
              "CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE must hold a whole palette and every "
              "pick for every half at once (the header says why; 12 for two halves with the palette, "
              "the effects' pick, the intro's and the tempo's)");
+#endif
 #endif
 
 bool lantern_pick_get(struct lantern_pick *p, uint32_t *out, uint32_t *arg) {

@@ -151,6 +151,9 @@ void fake_add_listener(int (*cb)(const zmk_event_t *));
     FAKE_SEMICOLON
 #define ZMK_SUBSCRIPTION(mod, ev) FAKE_SEMICOLON
 
+/* the Bluetooth split's field for a node's name (app/include/zmk/split/bluetooth/service.h) */
+#define ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN 9
+
 /* the split central's transport: every invocation recorded */
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #define ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT 2

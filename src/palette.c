@@ -19,7 +19,8 @@
  *   keyboard that is not a split it only runs here). ZMK's
  *   transport carries a behavior by its devicetree node name (at most 8
  *   characters: ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN 9 in the Bluetooth payload,
- *   app/include/zmk/split/bluetooth/service.h) and two 32-bit parameters
+ *   app/include/zmk/split/bluetooth/service.h; src/node_name.h asserts it)
+ *   and two 32-bit parameters
  *   (app/src/split/central.c): the node is named `palette` on every device
  *   (the consumer's keymap or overlay), and an invocation
  *   carries one pair of slots, param1 = pair << 24 | the first slot's colour,
@@ -127,6 +128,7 @@
 #include <zmk/split/central.h>
 #endif
 
+#include "node_name.h"
 #include "palette.h"
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include "send.h"
@@ -140,13 +142,22 @@ LOG_MODULE_REGISTER(lantern_palette, LOG_LEVEL_INF);
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
              "CONFIG_LANTERN_PALETTE needs exactly one lantern,behavior-palette node");
+LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0));
 BUILD_ASSERT(IS_ENABLED(CONFIG_SETTINGS),
              "CONFIG_LANTERN_PALETTE needs CONFIG_SETTINGS: the palette lives in the settings");
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
+/* Alone, without the two asserts below: they ask for options that exist only
+ * with ZMK_SPLIT_BLE, so a wired split cannot follow them. */
+BUILD_ASSERT(0, "CONFIG_LANTERN_PALETTE on a split central needs ZMK's Bluetooth split "
+                "(CONFIG_ZMK_SPLIT_BLE): on a wired split leave the lantern,behavior-palette node "
+                "out");
+#else
 BUILD_ASSERT(IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING),
              "CONFIG_LANTERN_PALETTE on a split central needs "
              "CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING: a half's battery report is what "
              "tells the central the half is back, and the palette is resent to it then");
+#endif
 #endif
 
 #define BEHAVIOR_NAME DEVICE_DT_NAME(DT_DRV_INST(0))
@@ -156,7 +167,7 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING),
 #define PAIR_SHIFT 24
 
 BUILD_ASSERT(LANTERN_PALETTE_SLOTS % 2 == 0, "an invocation carries a pair of slots");
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL) && IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
 BUILD_ASSERT(PAIRS * ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT <=
                  CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE,
              "CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE must hold a whole palette for "

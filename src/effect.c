@@ -44,6 +44,7 @@
 #endif
 
 #include "effect.h"
+#include "node_name.h"
 #include "pick.h"
 
 #if IS_ENABLED(CONFIG_LANTERN_KEYS)
@@ -52,6 +53,7 @@
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
              "CONFIG_LANTERN_EFFECT needs exactly one lantern,behavior-effect node");
+LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0));
 
 static void changed(void) {
 #if IS_ENABLED(CONFIG_LANTERN_KEYS)

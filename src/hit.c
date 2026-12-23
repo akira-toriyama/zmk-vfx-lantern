@@ -85,6 +85,8 @@
 #include "relay.h"
 #endif
 
+#include "node_name.h"
+
 #if IS_ENABLED(CONFIG_LANTERN_KEYS)
 #include "keys.h"
 #include "on_usb_power.h"
@@ -94,6 +96,7 @@ LOG_MODULE_REGISTER(lantern_hit, LOG_LEVEL_INF);
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
              "CONFIG_LANTERN_HIT needs exactly one lantern,behavior-hit node");
+LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0));
 
 #define BEHAVIOR_NAME DEVICE_DT_NAME(DT_DRV_INST(0))
 

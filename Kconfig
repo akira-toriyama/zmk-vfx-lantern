@@ -41,13 +41,17 @@ config LANTERN_BRIGHTNESS
       Every palette colour is scaled so that its brightest channel is a
       percentage of full scale (255), which keeps its hue and saturation, a
       grey or black scaling to white: this one, unless
-      LANTERN_PICTURE_BRIGHTNESS sets the picture lower. Whatever the
-      picture, a frame draws at most every LED white at this percentage plus
-      two keys white at full scale (src/keys.c); at 100 that is every LED
-      white at full scale, which the LEDs' supply then has to carry. 16 is
-      what ZMK's underglow drives at brightness 25 scaled into 5 to 50
-      (CONFIG_ZMK_RGB_UNDERGLOW_BRT_START, _BRT_MIN and _BRT_MAX:
-      5 + 45 x 25 / 100).
+      LANTERN_PICTURE_BRIGHTNESS sets the picture lower. Whatever the picture,
+      a frame draws at most every LED white at this percentage, two of them at
+      full scale instead with an effect or the star waves (src/keys.c). So the
+      current grows with the LED count, to at most about LEDs x 60 mA x
+      brightness, and with an effect or the star waves 2 x 60 mA x (1 -
+      brightness) more: 380 mA for 29 LEDs at 16 percent with an effect, 930
+      mA at 50. That is an estimate from 60 mA for a white LED at full scale,
+      not a measurement; a USB 2.0 port gives 500 mA, and the LEDs' supply has
+      to carry it too. 16 is what ZMK's underglow drives at brightness 25
+      scaled into 5 to 50 (CONFIG_ZMK_RGB_UNDERGLOW_BRT_START, _BRT_MIN and
+      _BRT_MAX: 5 + 45 x 25 / 100).
 
 config LANTERN_PICTURE_BRIGHTNESS
     int "Brightness of the picture alone, in percent of full scale, at most LANTERN_BRIGHTNESS"
@@ -228,16 +232,17 @@ config LANTERN_INTRO
       chosen at run time: the host hands the central (a split's, or the
       keyboard itself when it is not a split) a pick, one intro by name
       (LANTERN_PORT), the central invokes the lantern,behavior-intro node,
-      which ZMK's split transport carries to every half by its name
-      (the node is named intro on every device, src/intro.c, the binding),
-      and the central and every half keep the pick in their settings
-      ("lantern/intro/mask"). A half plays the picked intro when it builds
-      it; with no pick stored, or the picked intro not built, the one
-      LANTERN_INTRO_DEFAULT names. On a split central the pick is resent to a
-      half at each of its battery reports, with the palette and the other
-      picks (src/pick.c; the run queue must hold one more invocation a half,
-      LANTERN_EFFECT says). tools/lantern_port.py sends it (README, The
-      host). Default y where the node is present: the node is the switch,
+      which ZMK's split transport carries to every half by its name (the node
+      is named intro on every device, src/intro.c, the binding), and the
+      central and every half keep the pick in their settings
+      ("lantern/intro/mask"). A half plays the picked intro when it builds it;
+      with no pick stored, or the picked intro not built, the one
+      LANTERN_INTRO_DEFAULT names. On a split it needs ZMK's Bluetooth one, as
+      the palette does (LANTERN_PALETTE). On a split central the pick is
+      resent to a half at each of its battery reports, with the palette and
+      the other picks (src/pick.c; the run queue must hold one more invocation
+      a half, LANTERN_EFFECT says). tools/lantern_port.py sends it (README,
+      The host). Default y where the node is present: the node is the switch,
       as the palette's.
 
 choice LANTERN_INTRO_DEFAULT
@@ -358,7 +363,7 @@ config LANTERN_BANDS
       the consumer draws (five, say: slots 0..4 from left to right).
 
 config LANTERN_SOLID
-    bool "Every key in slot 0, the heaviest colour"
+    bool "Every key in slot 0, the palette's first colour"
     help
       Every LED shows slot 0, the whole half in one colour. The countdown's
       pictures are then the whole half in each distinct colour in turn
@@ -391,16 +396,15 @@ config LANTERN_SCATTER
     bool "Throw the palette's slots over the keys at random, by the node's weights, a new throw every LANTERN_SCATTER_MS"
     depends on ENTROPY_HAS_DRIVER || TEST_RANDOM_GENERATOR
     help
-      The palette's slots thrown over the half's LEDs at random: each slot
-      on as many keys as its share of the lantern,keys node's
-      scatter-weights (one percentage per slot, at most 100 in all,
-      asserted; slots 1.. take their rounded share, slot 0, the heaviest
-      colour, the rest), thrown again every LANTERN_SCATTER_MS while the
-      LEDs are lit, keys or no keys, and at every light. Each half throws
-      for itself. The node keeps slots, which this picture does not read
-      (the crossing ring and the beams do).
-      Needs a random number source (Zephyr's sys_rand32_get: an entropy
-      driver, as the nRF52840's RNG, or the test generator).
+      The palette's slots thrown over the half's LEDs at random: each slot on
+      as many keys as its share of the lantern,keys node's scatter-weights
+      (one percentage per slot, at most 100 in all, asserted; slots 1.. take
+      their rounded share, slot 0 the rest), thrown again every
+      LANTERN_SCATTER_MS while the LEDs are lit, keys or no keys, and at every
+      light. Each half throws for itself. The node keeps slots, which this
+      picture does not read (the crossing ring and the beams do). Needs a
+      random number source (Zephyr's sys_rand32_get: an entropy driver, as the
+      nRF52840's RNG, or the test generator).
 
 config LANTERN_NO_PICTURE
     bool "No picture: every key black while lit, so that only the effects light"
@@ -472,27 +476,28 @@ config LANTERN_EFFECT
       Which of the effects built into a half's image draw, and in which
       colour, chosen at run time: the host hands the central (a split's, or
       the keyboard itself when it is not a split) a pick, one or more of the
-      effects by name and a colour or none (LANTERN_PORT),
-      or a key of the central's keymap bound to the node does (`&effect
-      <mask> <colour>`; LANTERN_EFFECT_NEXT cycles the mask from a key), the
-      central invokes the lantern,behavior-effect node, which ZMK's split
-      transport carries to every half by its name (the node is named effect
-      on every device, src/effect.c, the binding), and the central and every
-      half keep the pick in their settings ("lantern/effect/mask": the mask,
-      then the colour). A half draws the picked effects it builds, in
-      the pick's colour or without one in the palette's; with no pick
-      stored, or none of its effects built, it draws the one
-      LANTERN_EFFECT_DEFAULT names, in LANTERN_EFFECT_COLOUR. On a split
-      central the pick is resent to a half at each of its battery reports,
-      with the palette (src/palette.c says why that signal), so a half that
-      was away gets it when it is back; the run queue must then hold the
-      palette's three invocations, this one, the intro's pick
-      (LANTERN_INTRO) and the tempo's (LANTERN_TEMPO_PICK) for every half at
-      once, CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE at least 6 x
-      the peripheral count with all four (12 for two halves; src/pick.c
-      asserts the sum). tools/lantern_port.py sends the pick (README, The
-      host), so a host changes the effects without a flash. Default y where
-      the node is present: the node is the switch, as the palette's.
+      effects by name and a colour or none (LANTERN_PORT), or a key of the
+      central's keymap bound to the node does (`&effect <mask> <colour>`;
+      LANTERN_EFFECT_NEXT cycles the mask from a key), the central invokes the
+      lantern,behavior-effect node, which ZMK's split transport carries to
+      every half by its name (the node is named effect on every device,
+      src/effect.c, the binding), and the central and every half keep the pick
+      in their settings ("lantern/effect/mask": the mask, then the colour). A
+      half draws the picked effects it builds, in the pick's colour or without
+      one in the palette's; with no pick stored, or none of its effects built,
+      it draws the one LANTERN_EFFECT_DEFAULT names, in LANTERN_EFFECT_COLOUR.
+      On a split it needs ZMK's Bluetooth one, as the palette does
+      (LANTERN_PALETTE). On a split central the pick is resent to a half at
+      each of its battery reports, with the palette (src/palette.c says why
+      that signal), so a half that was away gets it when it is back; the run
+      queue must then hold the palette's three invocations, this one, the
+      intro's pick (LANTERN_INTRO) and the tempo's (LANTERN_TEMPO_PICK) for
+      every half at once, CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE at
+      least 6 x the peripheral count with all four (12 for two halves;
+      src/pick.c asserts the sum). tools/lantern_port.py sends the pick
+      (README, The host), so a host changes the effects without a flash.
+      Default y where the node is present: the node is the switch, as the
+      palette's.
 
 choice LANTERN_EFFECT_DEFAULT
     prompt "The effect a half draws while no pick is stored, or none of the pick's effects is built"
@@ -633,18 +638,19 @@ config LANTERN_TEMPO_PICK
       Whether the tempo runs (LANTERN_TEMPO), chosen at run time: the host
       hands the central (a split's, or the keyboard itself when it is not a
       split) a pick, on or off (LANTERN_PORT), the central invokes the
-      lantern,behavior-tempo node, which ZMK's split transport
-      carries to every half by its name (the node is named tempo on every
-      device, src/tempo.c, the binding), and the central and every half keep
-      the pick in their settings ("lantern/tempo/mask"). A half that builds
-      the tempo follows the pick at its next frame; one that does not builds
-      no tempo whatever the pick; with no pick stored, LANTERN_TEMPO_DEFAULT.
-      On a split central the pick is resent to a half at each of its battery
-      reports, with the palette and the other picks (src/pick.c; the run
-      queue must hold one more invocation a half, LANTERN_EFFECT says: 12
-      for two halves with the palette and all three picks).
-      tools/lantern_port.py sends it (README, The host). Default y where the
-      node is present: the node is the switch, as the palette's.
+      lantern,behavior-tempo node, which ZMK's split transport carries to
+      every half by its name (the node is named tempo on every device,
+      src/tempo.c, the binding), and the central and every half keep the pick
+      in their settings ("lantern/tempo/mask"). A half that builds the tempo
+      follows the pick at its next frame; one that does not builds no tempo
+      whatever the pick; with no pick stored, LANTERN_TEMPO_DEFAULT. On a
+      split it needs ZMK's Bluetooth one, as the palette does
+      (LANTERN_PALETTE). On a split central the pick is resent to a half at
+      each of its battery reports, with the palette and the other picks
+      (src/pick.c; the run queue must hold one more invocation a half,
+      LANTERN_EFFECT says: 12 for two halves with the palette and all three
+      picks). tools/lantern_port.py sends it (README, The host). Default y
+      where the node is present: the node is the switch, as the palette's.
 
 config LANTERN_GEOMETRY
     bool
@@ -724,25 +730,23 @@ config LANTERN_CROSS_RING
     depends on LANTERN_KEYS
     select LANTERN_EFFECTS
     select LANTERN_GEOMETRY
-    select LANTERN_HIT if ZMK_SPLIT_BLE
     help
       The effect cross-ring (src/effect.h), built into the image and drawn
-      when the pick names it (LANTERN_EFFECT, LANTERN_EFFECT_DEFAULT):
-      while the key LEDs are lit, a ring one key wide spreads from each
-      pressed key at twelve key units a second over the whole board: from a
-      key of this half out through the other half, and from a key of the
-      other half, which the split central relays here (LANTERN_HIT,
-      selected on a BLE split: this half and the central need the hit
-      node), in at the thumbs and then the inner columns; on a keyboard
-      that is not a split, from each key across the board. The ring keeps
-      its strength until it has left the board, 1.6 s, longer on a board
-      whose farthest two keys lie more than about 18 key units apart
-      (src/effects/cross_ring.c), where the thin ring fades within a half;
-      its colour is the pressed key's band (the lantern,keys node's slots),
-      so both halves draw one press in one colour, at full brightness within the
-      frame's cap; a key under two rings shows the stronger one's colour.
-      Needs the keys' places, as the thin ring does. Default n, as the thin
-      ring.
+      when the pick names it (LANTERN_EFFECT, LANTERN_EFFECT_DEFAULT): while
+      the key LEDs are lit, a ring one key wide spreads from each pressed key
+      at twelve key units a second over the whole board: from a key of this
+      half out through the other half, and from a key of the other half, which
+      the split central relays here (LANTERN_HIT: on a BLE split this half and
+      the central need the lantern,behavior-hit node, asserted here), in at
+      the thumbs and then the inner columns; on a keyboard that is not a
+      split, from each key across the board. The ring keeps its strength until
+      it has left the board, 1.6 s, longer on a board whose farthest two keys
+      lie more than about 18 key units apart (src/effects/cross_ring.c), where
+      the thin ring fades within a half; its colour is the pressed key's band
+      (the lantern,keys node's slots), so both halves draw one press in one
+      colour, at full brightness within the frame's cap; a key under two rings
+      shows the stronger one's colour. Needs the keys' places, as the thin
+      ring does. Default n, as the thin ring.
 
 config LANTERN_BEAMS
     bool "Build the beams: from each pressed key, light running outward along its row and its column, in the key's band colour"
@@ -852,29 +856,28 @@ config LANTERN_LAYER_KEYS
     depends on LANTERN_KEYS
     depends on ZMK_SPLIT_BLE
     select LANTERN_EFFECTS
-    select LANTERN_LAYER
     help
       The effect layer-keys (src/effect.h), built into the image and drawn
-      when the pick names it (LANTERN_EFFECT, LANTERN_EFFECT_DEFAULT):
-      while the key LEDs are lit and a layer the split central shows is
-      held, the keys that layer binds to something of its own (neither
-      &none nor &trans, nor the default layer's binding at that key) light
-      in its colour, the palette slot the lantern,behavior-layer node's
-      layers property gives it, at full brightness within the frame's cap;
-      with no shown layer held, nothing. The central knows the keymap and
-      its layers, a half neither: the central sends each half the keys and
-      the slot (LANTERN_LAYER, selected: this half and the central need the
-      layer node; a BLE split's, hence the dependency, so a keyboard that is
-      not a split builds no layer keys), a layer coming into view 60 ms after
-      it does, so a short tap of a key that raises a layer does not flash, and no
+      when the pick names it (LANTERN_EFFECT, LANTERN_EFFECT_DEFAULT): while
+      the key LEDs are lit and a layer the split central shows is held, the
+      keys that layer binds to something of its own (neither &none nor &trans,
+      nor the default layer's binding at that key) light in its colour, the
+      palette slot the lantern,behavior-layer node's layers property gives it,
+      at full brightness within the frame's cap; with no shown layer held,
+      nothing. The central knows the keymap and its layers, a half neither:
+      the central sends each half the keys and the slot (LANTERN_LAYER: this
+      half and the central need the lantern,behavior-layer node, asserted
+      here; a BLE split's, hence the dependency, so a keyboard that is not a
+      split builds no layer keys), a layer coming into view 60 ms after it
+      does, so a short tap of a key that raises a layer does not flash, and no
       layer at once. A press draws nothing; with other effects picked the
-      layer keys draw over them and share the frame's cap with them, so
-      they dim while a press's effect lives, and a layer of many keys or a
-      whitish colour shows dimmer than one of few. A pick's colour paints
-      every layer in it. A half shows the layer only while it is lit: one
-      gone dark for idle lights at its own next input, as ever, or at the
-      other half's press that raises the layer (LANTERN_WAKE_ON_HIT).
-      Default n, as the thin ring.
+      layer keys draw over them and share the frame's cap with them, so they
+      dim while a press's effect lives, and a layer of many keys or a whitish
+      colour shows dimmer than one of few. A pick's colour paints every layer
+      in it. A half shows the layer only while it is lit: one gone dark for
+      idle lights at its own next input, as ever, or at the other half's press
+      that raises the layer (LANTERN_WAKE_ON_HIT). Default n, as the thin
+      ring.
 
 config LANTERN_HIT
     bool "Carry each half's key presses to the other half through the split central, for the effects that cross the split, the tempo and the wake"
@@ -918,24 +921,27 @@ config LANTERN_LAYER
     depends on ZMK_SPLIT_BLE
     help
       The split central sends every half the state of the keymap's layer as
-      invocations of the lantern,behavior-layer node, one per chunk of 61
-      key positions (one for a keymap of up to 61, two up to 122; the
-      chunk's number and the last chunk's mark ride in the event position,
+      invocations of the lantern,behavior-layer node, one per chunk of 61 key
+      positions (one for a keymap of up to 61, two up to 122; the chunk's
+      number and the last chunk's mark ride in the event position,
       src/layer.h), which ZMK's split transport carries by the node's name:
-      the node is named layer on every device (src/layer.c, the binding).
-      The state is which keys the layer that shows binds to something of its
-      own, and the palette slot of its colour; the node's layers property,
-      pairs of a layer and a slot, names the layers that show, the highest
-      held one showing and the others passed over, and only the central
-      reads it. A half hands the state to its layer keys
-      (LANTERN_LAYER_KEYS). The central sends a state when it changes, a
-      layer coming into view 60 ms late, and only to a half whose link runs
-      at peripheral latency 0, as the hit (LANTERN_HIT), from the relay's
-      work queue (LANTERN_RELAY), and again to a half when its link comes to
-      latency 0; a half drops its state when its link to the central or its
-      USB power goes, and takes none on battery. Nothing is kept in the
-      settings. Default y where the node is present on a BLE split: the node
-      is the switch, as the hit's.
+      the node is named layer on every device (src/layer.c, the binding). The
+      state is which keys the layer that shows binds to something of its own,
+      and the palette slot of its colour; the node's layers property, pairs of
+      a layer and a slot, names the layers that show, the highest held one
+      showing and the others passed over, and only the central reads it. A
+      half hands the state to its layer keys (LANTERN_LAYER_KEYS). The central
+      sends a state when it changes, a layer coming into view 60 ms late, and
+      only to a half whose link runs at peripheral latency 0, as the hit
+      (LANTERN_HIT), from the relay's work queue (LANTERN_RELAY), and again to
+      a half when its link comes to latency 0; a half drops its state when its
+      link to the central or its USB power goes, and takes none on battery.
+      The change to latency 0 is how the central learns that USB power reached
+      a half, so with CONFIG_ZMK_SPLIT_BLE_PREF_LATENCY=0 on the central
+      (ZMK's default is 30) a half plugged back in shows a held layer only
+      from the layer's next change. Nothing is kept in the settings. Default y
+      where the node is present on a BLE split: the node is the switch, as the
+      hit's.
 
 config LANTERN_RELAY
     bool
@@ -972,27 +978,30 @@ config LANTERN_PALETTE
     depends on SETTINGS
     help
       Six colours (0xRRGGBB, slots 0..5) that the host hands the central
-      (LANTERN_PORT; a split's, or the keyboard itself when it is not a
-      split) and that the central and every half keep in their settings
-      ("lantern/palette/colours"); a half's key LEDs show
-      them in the picture (LANTERN_KEYS; the bands by default), repainted
-      when a palette arrives while they are lit and shown at every boot. A
-      set of fewer than six colours clears the rest to 0x000000, which the
-      LEDs show as slot 0. The central's code invokes the
-      lantern,behavior-palette node, which ZMK's split transport carries to
-      every half by its name: the node is named palette on every device
-      (src/palette.c, the binding), one pair of slots an invocation, three
-      a palette. On a split central the palette is resent to a
-      half at each of its battery reports, the first of which follows every
-      (re)connection, so a half that was away gets it when it is back: that
-      needs CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING, asserted at
-      build time; and its run queue must hold a whole palette for every
-      half at once, CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE at
-      least 3 x the peripheral count (ZMK's default is 5), asserted too, and
-      one more a half with each pick (LANTERN_EFFECT, LANTERN_INTRO,
-      LANTERN_TEMPO_PICK: six a half with all three, 12 for two halves).
-      Default y where the node is present: the node is the switch, as the
-      lantern,rail node is for LANTERN_RAIL.
+      (LANTERN_PORT; a split's, or the keyboard itself when it is not a split)
+      and that the central and every half keep in their settings
+      ("lantern/palette/colours"); a half's key LEDs show them in the picture
+      (LANTERN_KEYS; the bands by default), repainted when a palette arrives
+      while they are lit and shown at every boot. A set of fewer than six
+      colours clears the rest to 0x000000, which the LEDs show as slot 0. The
+      central's code invokes the lantern,behavior-palette node, which ZMK's
+      split transport carries to every half by its name: the node is named
+      palette on every device (src/palette.c, the binding; at most 8
+      characters on a BLE split, asserted, as every behavior node of the
+      module's that goes to the halves), one pair of slots an invocation,
+      three a palette. On a split it needs ZMK's Bluetooth one
+      (ZMK_SPLIT_BLE), asserted on the central: a wired split leaves the node
+      out. On a split central the palette is resent to a half at each of its
+      battery reports, the first of which follows every (re)connection, so a
+      half that was away gets it when it is back: that needs
+      CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING, asserted at build
+      time; and its run queue must hold a whole palette for every half at
+      once, CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE at least 3 x the
+      peripheral count (ZMK's default is 5), asserted too, and one more a half
+      with each pick (LANTERN_EFFECT, LANTERN_INTRO, LANTERN_TEMPO_PICK: six a
+      half with all three, 12 for two halves). Default y where the node is
+      present: the node is the switch, as the lantern,rail node is for
+      LANTERN_RAIL.
 
 config LANTERN_PORT
     bool "Take palette, effect, intro and tempo commands on a USB CDC ACM port of the device that runs the keymap"

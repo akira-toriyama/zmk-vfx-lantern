@@ -149,12 +149,14 @@
 #endif
 
 #include "layer.h"
+#include "node_name.h"
 #include "palette.h"
 
 LOG_MODULE_REGISTER(lantern_layer, LOG_LEVEL_INF);
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
              "CONFIG_LANTERN_LAYER needs exactly one lantern,behavior-layer node");
+LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0));
 
 #define NODE DT_DRV_INST(0)
 #define BEHAVIOR_NAME DEVICE_DT_NAME(NODE)

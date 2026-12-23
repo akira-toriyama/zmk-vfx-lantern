@@ -38,10 +38,12 @@
 #endif
 
 #include "intro.h"
+#include "node_name.h"
 #include "pick.h"
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
              "CONFIG_LANTERN_INTRO needs exactly one lantern,behavior-intro node");
+LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0));
 
 static struct lantern_pick pick = {
     .name = "intro",
