@@ -44,19 +44,13 @@
 #endif
 BUILD_ASSERT(DISC_MS <= LANTERN_EFFECT_LIFE_MAX_MS, "the disc outlives a hit");
 
-/* The frame's thread: the disc's life (the design's or the board's, frame.h),
- * taken at the first frame: the rim across the board with the hit, else
- * across this half, and the fade. */
-static uint32_t disc_ms;
-
+/* The disc's life, the design's or the board's (frame.h): the rim across the
+ * board with the hit, else across this half, and the fade. */
 static uint32_t disc_life(void) {
-    if (disc_ms == 0) {
-        const struct lantern_board *b = lantern_board();
-        uint32_t across = IS_ENABLED(CONFIG_LANTERN_HIT) ? b->span : b->half_span;
+    const struct lantern_board *b = lantern_board();
+    uint32_t across = IS_ENABLED(CONFIG_LANTERN_HIT) ? b->span : b->half_span;
 
-        disc_ms = lantern_life(DISC_MS, across * 10 / DISC_SPEED + DISC_FADE_MS);
-    }
-    return disc_ms;
+    return lantern_life(DISC_MS, across * 10 / DISC_SPEED + DISC_FADE_MS);
 }
 
 /* The cycle through the shades at HI_LEVEL: p, 0..255, is how far around,

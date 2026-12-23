@@ -530,16 +530,13 @@ BUILD_ASSERT(0, "what measures the board (CONFIG_LANTERN_GEOMETRY: an effect tha
 
 #if IS_ENABLED(CONFIG_LANTERN_GEOMETRY)
 
-/* The board (frame.h), measured at the first call (board_init() below, at
- * boot), the spans on squared distances and rooted once; the frame's thread
- * reads it. */
-const struct lantern_board *lantern_board(void) {
-    static struct lantern_board board;
-    static bool measured;
+/* The board (frame.h): written at boot, read by the frame's thread. */
+static struct lantern_board board;
 
-    if (measured) {
-        return &board;
-    }
+const struct lantern_board *lantern_board(void) { return &board; }
+
+/* The spans on squared distances, rooted once. */
+const struct lantern_board *lantern_board_measure(void) {
     uint16_t left = UINT16_MAX, right = 0, bottom = 0;
     uint32_t span2 = 0, half2 = 0;
 
@@ -564,16 +561,14 @@ const struct lantern_board *lantern_board(void) {
         .span = isqrt(span2),
         .half_span = isqrt(half2),
     };
-    measured = true;
     return &board;
 }
 
 /* The measure at boot, on the main thread's stack: the frame's thread (768
  * bytes, shared with ZMK's battery sampling) then only reads it, and the
- * pair loops never sit under an effect's frame. lantern_board() still
- * measures at its first call where no init ran (the host harness). */
+ * pair loops never sit under an effect's frame. */
 static int board_init(void) {
-    (void)lantern_board();
+    (void)lantern_board_measure();
     return 0;
 }
 

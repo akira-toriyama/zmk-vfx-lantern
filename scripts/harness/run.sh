@@ -71,9 +71,9 @@
 # exited 0 (each exits non-zero on a failed check). The builds' warnings are
 # shown, with the file and line, but -Wunused-function's for the module's
 # functions the stubs leave unused (they drop the handlers' registrations:
-# key_listener, tick, scatter_tick, board_init, paint; on_usb_power.c's
-# on_set and lantern_init in the policy builds) and for the programs' own
-# helpers a build leaves unused.
+# key_listener, tick, scatter_tick, paint; on_usb_power.c's on_set and
+# lantern_init in the policy builds) and for the programs' own helpers a build
+# leaves unused.
 #
 # A new effect or intro: its file joins sources.inc; its symbol joins the flag
 # lists here (EFFECTS_ALL; HALVES and the combos' `both` for an intro) with a
@@ -130,7 +130,7 @@ fail() { # step: a line, and the run fails
 # run.
 warnings() {
   grep 'warning:' "$2" |
-    grep -v -E "unused function '(key_listener|tick|scatter_tick|board_init|paint|on_set|lantern_init)'" |
+    grep -v -E "unused function '(key_listener|tick|scatter_tick|paint|on_set|lantern_init)'" |
     awk -v h="$HERE/" 'index($0, h) == 1 && /\[-Wunused-function\]/ {next} {print}' |
     sed -E 's|^[^:]*/||' | sort -u | sed "s/^/warn $1: /"
   return 0

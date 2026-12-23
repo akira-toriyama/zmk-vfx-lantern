@@ -50,7 +50,7 @@
  * the acts can mix two, the star's head included. The frame's cap over a
  * black picture holds the whole (the engine applies it). Each frame is
  * composed from the time since the start, which the engine hands in, so a
- * late frame loses nothing; the depths are measured once, at the first frame.
+ * late frame loses nothing; the depths are measured once, at boot.
  * No effect is drawn and no press noted while it plays (src/keys.c): a press
  * noted then would show at its end as a disc already in flight.
  */
@@ -60,6 +60,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
@@ -140,9 +141,8 @@ BUILD_ASSERT(CORE_SWELL < CORE_FROM && CORE_FROM < CORE_FULL && CORE_FULL <= DEP
 
 static atomic_t intro_seed; /* the glitter's seed, k_cycle_get_32() at the start */
 
-/* The frame's thread: each LED's depth, measured from the keys' places at
- * the intro's first frame. */
-static bool depth_measured;
+/* Each LED's depth: written at boot (depth_init()), read by the frame's
+ * thread. */
 static uint16_t depth[LED_COUNT];
 
 /* Hundredths of a key unit from LED i's key to (mid, bottom). */
@@ -154,11 +154,12 @@ static uint32_t from_middle(size_t i, int32_t mid, int32_t bottom) {
 }
 
 /* The bottom of the board's middle: halfway between its leftmost and
- * rightmost keys, level with its lowest (y grows downwards; lantern_board(),
- * src/frame.h); the depths run from this half's farthest LED from it to its
- * nearest. */
-static void depth_measure(void) {
-    const struct lantern_board *b = lantern_board();
+ * rightmost keys, level with its lowest (y grows downwards; src/frame.h's
+ * board, which this init measures: its own may run after); the depths run
+ * from this half's farthest LED from it to its nearest. On the main thread's
+ * stack, as the board's measure. */
+static int depth_init(void) {
+    const struct lantern_board *b = lantern_board_measure();
     int32_t mid = ((int32_t)b->left + b->right) / 2;
     int32_t bottom = b->bottom;
     uint32_t far = 0, near = UINT32_MAX;
@@ -173,8 +174,10 @@ static void depth_measure(void) {
                                : (uint16_t)((far - from_middle(i, mid, bottom)) * DEPTH_ONE /
                                             (far - near));
     }
-    depth_measured = true;
+    return 0;
 }
+
+SYS_INIT(depth_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
 /* The glitter's dice: a 32-bit integer hash, the improved lowbias32 constants
  * [16 21f0aaad 15 d35a2d97 15] listed in the README of Chris Wellons'
@@ -369,9 +372,6 @@ static void star_waves_start(void) { atomic_set(&intro_seed, (atomic_val_t)k_cyc
 static __noinline bool star_waves_draw(struct led_rgb px[], const struct shades *sh, uint32_t t) {
     ARG_UNUSED(sh);
 
-    if (!depth_measured) {
-        depth_measure();
-    }
     if (t >= STAR_WAVES_MS) {
         memset(px, 0, LED_COUNT * sizeof(*px));
         return false;

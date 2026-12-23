@@ -47,15 +47,9 @@ BUILD_ASSERT(!IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) || IS_ENABLED(CONFIG_LANTERN_HIT)
              "CONFIG_LANTERN_CROSS_RING on a Bluetooth split needs the lantern,behavior-hit node on "
              "this device and on the split central (CONFIG_LANTERN_HIT, on by default with it)");
 
-/* The frame's thread: the ring's life (the design's or the board's,
- * frame.h), taken at the first frame. */
-static uint32_t cross_ms;
-
+/* The ring's life, the design's or the board's (frame.h). */
 static uint32_t cross_life(void) {
-    if (cross_ms == 0) {
-        cross_ms = lantern_life(CROSS_MS, (lantern_board()->span + CROSS_WIDTH) * 10 / CROSS_SPEED);
-    }
-    return cross_ms;
+    return lantern_life(CROSS_MS, (lantern_board()->span + CROSS_WIDTH) * 10 / CROSS_SPEED);
 }
 
 /* Each hit's crossing ring (the header): its radius CROSS_SPEED x the hit's

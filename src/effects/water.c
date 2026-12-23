@@ -58,18 +58,12 @@
 #define WATER_FALL 3
 BUILD_ASSERT(WATER_MS <= LANTERN_EFFECT_LIFE_MAX_MS, "the water outlives a hit");
 
-/* The frame's thread: the water's life (the design's or the board's,
- * frame.h), taken at the first frame. The board's term is the front's
- * crossing alone: the fade is out as the front reaches the farthest key,
- * which the fall-off has left faint by then (the design's margin on canon's
- * halves is a tenth of a second). */
-static uint32_t water_ms;
-
+/* The water's life, the design's or the board's (frame.h). The board's term
+ * is the front's crossing alone: the fade is out as the front reaches the
+ * farthest key, which the fall-off has left faint by then (the design's
+ * margin on canon's halves is a tenth of a second). */
 static uint32_t water_life(void) {
-    if (water_ms == 0) {
-        water_ms = lantern_life(WATER_MS, lantern_board()->span * 10 / WATER_SPEED);
-    }
-    return water_ms;
+    return lantern_life(WATER_MS, lantern_board()->span * 10 / WATER_SPEED);
 }
 
 /* 127 x sin(2 pi i / 256) for i 0..64, the first quarter of the turn;

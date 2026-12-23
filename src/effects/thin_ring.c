@@ -74,25 +74,16 @@ BUILD_ASSERT(RING_MS <= LANTERN_EFFECT_LIFE_MAX_MS, "the thin ring outlives a hi
 BUILD_ASSERT(STAIN_REACH_OF(RING_MS) > 0, "STAIN_LEAST leaves the ring no reach");
 
 /* The frame's thread: each LED's dye, a shade's rank + 1, 0 for none (the
- * header), and the reach of the ring's life. */
+ * header). */
 static uint8_t stains[LED_COUNT];
-static uint32_t stain_reach;
 #endif
 
-/* The frame's thread: the ring's life (the design's or the board's,
- * frame.h), and with it the stain's reach, taken at the first frame. Each
- * half measures its own keys, so on halves of unequal size a ring relayed
- * across the split (src/hit.c) fades and dyes by the half it is drawn on. */
-static uint32_t ring_ms;
-
+/* The ring's life, the design's or the board's (frame.h), from which the
+ * stain's reach follows. Each half measures its own keys, so on halves of
+ * unequal size a ring relayed across the split (src/hit.c) fades and dyes by
+ * the half it is drawn on. */
 static uint32_t ring_life(void) {
-    if (ring_ms == 0) {
-        ring_ms = lantern_life(RING_MS, (lantern_board()->half_span + RING_WIDTH) * 10 / RING_SPEED);
-#if IS_ENABLED(CONFIG_LANTERN_STAIN)
-        stain_reach = STAIN_REACH_OF(ring_ms);
-#endif
-    }
-    return ring_ms;
+    return lantern_life(RING_MS, (lantern_board()->half_span + RING_WIDTH) * 10 / RING_SPEED);
 }
 
 /* Each hit's ring (the header): its radius RING_SPEED x the hit's age, full
@@ -106,6 +97,9 @@ static void thin_ring(struct led_rgb px[], const struct shades *sh, const struct
     ARG_UNUSED(stain);
 #endif
     uint32_t life = ring_life();
+#if IS_ENABLED(CONFIG_LANTERN_STAIN)
+    uint32_t reach = STAIN_REACH_OF(life);
+#endif
 
     for (size_t i = 0; i < LED_COUNT; i++) {
         unsigned int w = 0, strongest = 0;
@@ -122,8 +116,7 @@ static void thin_ring(struct led_rgb px[], const struct shades *sh, const struct
             uint32_t r = (uint32_t)live[h].age * RING_SPEED / 10;
             uint32_t d = distance(led_key(i), live[h].key);
 #if IS_ENABLED(CONFIG_LANTERN_STAIN)
-            if (stain && r >= d && d <= stain_reach &&
-                (dye == 0 || live[h].age < live[dye - 1].age)) {
+            if (stain && r >= d && d <= reach && (dye == 0 || live[h].age < live[dye - 1].age)) {
                 dye = h + 1;
             }
 #endif

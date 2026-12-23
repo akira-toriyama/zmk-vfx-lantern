@@ -231,8 +231,8 @@ static inline uint32_t distance(uint8_t a, uint8_t b) { return isqrt(distance2(a
  * from, under the design's own value (lantern_life()), but for the two
  * lives without a board term: the beams' fade, which answers to the gap
  * between the halves, not the board (src/effects/beams.c says), and the
- * heatmap's, its hottest key's cooling. Measured once from the keys'
- * places (the coords, or the physical layout's), at boot on the main thread
+ * heatmap's, its hottest key's cooling. Measured from the keys' places
+ * (the coords, or the physical layout's), at boot on the main thread
  * (src/keys.c: board_init()), and read on the frame's. */
 struct lantern_board {
     uint16_t left, right, bottom;
@@ -242,6 +242,11 @@ struct lantern_board {
 };
 
 const struct lantern_board *lantern_board(void);
+
+/* The measure itself, for an init that reads the board (the star waves'): two
+ * inits of one priority run in the linker's order, so it measures too, and
+ * the second measure writes what the first did. */
+const struct lantern_board *lantern_board_measure(void);
 
 /* How far apart two coordinates are: along a row or a column the distance
  * (the beams, the dart). */
@@ -291,8 +296,9 @@ struct lantern_effect_entry {
      * line's, which the table gives it (src/effect.h): the thin ring's entry
      * names the stain's; 0 for none. */
     uint32_t serves;
-    /* How long after a press it still draws (lantern_life()): read every
-     * frame, so an entry keeps what the board gave it. */
+    /* How long after a press it still draws (lantern_life()): asked every
+     * frame, a few sums on the board measured at boot, so an entry keeps
+     * nothing. */
     uint32_t (*life)(void);
     /* Its hits' ages run on the tempo (CONFIG_LANTERN_TEMPO, the header): the
      * engine hands it each hit's age as the tempo's clock counts it, faster

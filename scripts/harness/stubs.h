@@ -202,8 +202,12 @@ static inline int k_work_cancel_delayable(struct k_work_delayable *w) {
     return 0;
 }
 
-/* init: a program calls what it needs itself */
-#define SYS_INIT(fn, level, prio)
+/* init: every SYS_INIT runs before main(), as the kernel runs them before the
+ * settings load. Those of one priority run in the linker's order there, which
+ * no source may count on, so here a source's last runs first. */
+#define SYS_INIT(fn, level, prio)                                                                  \
+    __attribute__((constructor(60000 - __COUNTER__))) static void fake_init_##fn(void) { fn(); }   \
+    struct fake_init_semicolon
 
 /* logging */
 #define LOG_MODULE_REGISTER(...)

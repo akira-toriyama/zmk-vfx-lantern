@@ -93,7 +93,7 @@ int main(void) {
     CHECK(!s.moving[3], "stain: still moving at 1100");
     for (size_t i = 0; i < LED_COUNT; i++) {
         uint32_t dist = distance(positions[i], key);
-        CHECK((stains[i] != 0) == (dist <= stain_reach), "stain: LED %zu at %u dyed %d", i, dist, stains[i]);
+        CHECK((stains[i] != 0) == (dist <= STAIN_REACH_OF(ring_life())), "stain: LED %zu at %u dyed %d", i, dist, stains[i]);
     }
     base += 10000;
 
