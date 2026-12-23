@@ -11,11 +11,7 @@
  * timeout of 300 s. */
 #include <stdlib.h>
 
-#include "keys.c"
-#include "intros/bands.c"
-#if IS_ENABLED(CONFIG_LANTERN_CROSS_RING)
-#include "effects/cross_ring.c"
-#endif
+#include "sources.inc"
 
 #define STAGE 10000u
 #define TIMEOUT 300000u

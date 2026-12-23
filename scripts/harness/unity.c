@@ -1,25 +1,9 @@
-/* The key LEDs of the tree -I names (run.sh: this repository's src/, or a
- * base tree for run.sh equiv) as one translation unit (the engine, the
- * intros, the effects; the stain is the thin ring's), with the names the
- * harness programs knew from the one-file keys.c, and the intro pick's store
- * faked (fake_intro_have / fake_intro: none by default, so the Kconfig default
- * plays). A new effect or intro joins the includes below, and more besides
- * (run.sh's header lists it). */
-#include "keys.c"
-#include "intros/bands.c"
-#include "intros/star_waves.c"
-#include "effects/thin_ring.c"
-#include "effects/disc.c"
-#include "effects/cross_ring.c"
-#include "effects/beams.c"
-#include "effects/water.c"
-#include "effects/dart.c"
-#if defined(CONFIG_LANTERN_LAYER_KEYS)
-#include "effects/layer_keys.c"
-#endif
-#if defined(CONFIG_LANTERN_HEATMAP)
-#include "effects/heatmap.c"
-#endif
+/* The key LEDs as one translation unit (sources.inc) with canon's halves'
+ * effects and intros, the names the harness programs knew from the one-file
+ * keys.c, and the picks' stores of the intro and the tempo faked
+ * (fake_intro_have / fake_intro: none by default, so the Kconfig default
+ * plays). The programs read it through engine.h. */
+#include "sources.inc"
 #define positions lantern_positions
 #define slots lantern_slots
 #define coords lantern_coords

@@ -10,10 +10,7 @@
  * (PHYSICAL_LAYOUT), whose keys' places come from a zmk,physical-layout, with
  * and without slots (NO_SLOTS). */
 #include "check.h"
-#include "keys.c"
-#if IS_ENABLED(CONFIG_LANTERN_INTRO_BANDS)
-#include "intros/bands.c"
-#endif
+#include "sources.inc"
 
 /* Each LED's slot. canon's halves: the chain runs through the three inner
  * columns (11 LEDs), the three outer ones (12) and the thumbs (6). */

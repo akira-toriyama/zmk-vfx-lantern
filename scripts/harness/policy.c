@@ -675,6 +675,7 @@ int main(void) {
     CHECK(keys_lit && RAIL_ON, "not lit by the input");
 #endif /* IS_ENABLED(CONFIG_LANTERN_INTROS) */
 
-    printf("policy scenarios: %d failure(s); last log: %s\n", fails, logbuf);
+    printf("last log: %s\n", logbuf);
+    printf("policy scenarios: %d failure(s)\n", fails);
     return fails != 0;
 }
