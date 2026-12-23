@@ -67,8 +67,7 @@
 # (EFFECTS_ALL; HALVES and the combos' `both` for an intro) with a combo line
 # of its own; a program checks what it draws, built and run in a step;
 # harness_dump.c runs it; the programs that assert LANTERN_EFFECT_COUNT take
-# the new count. An effect also joins harness_colour.c's one[] (each effect
-# in the pick's colour) and, when it grows with a press's age,
+# the new count. An effect also joins, when it grows with a press's age,
 # harness_tempo.c's picks[]; an intro joins harness_intro.c's picks and its
 # length check, and gets a build of its own in step_intro when it can be the
 # default.
@@ -133,9 +132,9 @@ ENGINE=(-DCONFIG_LANTERN_KEYS=1 -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_LANTERN
   -DCONFIG_LANTERN_BRIGHTNESS=16 -DCONFIG_LANTERN_PICTURE_BRIGHTNESS=16)
 KEYS=("${ENGINE[@]}" "${COLOURS_0[@]}")
 # The table's effects but the layer keys, whose symbol the steps add.
-SEVEN=(-DCONFIG_LANTERN_THIN_RING=1 -DCONFIG_LANTERN_DISC=1 -DCONFIG_LANTERN_STAIN=1
-  -DCONFIG_LANTERN_CROSS_RING=1 -DCONFIG_LANTERN_BEAMS=1 -DCONFIG_LANTERN_WATER=1 -DCONFIG_LANTERN_DART=1)
-EFFECTS_ALL=("${SEVEN[@]}" -DCONFIG_LANTERN_HEATMAP=1)
+EFFECTS_ALL=(-DCONFIG_LANTERN_THIN_RING=1 -DCONFIG_LANTERN_DISC=1 -DCONFIG_LANTERN_STAIN=1
+  -DCONFIG_LANTERN_CROSS_RING=1 -DCONFIG_LANTERN_BEAMS=1 -DCONFIG_LANTERN_WATER=1 -DCONFIG_LANTERN_DART=1
+  -DCONFIG_LANTERN_HEATMAP=1)
 STARS=-DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1
 # canon's halves but the effects, the picture and the defaults a step sets.
 HALVES=(-DCONFIG_LANTERN_INTRO=1 -DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1
@@ -213,7 +212,7 @@ step_effects() {
 }
 
 step_colour() {
-  local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${SEVEN[@]}")
+  local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}")
   local half
   for half in LEFT RIGHT; do
     build "hc_bands_$half" stubs.h harness_colour.c "-DHALF_$half" "${fl[@]}" \
@@ -246,7 +245,7 @@ step_colours() {
 }
 
 step_intro() {
-  local fl=("${KEYS[@]}" "${HALVES[@]}" "${SEVEN[@]}" -DCONFIG_LANTERN_NO_PICTURE=1
+  local fl=("${KEYS[@]}" "${HALVES[@]}" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_NO_PICTURE=1
     -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
   local half
   for half in LEFT RIGHT; do
@@ -258,7 +257,7 @@ step_intro() {
 }
 
 step_layer() {
-  local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${SEVEN[@]}" -DCONFIG_LANTERN_LAYER_KEYS=1
+  local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_LAYER_KEYS=1
     -DCONFIG_LANTERN_NO_PICTURE=1 -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
   local half
   for half in LEFT RIGHT; do

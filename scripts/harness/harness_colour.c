@@ -69,17 +69,19 @@ int main(void) {
     }
     uint32_t base = 5000;
 
-    /* every effect, picked one at a time, in red */
+    /* every effect built, picked one at a time and then all at once, in red */
+#define ONE(sym, bit, name, ops) {name, LANTERN_EFFECT_##sym},
     static const struct {
         const char *name;
         uint32_t mask;
     } one[] = {
-        {"thin ring", LANTERN_EFFECT_THIN_RING}, {"disc", LANTERN_EFFECT_DISC},
-        {"stain", LANTERN_EFFECT_STAIN},         {"cross ring", LANTERN_EFFECT_CROSS_RING},
-        {"beams", LANTERN_EFFECT_BEAMS},         {"water", LANTERN_EFFECT_WATER},
-        {"dart", LANTERN_EFFECT_DART},           {"all seven", 0x7f},
+        LANTERN_EFFECT_LIST(ONE) /* each line ends in its comma */
+        {"every effect", EFFECTS_BUILT},
     };
     for (size_t k = 0; k < ARRAY_SIZE(one); k++) {
+        if ((one[k].mask & EFFECTS_BUILT) == 0) {
+            continue;
+        }
         pick_colour(true, one[k].mask, 0xFF0000);
         red_effect(one[k].name, base);
         base += 5000;
