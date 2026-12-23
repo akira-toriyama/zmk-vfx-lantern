@@ -11,7 +11,7 @@
 #   ./scripts/build.sh                    # every target in build.yaml
 #   ./scripts/build.sh imprint_right      # one shield; its board comes from build.yaml
 #   ./scripts/build.sh <board>:<shield>   # a pair that build.yaml does not list
-#   ./scripts/build.sh --logging
+#   ./scripts/build.sh --logging          # every target with a USB port to log to
 #   ./scripts/build.sh --kconfig CONFIG_LANTERN_INTRO_STAR_WAVES=y --tag star
 #   ./scripts/build.sh --update           # west update first
 #   ./scripts/build.sh --clean            # delete what it made in the workspace and exit
@@ -22,7 +22,10 @@
 #                     port (ZMK's 1 KiB default keeps about 1 KB of it), and ZMK
 #                     at INFO level (CONFIG_ZMK_LOGGING_MINIMAL=y; this module's
 #                     own lines are INFO either way). For ZMK's DEBUG add
-#                     --kconfig CONFIG_ZMK_LOGGING_MINIMAL=n.
+#                     --kconfig CONFIG_ZMK_LOGGING_MINIMAL=n. Only a target
+#                     with a CDC ACM port can log: without a shield the run
+#                     leaves the others of build.yaml out, and one of them by
+#                     name is refused.
 #   --kconfig CONFIG_NAME=VALUE
 #                     one more Kconfig line, merged after the logging lines.
 #                     Repeatable; the images carry -kconfig.
@@ -251,6 +254,28 @@ for row in "${TARGETS[@]}"; do
     *[!A-Za-z0-9_/@.-]*) die 1 "build.yaml: the item with shield ${row##*	} needs one board, unquoted and with nothing after it" ;;
   esac
 done
+# ZMK_USB_LOGGING selects USB_CDC_ACM, which needs a zephyr,cdc-acm-uart node: a
+# target without one stops at the configure, "Aborting due to Kconfig warnings",
+# after the targets before it have built. scripts/expect/ says which those are.
+if [ "$LOGGING" -eq 1 ]; then
+  listed="$(./scripts/build-targets.sh)"
+  loggable=()
+  portless=()
+  for row in "${TARGETS[@]}"; do
+    if grep -qxF -- "$row" <<<"$listed" && grep -qxF '!CONFIG_USB_CDC_ACM' "scripts/expect/${row##*	}.txt"; then
+      portless+=("${row##*	}")
+    else
+      loggable+=("$row")
+    fi
+  done
+  if [ ${#portless[@]} -gt 0 ]; then
+    why="no CDC ACM port to log to (its devicetree has no zephyr,cdc-acm-uart node)"
+    if [ ${#SHIELDS[@]} -gt 0 ]; then die 2 "--logging: ${portless[*]}: $why"; fi
+    echo "build.sh: --logging leaves out ${portless[*]}: $why" >&2
+    [ ${#loggable[@]} -gt 0 ] || die 2 "--logging: no target of build.yaml has a CDC ACM port"
+    TARGETS=("${loggable[@]}")
+  fi
+fi
 # The images are named by the shield alone (below).
 twice="$(printf '%s\n' "${TARGETS[@]}" | sort -u | cut -f2 | sort | uniq -d)"
 [ -z "$twice" ] || die 2 "two boards for the shield ${twice%%$'\n'*}: run them one at a time with --tag"
