@@ -703,28 +703,17 @@ static struct shades effect_shades;
 
 #if IS_ENABLED(CONFIG_LANTERN_GRADIENT)
 
-/* LED i's blend at level (the header says why the mix is at full scale);
- * q is in 1/256 shades along the shades in slot order, by the key's x over
- * the board's width (lantern_board()). */
+/* LED i's blend (frame.h) at level, by its key's x over the board's width. */
 static struct led_rgb ramp(const struct shades *sh, size_t i, unsigned int level) {
     const struct lantern_board *b = lantern_board();
 
-    if (sh->n == 1 || b->width == 0) {
+    if (b->width == 0) {
         return scale(sh->rgb[0], level);
     }
     /* at most 30000 x 5 x 256, inside 32 bits */
     uint32_t q = (uint32_t)(key_x(led_key(i)) - b->left) * (uint32_t)(sh->n - 1) * 256 / b->width;
-    size_t k = q >> 8;
 
-    if (k >= sh->n - 1) {
-        return scale(sh->rgb[sh->n - 1], level);
-    }
-    if ((q & 0xFF) == 0) {
-        /* the shade itself: the mix at full scale would round it twice */
-        return scale(sh->rgb[k], level);
-    }
-    struct led_rgb m = mix(scale(sh->rgb[k], 255), scale(sh->rgb[k + 1], 255), q & 0xFF);
-    return scale(((uint32_t)m.r << 16) | ((uint32_t)m.g << 8) | m.b, level);
+    return blend(sh, q, level);
 }
 
 #elif !IS_ENABLED(CONFIG_LANTERN_NO_PICTURE)

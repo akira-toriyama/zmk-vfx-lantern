@@ -157,6 +157,24 @@ static inline struct led_rgb mix(struct led_rgb a, struct led_rgb b, unsigned in
     };
 }
 
+/* The shades end to end in slot order, at level (the gradient, span()): q is
+ * how far along them in 1/256 shades, shade 0 at 0 and the last shade from
+ * 256 x (n - 1) on, linear between neighbours. The mix is at full scale and
+ * brought to the level after: mixed at the level, two hues dim each other. */
+static inline struct led_rgb blend(const struct shades *sh, uint32_t q, unsigned int level) {
+    size_t k = q >> 8;
+
+    if (k >= sh->n - 1) {
+        return scale(sh->rgb[sh->n - 1], level);
+    }
+    if ((q & 0xFF) == 0) {
+        /* the shade itself: the mix would round it twice */
+        return scale(sh->rgb[k], level);
+    }
+    struct led_rgb m = mix(scale(sh->rgb[k], 255), scale(sh->rgb[k + 1], 255), q & 0xFF);
+    return scale(((uint32_t)m.r << 16) | ((uint32_t)m.g << 8) | m.b, level);
+}
+
 #if IS_ENABLED(CONFIG_LANTERN_FRAMES)
 
 /* Shade r at HI_LEVEL. */
@@ -164,24 +182,10 @@ static inline struct led_rgb shade_hi(const struct shades *sh, size_t r) {
     return scale(sh->rgb[r], HI_LEVEL);
 }
 
-/* The shades at HI_LEVEL end to end (the water, the dart): p, 0..256, is
- * how far from shade 0 at 0 to the last shade at 256, linear between
- * neighbours, a blend brought back to full scale after the mix (mixed at
- * that scale two hues dim each other, as the gradient's ramp() says). */
+/* The blend at HI_LEVEL (the water, the dart): p, 0..256, is how far from
+ * shade 0 at 0 to the last shade at 256. */
 static inline struct led_rgb span(const struct shades *sh, unsigned int p) {
-    if (sh->n == 1) {
-        return shade_hi(sh, 0);
-    }
-    /* 1/256 shades along: q >> 8 < n - 1 below p = 256, and at it the last
-     * shade itself */
-    unsigned int q = p * (sh->n - 1);
-    size_t k = q >> 8;
-
-    if ((q & 0xFF) == 0) {
-        return shade_hi(sh, k);
-    }
-    struct led_rgb m = mix(shade_hi(sh, k), shade_hi(sh, k + 1), q & 0xFF);
-    return scale(((uint32_t)m.r << 16) | ((uint32_t)m.g << 8) | m.b, HI_LEVEL);
+    return blend(sh, p * (sh->n - 1), HI_LEVEL);
 }
 
 #endif /* IS_ENABLED(CONFIG_LANTERN_FRAMES) */
