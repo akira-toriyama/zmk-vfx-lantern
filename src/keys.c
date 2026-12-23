@@ -363,10 +363,11 @@ BUILD_ASSERT(PICTURE_LEVEL <= LEVEL,
 #endif
 
 #if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
-/* The effects only: an intro, over a black picture, has all of CAP as room at
- * any brightness. */
-BUILD_ASSERT(HI_LEVEL > LEVEL, "CONFIG_LANTERN_BRIGHTNESS 100 leaves the frame's cap no room for "
-                               "an effect, which brightens to full scale");
+/* Over a picture only: an intro, and an effect over the no picture, brighten
+ * from black. LEVEL may be full scale: CAP is then every LED white at it. */
+BUILD_ASSERT(IS_ENABLED(CONFIG_LANTERN_NO_PICTURE) || HI_LEVEL > PICTURE_LEVEL,
+             "CONFIG_LANTERN_PICTURE_BRIGHTNESS 100 (the default is CONFIG_LANTERN_BRIGHTNESS) "
+             "leaves an effect nothing to brighten: set it lower, or CONFIG_LANTERN_NO_PICTURE");
 /* The presses an effect still draws: with the hit (src/hit.c) both halves'
  * presses share the ring, and with the crossing ring's 1.6 s life eight held
  * only five presses a second before the oldest, still on the board, went in

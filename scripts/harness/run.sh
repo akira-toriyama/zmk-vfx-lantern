@@ -41,7 +41,8 @@
 #            and the rail, each on and off); and without the idle rule, and
 #            without an intro, each with the rail and not; every build with
 #            the rail also runs the 4 of ZMK's power-off
-#   combos   combo.c -fsyntax-only under Kconfig combinations
+#   combos   combo.c -fsyntax-only under Kconfig combinations, and the one the
+#            engine refuses: an effect over a picture at full brightness
 #   central  central/harness_central over src/layer.c: the central over
 #            canon's keymap (central/canon_keymap.h, from central/gen_keymap.py)
 #            or a synthetic 76-key one, and the half
@@ -329,18 +330,44 @@ step_policy() {
   done
 }
 
-# combo NAME FLAGS...: combo.c -fsyntax-only for both halves.
+# syntax NAME HALF FLAGS...: combo.c -fsyntax-only for a half, its messages in
+# $OUT/combo_NAME_HALF.log.
+syntax() {
+  local name=$1 half=$2
+  shift 2
+  "$CC" -std=gnu11 -O1 -Wall -Wextra -fsyntax-only -I "$HERE/stubinc" -I "$SRC" -include "$HERE/stubs.h" \
+    "-DHALF_$half" "${KEYS[@]}" "$@" "$HERE/combo.c" >"$OUT/combo_${name}_$half.log" 2>&1
+}
+
+# combo NAME FLAGS...: the combination compiles for both halves.
 combo() {
   local name=$1 half
   shift
   for half in LEFT RIGHT; do
-    if "$CC" -std=gnu11 -O1 -Wall -Wextra -fsyntax-only -I "$HERE/stubinc" -I "$SRC" -include "$HERE/stubs.h" \
-        "-DHALF_$half" "${KEYS[@]}" "$@" "$HERE/combo.c" >"$OUT/combo_${name}_$half.log" 2>&1; then
+    if syntax "$name" "$half" "$@"; then
       RAN=$((RAN + 1))
       echo "ok   combo $name $half"
       warnings "combo $name $half" "$OUT/combo_${name}_$half.log"
     else
       fail "combo $name $half: $(grep -m1 error "$OUT/combo_${name}_$half.log")"
+    fi
+  done
+}
+
+# refused NAME MESSAGE FLAGS...: the combination does not compile for either
+# half, and each error is the source's own with MESSAGE in it.
+refused() {
+  local name=$1 message=$2 half log
+  shift 2
+  for half in LEFT RIGHT; do
+    log="$OUT/combo_${name}_$half.log"
+    if syntax "$name" "$half" "$@"; then
+      fail "combo $name $half: compiles, and the source should refuse it"
+    elif ! grep -q 'error:' "$log" || grep 'error:' "$log" | grep -q -v -F "$message"; then
+      fail "combo $name $half: another error than the refusal: $(grep 'error:' "$log" | grep -m1 -v -F "$message")"
+    else
+      RAN=$((RAN + 1))
+      echo "ok   combo $name $half: refused"
     fi
   done
 }
@@ -392,6 +419,14 @@ step_combos() {
     -DCONFIG_LANTERN_EFFECT_DEFAULT_THIN_RING=1
   combo disc-nohit-gradient "${bands[@]}" -DCONFIG_LANTERN_GRADIENT=1 "${eff[@]}" -DCONFIG_LANTERN_DISC=1 \
     -DCONFIG_LANTERN_EFFECT_DEFAULT_DISC=1
+  # full brightness: an effect needs a picture below it, or none
+  local ring=("${bands[@]}" "${eff[@]}" -DCONFIG_LANTERN_THIN_RING=1 -DCONFIG_LANTERN_EFFECT_DEFAULT_THIN_RING=1)
+  local full=(-UCONFIG_LANTERN_BRIGHTNESS -DCONFIG_LANTERN_BRIGHTNESS=100)
+  local full_picture=(-UCONFIG_LANTERN_PICTURE_BRIGHTNESS -DCONFIG_LANTERN_PICTURE_BRIGHTNESS=100)
+  combo full-dim "${ring[@]}" -DCONFIG_LANTERN_BANDS=1 "${full[@]}"
+  combo full-nopic "${ring[@]}" -DCONFIG_LANTERN_NO_PICTURE=1 "${full[@]}" "${full_picture[@]}"
+  refused full-picture "CONFIG_LANTERN_PICTURE_BRIGHTNESS 100" "${ring[@]}" -DCONFIG_LANTERN_BANDS=1 \
+    "${full[@]}" "${full_picture[@]}"
   combo all-nonodes -DCONFIG_LANTERN_NO_PICTURE=1 "${both[@]}" -DCONFIG_LANTERN_EFFECTS=1 \
     -DCONFIG_LANTERN_EFFECT_COLOUR=0x0 "${every[@]}"
   # canon's halves: every effect, both intros, the no picture, the tempo
