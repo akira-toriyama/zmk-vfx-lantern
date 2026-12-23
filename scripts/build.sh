@@ -299,7 +299,7 @@ for t in $TARGETS; do
   west build -p -s zmk/app -d "$DIR" -b "$BOARD" -- \
     -DSHIELD="$SH" -DZMK_CONFIG=/workspace/ws/config -DZMK_EXTRA_MODULES=/workspace/module \
     "${EXTRA[@]}" 2>&1 | tee "$DIR/build.log"
-  "$SCRIPTS/check-conf-taken.sh" "$DIR/build.log"
+  "$SCRIPTS/check-conf-taken.sh" "$DIR/build.log" config/*.conf ${FRAGMENTS//;/ }
   # FRAGMENTS holds what --logging and --kconfig add. A <board>:<shield> that
   # build.yaml does not list has no expectations.
   if [ -z "$FRAGMENTS" ] && grep -qxF "$(printf "%s\t%s" "$BOARD" "$SH")" <<<"$LISTED"; then

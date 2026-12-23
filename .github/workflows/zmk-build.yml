@@ -88,8 +88,8 @@ jobs:
             -DSHIELD="$SHIELD" \
             -DZMK_CONFIG="$RUNNER_TEMP/ws/config" \
             -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" 2>&1 | tee build.log
-          "$GITHUB_WORKSPACE/scripts/check-conf-taken.sh" build.log || {
-            echo "::error::a line of config/ did not take, or build.log is unreadable (above)"
+          "$GITHUB_WORKSPACE/scripts/check-conf-taken.sh" build.log config/*.conf || {
+            echo "::error::a line of config/ did not take, or a file is unreadable (above)"
             exit 1
           }
 
