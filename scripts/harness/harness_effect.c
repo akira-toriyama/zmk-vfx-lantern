@@ -6,7 +6,7 @@
 
 /* The key at the half's middle, pressed at base; frames at ages 0, 100, 500,
  * 1100, 1400, 1900, 2000: lit counts, moving flags, the hits alive after the
- * frame at 1400 (past the thin ring's life, within every hit's). A crossing
+ * frame at 1400 (past the thin ring's life). A crossing
  * ring from a key of this half has left the half by 1100 (8.75 units at 12 a
  * second), so it lights nothing here afterwards while it still moves. */
 struct run {
@@ -45,6 +45,7 @@ int main(void) {
           "built %08x", (unsigned)EFFECTS_BUILT);
     CHECK(EFFECT_DEFAULT == LANTERN_EFFECT_CROSS_RING, "default %08x", (unsigned)EFFECT_DEFAULT);
     CHECK(LANTERN_EFFECT_COUNT == 9, "count %d", (int)LANTERN_EFFECT_COUNT);
+    CHECK((LANTERN_EFFECT_ALL & (BIT(7) | BIT(9))) == 0, "bit 7 or 9 taken: %08x", (unsigned)LANTERN_EFFECT_ALL);
 
     lantern_keys_light();
     frame(base, NULL, NULL);
@@ -70,8 +71,8 @@ int main(void) {
     CHECK(drawn_effects == LANTERN_EFFECT_CROSS_RING, "unbuilt bit: drew %08x", (unsigned)drawn_effects);
     base += 10000;
 
-    /* the thin ring: fades within RING_MS, moving stops there though the hit
-     * lives on (HIT_LIFE_MS), nothing dyed */
+    /* the thin ring: fades within RING_MS, the hit and the moving gone there,
+     * nothing dyed */
     pick(true, LANTERN_EFFECT_THIN_RING);
     struct run t = run_press(base, key);
     CHECK(t.lit[0] >= 1 && t.lit[2] >= 1, "thin ring: lit %zu %zu at 0/500", t.lit[0], t.lit[2]);
@@ -79,7 +80,7 @@ int main(void) {
     CHECK(t.moving[2] && !t.moving[3], "thin ring: moving %d %d at 500/1100", t.moving[2], t.moving[3]);
     CHECK(t.dyed_after == 0, "thin ring: %d dyed", t.dyed_after);
     CHECK(t.live_at_1400 == 0, "thin ring: the hit should be gone at 1400 ms, past its life (%d)", t.live_at_1400);
-    CHECK(live_hits() == 0, "thin ring: %d hits after HIT_LIFE_MS", live_hits());
+    CHECK(live_hits() == 0, "thin ring: %d hits after its life", live_hits());
     base += 10000;
 
     /* the stain: the ring dyes within its reach; the dye stays lit after the

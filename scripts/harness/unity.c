@@ -7,7 +7,6 @@
 #define positions lantern_positions
 #define slots lantern_slots
 #define coords lantern_coords
-#define HIT_LIFE_MS MAX(RING_MS, MAX(DISC_MS, MAX(CROSS_MS, MAX(BEAMS_MS, MAX(WATER_MS, DART_MS)))))
 #define LANTERN_INTRO_MS STAR_WAVES_MS
 static bool fake_intro_have;
 static uint32_t fake_intro;

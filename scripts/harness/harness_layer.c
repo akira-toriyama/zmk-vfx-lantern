@@ -126,8 +126,6 @@ int main(void) {
     CHECK((EFFECTS_BUILT & LANTERN_EFFECT_LAYER_KEYS) != 0, "built %08x lacks the layer keys",
           (unsigned)EFFECTS_BUILT);
     CHECK(LANTERN_EFFECT_LAYER_KEYS == BIT(8), "bit %08x", (unsigned)LANTERN_EFFECT_LAYER_KEYS);
-    CHECK(LANTERN_EFFECT_COUNT == 9, "count %d", (int)LANTERN_EFFECT_COUNT);
-    CHECK((LANTERN_EFFECT_ALL & BIT(7)) == 0, "bit 7 taken: %08x", (unsigned)LANTERN_EFFECT_ALL);
     CHECK(LANTERN_LAYER_CHUNK_KEYS == 61 && LANTERN_LAYER_CHUNKS == 1 && LANTERN_LAYER_WORDS == 2 && LANTERN_LAYER_SLOT_SHIFT == 29, "format");
 
     lantern_keys_light();

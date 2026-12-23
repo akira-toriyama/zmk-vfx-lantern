@@ -3,8 +3,8 @@
  * against the design's formula in floating point (a two-colour palette, from
  * which the surface's height and the colour's place decode exactly), the
  * front, the crests' and troughs' colours, two presses adding and
- * cancelling, a press of the other half relayed in, one shade, the cap, the
- * water with the crossing ring, the pick's change and the blank. */
+ * cancelling, a press of the other half relayed in, one shade, and the ring
+ * full. */
 #include <math.h>
 
 #include "engine.h"
@@ -62,10 +62,7 @@ int main(void) {
 
     CHECK((EFFECTS_BUILT & LANTERN_EFFECT_WATER) != 0, "built %08x lacks the water",
           (unsigned)EFFECTS_BUILT);
-    CHECK(LANTERN_EFFECT_COUNT == 9, "count %d", (int)LANTERN_EFFECT_COUNT);
     CHECK(LANTERN_EFFECT_WATER == BIT(5), "bit %08x", (unsigned)LANTERN_EFFECT_WATER);
-    CHECK(EFFECT_DEFAULT == LANTERN_EFFECT_CROSS_RING, "default %08x", (unsigned)EFFECT_DEFAULT);
-    CHECK(HIT_LIFE_MS == DISC_MS && HIT_LIFE_MS == 1900, "hit life %u", (unsigned)HIT_LIFE_MS);
     CHECK(WATER_MS == 1500 && WATER_SPEED == 12 && WATER_WAVE == 300 && WATER_FALL == 3,
           "the water's constants are not the chosen ones (the design's, three keys a wave)");
     CHECK(led_of(mid) >= 0 && led_of(thumb) >= 0 && led_of(far_in) < 0 && led_of(left_k) >= 0 &&
@@ -409,87 +406,6 @@ int main(void) {
         pick(true, LANTERN_EFFECT_WATER);
         base += 10000;
     }
-
-    /* the cap: eight keys pressed at once without a palette, white at full
-     * scale at their first crest, more than CAP allows */
-    {
-        fake_have = false;
-        fake_now = base;
-        for (size_t i = 0; i < 8; i++) {
-            press(positions[i]);
-        }
-        uint32_t s;
-        size_t lit_n = frame(base + 60, NULL, &s);
-        CHECK(lit_n >= 8, "cap: %zu lit, expected 8 or more", lit_n);
-        CHECK(s <= CAP, "cap: sum %u, CAP %u", s, (unsigned)CAP);
-        uint32_t sum_max = 0;
-        for (uint32_t t = 0; t <= WATER_MS; t += 10) {
-            frame(base + t, NULL, &s);
-            sum_max = MAX(sum_max, s);
-        }
-        CHECK(sum_max <= CAP, "cap: sum %u over the life, CAP %u", sum_max, (unsigned)CAP);
-        palette_two();
-        pick(true, LANTERN_EFFECT_WATER);
-        base += 10000;
-    }
-
-    /* the water with the crossing ring: the frame moving until CROSS_MS, past
-     * the water's life */
-    {
-        pick(true, LANTERN_EFFECT_WATER | LANTERN_EFFECT_CROSS_RING);
-        fake_now = base;
-        press(mid);
-        bool m;
-        size_t both = frame(base + 100, &m, NULL);
-        CHECK(both > 3 && m, "both: %zu lit at 100 ms, moving %d", both, m);
-        frame(base + CROSS_MS - 50, &m, NULL);
-        CHECK(m, "both: not moving at %u ms", (unsigned)CROSS_MS - 50);
-        frame(base + CROSS_MS, &m, NULL);
-        CHECK(!m, "both: moving at CROSS_MS");
-        pick(true, LANTERN_EFFECT_WATER);
-        base += 10000;
-    }
-
-    /* the pick changes mid-wave: the hits go now */
-    fake_now = base;
-    press(mid);
-    size_t before = frame(base + 100, NULL, NULL);
-    CHECK(before > 1, "repick: %zu lit before", before);
-    pick(true, LANTERN_EFFECT_DISC);
-    CHECK(live_hits() == 0, "repick: %d hits left", live_hits());
-    bool mv;
-    size_t after = frame(base + 130, &mv, NULL);
-    CHECK(after == 0 && !mv, "repick: lit %zu moving %d", after, mv);
-    base += 10000;
-
-    /* the 18-bit time's wrap: a hit gone at the life draws nothing 262 s on */
-    pick(true, LANTERN_EFFECT_WATER);
-    fake_now = base;
-    press(mid);
-    frame(base + 1490, NULL, NULL);
-    CHECK(live_hits() == 1, "%d hits at 1490 ms", live_hits());
-    frame(base + WATER_MS, NULL, NULL);
-    CHECK(live_hits() == 0, "%d hits at the life", live_hits());
-    fake_now = base;
-    press(mid);
-    frame(base + 1520, NULL, NULL);
-    size_t phantom = frame(base + 1520 + HIT_TIME + 1 + 300, NULL, NULL);
-    CHECK(phantom == 0 && live_hits() == 0, "wrap: %zu lit, %d hits", phantom, live_hits());
-    base += 10000;
-
-    /* the blank clears the hits */
-    fake_now = base;
-    press(mid);
-    frame(base + 100, NULL, NULL);
-    lantern_keys_blank();
-    paint(NULL);
-    CHECK(live_hits() == 0, "blank: %d hits", live_hits());
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        CHECK(black(strip_out[i]), "blank: LED %zu lit", i);
-    }
-    /* frame() composes whether lit or not: nothing is left to draw */
-    size_t left = frame(base + 200, NULL, NULL);
-    CHECK(left == 0, "blank: %zu lit in a frame after it", left);
 
     printf("water: built %08x, %d submits, fails %d\n", (unsigned)EFFECTS_BUILT, submits, fails);
     return fails != 0;

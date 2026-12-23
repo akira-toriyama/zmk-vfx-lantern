@@ -3,8 +3,7 @@
  * design's formula in floating point (a two-colour palette, from which each
  * LED's strength and the colour's place along the shades decode exactly),
  * the direction, the rows, a thumb, a press of the other half relayed in,
- * two presses overlapping, one shade, the cap, the dart with the crossing
- * ring, the pick's change and the blank. */
+ * two presses overlapping, one shade. */
 #include <math.h>
 
 #include "engine.h"
@@ -121,10 +120,7 @@ int main(void) {
     palette_two();
 
     CHECK((EFFECTS_BUILT & LANTERN_EFFECT_DART) != 0, "built %08x lacks the dart", (unsigned)EFFECTS_BUILT);
-    CHECK(LANTERN_EFFECT_COUNT == 9, "count %d", (int)LANTERN_EFFECT_COUNT);
     CHECK(LANTERN_EFFECT_DART == BIT(6), "bit %08x", (unsigned)LANTERN_EFFECT_DART);
-    CHECK(EFFECT_DEFAULT == LANTERN_EFFECT_CROSS_RING, "default %08x", (unsigned)EFFECT_DEFAULT);
-    CHECK(HIT_LIFE_MS == DISC_MS && HIT_LIFE_MS == 1900, "hit life %u", (unsigned)HIT_LIFE_MS);
     CHECK(DART_MS == 1200 && DART_SPEED == 16 && DART_WIDTH == 80 && DART_ROWS == 102, "constants");
     CHECK(led_of(mid) >= 0 && led_of(thumb) >= 0 && led_of(far_in) < 0 && led_of(far_thumb) < 0 &&
               led_of(far_out) < 0,
@@ -185,22 +181,6 @@ int main(void) {
         int self = led_of(thumb);
         CHECK(peak[self] >= 0.99, "thumb: itself peaked at %.2f", peak[self]);
     }
-    base += 10000;
-
-    /* the hit goes at the picked effects' life, not at HIT_LIFE_MS (the
-     * disc's 1900): live at 1190, gone at 1200, and a frame 262 s later
-     * draws nothing of it */
-    fake_now = base;
-    press(mid);
-    frame(base + 1190, NULL, NULL);
-    CHECK(live_hits() == 1, "mid: %d hits at 1190 ms", live_hits());
-    frame(base + DART_MS, NULL, NULL);
-    CHECK(live_hits() == 0, "mid: %d hits at the dart's life", live_hits());
-    fake_now = base;
-    press(mid);
-    frame(base + 1220, NULL, NULL);
-    size_t phantom = frame(base + 1220 + HIT_TIME + 1 + 300, NULL, NULL);
-    CHECK(phantom == 0 && live_hits() == 0, "wrap: %zu lit, %d hits after HIT_TIME", phantom, live_hits());
     base += 10000;
 
     /* the other half's inner column, relayed: the bar comes in at this
@@ -301,66 +281,6 @@ int main(void) {
         pick(true, LANTERN_EFFECT_DART);
         base += 10000;
     }
-
-    /* the cap: eight keys pressed at once without a palette, white at full
-     * scale (and the keys in their columns at two fifths: the bar stands on
-     * the key at its start), more than CAP allows */
-    {
-        fake_have = false;
-        fake_now = base;
-        for (size_t i = 0; i < 8; i++) {
-            press(positions[i]);
-        }
-        uint32_t s;
-        size_t lit_n = frame(base, NULL, &s);
-        CHECK(lit_n >= 8, "cap: %zu lit, expected 8 or more", lit_n);
-        CHECK(s <= CAP && s > CAP - 3 * lit_n, "cap: sum %u, CAP %u", s, (unsigned)CAP);
-        palette_two();
-        pick(true, LANTERN_EFFECT_DART);
-        base += 10000;
-    }
-
-    /* the dart with the crossing ring: more lit than the dart alone, the
-     * frame moving until CROSS_MS */
-    {
-        pick(true, LANTERN_EFFECT_DART | LANTERN_EFFECT_CROSS_RING);
-        fake_now = base;
-        press(mid);
-        bool m;
-        size_t both = frame(base + 100, &m, NULL);
-        CHECK(both > 5 && m, "both: %zu lit at 100 ms, moving %d", both, m);
-        frame(base + 1400, &m, NULL);
-        CHECK(m, "both: not moving at 1400 ms");
-        pick(true, LANTERN_EFFECT_DART);
-        base += 10000;
-    }
-
-    /* the pick changes mid-run: the hits go now */
-    fake_now = base;
-    press(mid);
-    size_t before = frame(base + 100, NULL, NULL);
-    CHECK(before > 1, "repick: %zu lit before", before);
-    pick(true, LANTERN_EFFECT_DISC);
-    CHECK(live_hits() == 0, "repick: %d hits left", live_hits());
-    bool mv;
-    size_t after = frame(base + 130, &mv, NULL);
-    CHECK(after == 0 && !mv, "repick: lit %zu moving %d", after, mv);
-    base += 10000;
-
-    /* the blank clears the hits */
-    pick(true, LANTERN_EFFECT_DART);
-    fake_now = base;
-    press(mid);
-    frame(base + 100, NULL, NULL);
-    lantern_keys_blank();
-    paint(NULL);
-    CHECK(live_hits() == 0, "blank: %d hits", live_hits());
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        CHECK(black(strip_out[i]), "blank: LED %zu lit", i);
-    }
-    /* frame() composes whether lit or not: nothing is left to draw */
-    size_t left = frame(base + 200, NULL, NULL);
-    CHECK(left == 0, "blank: %zu lit in a frame after it", left);
 
     printf("dart: built %08x, %d submits, worst strength %.3f place %.3f, fails %d\n",
            (unsigned)EFFECTS_BUILT, submits, worst_s, worst_p, fails);

@@ -18,8 +18,8 @@
 #
 # Steps (the programs, both halves where a half matters; the flags are each
 # program's Kconfig combination, written out here):
-#   effects  harness_effect, _dart, _water, _beams, _heatmap and _star_waves
-#            over unity.c: canon's halves' effects and intros without the
+#   effects  harness_engine (what the engine does for every effect a press
+#            starts), _effect, _dart, _water, _beams, _heatmap and _star_waves: canon's halves' effects and intros without the
 #            tempo, the layer keys only in the heatmap's program
 #   colour   harness_colour (the pick's colour) over the bands and the no
 #            picture, and harness_next (the effect-next cycle)
@@ -64,13 +64,13 @@
 # on_set and lantern_init in the policy builds) and for the programs' own
 # helpers a build leaves unused.
 #
-# A new effect or intro: its file joins sources.inc (an effect a press starts
-# joins unity.c's HIT_LIFE_MS too); its symbol joins the flag lists here
-# (EFFECTS_ALL; HALVES and the combos' `both` for an intro) with a combo line
-# of its own; a program checks what it draws, built and run in a step;
-# harness_dump.c runs it; the programs that assert LANTERN_EFFECT_COUNT take
-# the new count. An effect also joins, when it grows with a press's age,
-# harness_tempo.c's picks[]; an intro joins harness_intro.c's picks and its
+# A new effect or intro: its file joins sources.inc; its symbol joins the flag
+# lists here (EFFECTS_ALL; HALVES and the combos' `both` for an intro) with a
+# combo line of its own; a program checks what it looks like, built and run in
+# a step. An effect also joins harness_engine.c's table, with one line, and,
+# when it grows with a press's age, harness_tempo.c's picks[], and
+# harness_effect.c takes the new count; harness_colour.c and harness_dump.c
+# read the effects from src/effect.h. An intro joins harness_intro.c's picks and its
 # length check, and gets a build of its own in step_intro when it can be the
 # default.
 #
@@ -200,7 +200,7 @@ step_effects() {
   local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_NO_PICTURE=1
     -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
   local prog half
-  for prog in effect dart water beams; do
+  for prog in engine effect dart water beams; do
     for half in LEFT RIGHT; do
       build "h_${prog}_$half" stubs.h "harness_$prog.c" "-DHALF_$half" "${fl[@]}" && run "h_${prog}_$half"
     done
