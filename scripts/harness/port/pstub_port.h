@@ -2,7 +2,7 @@
  * src/pick.c, src/effect.c, src/intro.c, src/tempo.c, src/effect_next.c,
  * src/port.c), force-included in every translation unit: each source is
  * compiled on its own, as the build compiles it, and linked with fake.c,
- * which keeps what the stubs share (pstub/ holds empty stand-ins for the
+ * which keeps what the stubs share (stubinc/ holds empty stand-ins for the
  * headers the sources name). What the sources rely on, as ZMK and Zephyr do
  * it: zmk_behavior_invoke_binding() (app/src/behavior.c: a GLOBAL behavior
  * goes to every half on a split central and then runs here, elsewhere here
@@ -22,17 +22,8 @@
 #include <string.h>
 #include <sys/types.h>
 
-#define IS_ENABLED(config_macro) Z_IS_ENABLED1(config_macro)
-#define Z_IS_ENABLED1(config_macro) Z_IS_ENABLED2(_XXXX##config_macro)
-#define _XXXX1 _YYYY,
-#define Z_IS_ENABLED2(one_or_two_args) Z_IS_ENABLED3(one_or_two_args 1, 0)
-#define Z_IS_ENABLED3(ignore_this, val, ...) val
+#include "../zephyr_util.h"
 
-#define BUILD_ASSERT(cond, ...) _Static_assert(cond, "" __VA_ARGS__)
-#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
-#define ARG_UNUSED(x) (void)(x)
-#define BIT(n) (1UL << (n))
-#define MAX(a, b) (((a) > (b)) ? (a) : (b))
 #define Z_STRINGIFY(s) #s
 #define STRINGIFY(s) Z_STRINGIFY(s)
 #define CONTAINER_OF(ptr, type, field) ((type *)(((char *)(ptr)) - offsetof(type, field)))
@@ -81,16 +72,6 @@ static inline void fake_log(int *count, const char *level, const char *fmt, ...)
 #define LOG_INF(...) fake_log(NULL, "INF", __VA_ARGS__)
 #define LOG_WRN(...) fake_log(&fake_warnings, "WRN", __VA_ARGS__)
 #define LOG_ERR(...) fake_log(&fake_errors, "ERR", __VA_ARGS__)
-
-/* atomics */
-typedef long atomic_t;
-typedef long atomic_val_t;
-static inline atomic_val_t atomic_get(const atomic_t *p) { return *p; }
-static inline atomic_val_t atomic_set(atomic_t *p, atomic_val_t v) {
-    atomic_val_t o = *p;
-    *p = v;
-    return o;
-}
 
 /* time and work */
 typedef int64_t k_timeout_t;
@@ -151,31 +132,6 @@ void fake_add_settings(const char *subtree,
     FAKE_SEMICOLON
 
 /* behaviors */
-enum behavior_locality {
-    BEHAVIOR_LOCALITY_CENTRAL,
-    BEHAVIOR_LOCALITY_EVENT_SOURCE,
-    BEHAVIOR_LOCALITY_GLOBAL,
-};
-struct zmk_behavior_binding {
-    const char *behavior_dev;
-    uint32_t param1;
-    uint32_t param2;
-};
-struct zmk_behavior_binding_event {
-    int layer;
-    uint32_t position;
-    int64_t timestamp;
-#if IS_ENABLED(CONFIG_ZMK_SPLIT)
-    uint8_t source;
-#endif
-};
-#define ZMK_BEHAVIOR_OPAQUE 0
-#define ZMK_BEHAVIOR_TRANSPARENT 1
-struct behavior_driver_api {
-    enum behavior_locality locality;
-    int (*binding_pressed)(struct zmk_behavior_binding *, struct zmk_behavior_binding_event);
-    int (*binding_released)(struct zmk_behavior_binding *, struct zmk_behavior_binding_event);
-};
 void fake_add_behavior(const char *name, const struct behavior_driver_api *api);
 #define BEHAVIOR_DT_INST_DEFINE(inst, init, pm, data, cfg, level, prio, api_ptr)                  \
     __attribute__((constructor)) static void FAKE_CAT(fake_behavior_, inst)(void) {                \

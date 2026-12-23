@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 #
 # The host harness: the module's real sources compiled with clang for the
-# Mac over stubbed Zephyr and ZMK (stubs.h, stubinc/; central/cstub for
-# src/layer.c; port/pstub for the palette, the picks and the port), under
-# AddressSanitizer and UndefinedBehaviorSanitizer, each
-# program checking what it draws or sends and ending in a summary line
-# ("fails 0", "0 failure(s)"). CI runs every step but equiv
-# (.github/workflows/harness.yml); CLAUDE.md says when to run it by hand.
+# Mac over stubbed Zephyr and ZMK, under AddressSanitizer and
+# UndefinedBehaviorSanitizer, each program checking what it draws or sends and
+# ending in a summary line ("fails 0", "0 failure(s)"). The stubs: stubs.h for
+# the engine, central/cstub_central.h for src/layer.c, port/pstub_port.h for
+# the palette, the picks and the port, and policy.c's own; what they share is
+# zephyr_util.h, and stubinc/ holds empty stand-ins for the headers the
+# sources name. CI runs every step but equiv (.github/workflows/harness.yml);
+# CLAUDE.md says when to run it by hand.
 #
 #   ./scripts/harness/run.sh                # every step below but equiv
 #   ./scripts/harness/run.sh effects tempo  # the named steps
@@ -304,11 +306,8 @@ step_countdown() {
     run h_countdown_least
 }
 
-# policy.c includes the rule's file as policy_src.c, its #include and
-# DT_DRV_COMPAT lines dropped.
 step_policy() {
-  grep -v '^#include\|^#define DT_DRV_COMPAT' "$SRC/on_usb_power.c" >"$OUT/policy_src.c"
-  local fl=(-I "$OUT" -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_USB_DEVICE_STACK=1 -DCONFIG_SETTINGS=1
+  local fl=(-I "$HERE/stubinc" -I "$SRC" -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_USB_DEVICE_STACK=1 -DCONFIG_SETTINGS=1
     -DCONFIG_ZMK_IDLE_TIMEOUT=300000)
   local name flags
   for name in wake-rail wake-norail nowake-rail nowake-norail noidle-rail noidle-norail \
@@ -404,8 +403,8 @@ step_central() {
       synth76-default-word1)
         flags=(-DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=1 -DSYNTH76 -DLIST_DEFAULT -DCONFIG_LANTERN_LAYER_KEYS=1 -DINIT_WORD=1) ;;
     esac
-    compile "hc_$name" -I "$HERE/central/cstub" -I "$SRC" -include "$HERE/central/cstub_central.h" \
-      -DCONFIG_LANTERN_LAYER=1 "${flags[@]}" "$HERE/central/harness_central.c" && run "hc_$name"
+    compile "hc_$name" -I "$HERE/stubinc" -I "$SRC" -include "$HERE/central/cstub_central.h" \
+      -DCONFIG_ZMK_SPLIT=1 -DCONFIG_LANTERN_LAYER=1 "${flags[@]}" "$HERE/central/harness_central.c" && run "hc_$name"
   done
 }
 
@@ -432,7 +431,7 @@ step_port() {
       central) flags=("${picks[@]}" "${sends[@]}" "${split[@]}" "${central[@]}"); files+=(effect_next.c port.c) ;;
       half) flags=("${picks[@]}" "${keys[@]}" "${split[@]}") ;;
     esac
-    compile "hp_$name" -I "$HERE/port/pstub" -I "$HERE/port" -I "$SRC" -include "$HERE/port/pstub_port.h" \
+    compile "hp_$name" -I "$HERE/stubinc" -I "$HERE/port" -I "$SRC" -include "$HERE/port/pstub_port.h" \
       "${flags[@]}" "${files[@]/#/$SRC/}" "$HERE/port/fake.c" "$HERE/port/harness_port.c" && run "hp_$name"
   done
 }
