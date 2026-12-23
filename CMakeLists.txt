@@ -1,12 +1,15 @@
 # Copyright (c) 2026 akira-toriyama
 # SPDX-License-Identifier: MIT
 
-# The key LEDs: the frame's engine, one file an intro and one file an effect
-# (the stain is the thin ring's), each built with its Kconfig symbol
+# The key LEDs: the frame's engine, the board's tables and measure, the
+# presses the effects draw (src/hits.h); one file an intro and one file an
+# effect (the stain is the thin ring's), each built with its Kconfig symbol
 # (src/frame.h); the picks, one mechanism (src/pick.c) and an instance each;
 # what the split central's code sends the halves, the hit and the layer, on
 # one relay (src/relay.c).
 target_sources_ifdef(CONFIG_LANTERN_KEYS app PRIVATE src/keys.c)
+target_sources_ifdef(CONFIG_LANTERN_KEYS app PRIVATE src/board.c)
+target_sources_ifdef(CONFIG_LANTERN_EFFECTS app PRIVATE src/hits.c)
 target_sources_ifdef(CONFIG_LANTERN_INTRO_BANDS app PRIVATE src/intros/bands.c)
 target_sources_ifdef(CONFIG_LANTERN_INTRO_STAR_WAVES app PRIVATE src/intros/star_waves.c)
 target_sources_ifdef(CONFIG_LANTERN_THIN_RING app PRIVATE src/effects/thin_ring.c)

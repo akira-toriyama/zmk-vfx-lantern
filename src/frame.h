@@ -25,7 +25,7 @@
  *   imprint.json, keymap-drawer's physical layout, each key's top left
  *   corner; every key is one unit, so the offset to the centre cancels), or
  *   without the property from the keyboard's chosen zmk,physical-layout,
- *   each key's centre in the same unit (src/keys.c), so a
+ *   each key's centre in the same unit (src/board.c), so a
  *   ring is round on the board, not in the matrix. An integer square root a
  *   hit an LED a frame, 8 x 29 of them every frame, costs a few percent of
  *   the CPU at most with eight live hits (about 0.7 ms a frame from the
@@ -50,7 +50,7 @@
  *   keeps the dye).
  * - The tempo (CONFIG_LANTERN_TEMPO): an entry that says so (tempo) is handed
  *   each hit's age on the tempo's clock, which runs up to twice as fast as
- *   the engine's the faster the user types (src/keys.c says how); the hit's
+ *   the engine's the faster the user types (src/hits.c says how); the hit's
  *   life is still judged on the engine's clock, so such an entry skips a hit
  *   whose tempo age has reached its life, as every entry skips one past it.
  * - The intros' table: one entry a file under src/intros/, named by its line
@@ -104,7 +104,7 @@
 #define CAP (3 * (LED_COUNT * LEVEL + CAP_KEYS * (HI_LEVEL - LEVEL)))
 #endif
 
-/* The tables, which src/keys.c defines from the node and asserts: the key
+/* The tables, which src/board.c defines from the node and asserts: the key
  * position under each LED in the chain's order, each key position's palette
  * slot (0 for every key without slots), and with the geometry each key
  * position's x and y (coords, or the physical layout's centres). */
@@ -212,7 +212,7 @@ static inline uint32_t isqrt(uint32_t v) {
 }
 
 /* The square of the distance between key positions a and b, in hundredths
- * of a key unit (inside 32 bits: src/keys.c asserts a coordinate at most
+ * of a key unit (inside 32 bits: src/board.c asserts a coordinate at most
  * 30000), and the distance. */
 static inline uint32_t distance2(uint8_t a, uint8_t b) {
     int32_t dx = (int32_t)key_x(a) - (int32_t)key_x(b);
@@ -233,7 +233,7 @@ static inline uint32_t distance(uint8_t a, uint8_t b) { return isqrt(distance2(a
  * between the halves, not the board (src/effects/beams.c says), and the
  * heatmap's, its hottest key's cooling. Measured from the keys' places
  * (the coords, or the physical layout's), at boot on the main thread
- * (src/keys.c: board_init()), and read on the frame's. */
+ * (src/board.c: board_init()), and read on the frame's. */
 struct lantern_board {
     uint16_t left, right, bottom;
     uint32_t width;
@@ -256,17 +256,17 @@ static inline uint32_t apart(uint16_t a, uint16_t b) { return a > b ? a - b : b 
 
 #if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
 
-/* The press count cycles over this many (src/keys.c: a multiple of every
+/* The press count cycles over this many (src/hits.c: a multiple of every
  * shade count, so that an effect which gives each press the palette's next
  * shade skips none at the wrap); an effect that keeps a bit a number (the
  * heatmap) asserts it fits. */
 #define LANTERN_HIT_SEQ_CYCLE 60
 
-/* The engine's ring of the last presses, both halves' (src/keys.c says why
+/* The engine's ring of the last presses, both halves' (src/hits.c says why
  * sixteen): an entry is handed at most this many live hits a frame. */
 #define LANTERN_HITS 16
 
-/* A press the effects draw, read out of the engine's ring (src/keys.c). */
+/* A press the effects draw, read out of the engine's ring (src/hits.c). */
 struct hit {
     uint8_t key;  /* a key position */
     uint8_t seq;  /* the press's number, mod LANTERN_HIT_SEQ_CYCLE */
@@ -276,7 +276,7 @@ struct hit {
 };
 
 /* The most an effect lives after a press: the engine keeps a hit's age in
- * 16 bits and its time in 18 (src/keys.c asserts both hold this), and ten
+ * 16 bits and its time in 18 (src/hits.c asserts both hold this), and ten
  * seconds leaves either far; each effect asserts its design's life against
  * it, and lantern_life() holds the board's under it. */
 #define LANTERN_EFFECT_LIFE_MAX_MS 10000

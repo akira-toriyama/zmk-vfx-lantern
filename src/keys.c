@@ -17,7 +17,9 @@
  * t-qvgv), each in its own file under src/intros/, of which the pick
  * (src/intro.c) says which the boot light plays. This file is the frame's
  * engine and the strip's one writer: what it hands the effects and the intros,
- * and takes from them, is src/frame.h. A frame goes out when something changed:
+ * and takes from them, is src/frame.h; the node's tables and the board's
+ * measure are src/board.c, the presses the effects draw and the tempo
+ * src/hits.c. A frame goes out when something changed:
  * when the rail rule lights or blanks the LEDs (src/on_usb_power.c), when
  * the palette changes while they are lit, when the countdown moves a stage,
  * at each throw of the scatter, when the boot light ends, and every FRAME_MS
@@ -118,24 +120,14 @@
  * - Effects (CONFIG_LANTERN_EFFECTS, which each effect selects): the half's
  *   own presses, one that a combo raises again counted once (src/press.h),
  *   and the other half's that the split central relays (lantern_keys_hit(),
- *   src/hit.c), go into a ring of the last HITS, each a key position, the
- *   press's number (the count of presses, cycling) and the low 18 bits of the
- *   press's uptime in one atomic, written while lit (the key listener on the
- *   system work queue, a relayed press on the Bluetooth receive queue, or on
- *   the system work queue on a central with key LEDs:
- *   the ring's index and the count advance by compare-and-set, so no lock; a
- *   full ring drops the oldest, which with both halves' presses in it and the
- *   crossing ring's life takes about ten presses a second) and read by the frame,
- *   which clears each hit past the picked effects' life, so an 18-bit time
- *   never wraps into a live one (cleared only at the longest built life, a
- *   hit the picked effects had finished with sat in the ring until a frame
- *   ran, and after 262 s of lit silence read as fresh: Opus review,
- *   2026-10-26); the blank clears them all, and a press that lights
- *   an idle half shows no effect. While one moves, the frame arms frame_work,
- *   a delayable item on the same queue that runs the same handler, FRAME_MS
- *   ahead; a black frame cancels it, so no frame follows the blank's. That
- *   timer and the cap below are the moving frames' (CONFIG_LANTERN_FRAMES),
- *   which a moving intro selects too. Which effects draw is the pick's
+ *   src/hit.c), are noted as hits while lit and read by the frame, on the
+ *   tempo for an entry that says so (src/hits.c); the blank clears them all,
+ *   and a press that lights an idle half shows no effect. While one moves,
+ *   the frame arms frame_work, a delayable item on the same queue that runs
+ *   the same handler, FRAME_MS ahead; a black frame cancels it, so no frame
+ *   follows the blank's. That timer and the cap below are the moving frames'
+ *   (CONFIG_LANTERN_FRAMES), which a moving intro selects too. Which effects
+ *   draw is the pick's
  *   (src/effect.h): the image carries every effect the consumer's conf turns
  *   on, and each frame reads the pick the host stored (lantern_effect_get(),
  *   an atomic), keeps the bits built here and draws those, every one of them
@@ -169,38 +161,6 @@
  *   alike. Integers only, for the effects and the intros alike: the low
  *   priority queue's 768-byte stack is shared with ZMK's battery sampling,
  *   and a thread that once uses the FPU keeps a larger context from then on.
- * - The tempo (CONFIG_LANTERN_TEMPO, canon t-6ttk): the effects run faster
- *   the faster the user types. The engine keeps the times of the last
- *   TEMPO_FULL presses (the beats: both halves' where the hit relays them,
- *   as the ring's), and each frame counts those within TEMPO_WINDOW_MS: the
- *   tempo is 1 + count / TEMPO_FULL, at most 2 (the survey's rate over the
- *   last two seconds against eight presses a second), eased toward over the
- *   frames (a TEMPO_SMOOTH-th of the way each, a time constant of about a
- *   quarter second at FRAME_MS) so that a press, or a beat leaving the
- *   window, changes no ring's speed by a step. Each hit's age on the tempo
- *   advances by the tempo times the frame's period (tempo_count, one a slot
- *   of the ring, restarted when the slot takes a new press, at its real age
- *   so far times the tempo), so a change of tempo bends a ring's speed from
- *   then on and never jumps its radius, as scaling the real age would. An
- *   entry that says so (frame.h: tempo) is handed the tempo's ages, the
- *   others the real ones (the heatmap keeps its own clock and counts
- *   presses by number; the layer keys draw no press). A hit lives its real
- *   life in the ring, so a frame keeps moving as long as without the tempo,
- *   and an entry on the tempo skips a hit whose tempo age has reached its
- *   life, as it skips any past its life. The first frame after a rest (no
- *   live hit at the last frame, or longer than the window since it) takes
- *   the count's tempo as it stands, without the easing; the blank drops the
- *   beats with the hits and its frame puts the tempo at rest; a change of
- *   the effects' pick keeps the beats (the typing goes on). Whether the
- *   tempo runs is the pick of the tempo (src/tempo.c: on, off, or without
- *   one CONFIG_LANTERN_TEMPO_DEFAULT), read at every frame that reads the
- *   hits: off, the beats are still noted and every entry is handed the real
- *   ages, and the tempo rests, so a pick of on starts from the count. The
- *   beats are read as the hits are, the clock after each, so a
- *   press noted meanwhile is never cleared as stale; a beat keeps the whole
- *   32-bit clock, since the frames stop under the window and leave beats
- *   unread for as long as the half is lit (beats, below). About 270 bytes
- *   of RAM, nothing on the frame's stack.
  * - The effects' table (src/frame.h says what an entry is): one entry a file
  *   under src/effects/, built from LANTERN_EFFECT_LIST (src/effect.h) in its
  *   order, those the image builds. The frame paints the picture, lets each
@@ -244,7 +204,7 @@
  *   palette's slots thrown over this half's LEDs at random in place of the
  *   bands, each slot on as many LEDs as its share of the node's
  *   scatter-weights (percent, at most 100 in all; slots 1.. take their
- *   rounded share, slot 0, the heaviest colour, the rest, so what the
+ *   rounded share, slot 0, the palette's first colour, the rest, so what the
  *   shares leave and a rounding remainder land on it; shares that round past
  *   the LED count shorten the last slots), and thrown again every
  *   CONFIG_LANTERN_SCATTER_MS while lit, keys or no keys, and at every light.
@@ -300,7 +260,6 @@
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/led_strip.h>
-#include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/atomic.h>
@@ -320,15 +279,14 @@
 
 #include "effect.h"
 #include "frame.h"
+#include "hits.h"
 #include "intro.h"
 #include "keys.h"
 #include "palette.h"
 #include "press.h"
-#include "tempo.h"
 
 LOG_MODULE_REGISTER(lantern_keys, LOG_LEVEL_INF);
 
-#define NODE DT_DRV_INST(0)
 #define STRIP DT_INST_PHANDLE(0, strip)
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
@@ -338,21 +296,8 @@ BUILD_ASSERT(!IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW),
              "the strip this module paints (the header says why)");
 BUILD_ASSERT(LED_COUNT == DT_PROP(STRIP, chain_length),
              "lantern,keys: positions needs one entry per LED, the strip's chain-length");
-BUILD_ASSERT(COND_CODE_1(DT_INST_NODE_HAS_PROP(0, slots), (DT_INST_PROP_LEN(0, slots)),
-                         (KEY_COUNT)) == KEY_COUNT,
-             "lantern,keys: slots needs one entry per key position of the keymap");
-BUILD_ASSERT(KEY_COUNT <= 256, "lantern,keys: a key position is stored in a byte");
 BUILD_ASSERT(IS_ENABLED(CONFIG_LANTERN_ON_USB_POWER),
              "CONFIG_LANTERN_KEYS needs CONFIG_LANTERN_ON_USB_POWER: nothing else lights the LEDs");
-#define POSITION_IN_RANGE(node_id, prop, idx)                                                     \
-    BUILD_ASSERT(DT_PROP_BY_IDX(node_id, prop, idx) < KEY_COUNT,                                  \
-                 "lantern,keys: a positions entry is no key position of the keymap");
-DT_FOREACH_PROP_ELEM(NODE, positions, POSITION_IN_RANGE)
-
-#define SLOT_IN_RANGE(node_id, prop, idx)                                                         \
-    BUILD_ASSERT(DT_PROP_BY_IDX(node_id, prop, idx) < LANTERN_PALETTE_SLOTS,                      \
-                 "lantern,keys: a slots entry is no palette slot (0 to 5)");
-COND_CODE_1(DT_INST_NODE_HAS_PROP(0, slots), (DT_FOREACH_PROP_ELEM(NODE, slots, SLOT_IN_RANGE)), ())
 
 /* The levels are frame.h's (the header). */
 BUILD_ASSERT(PICTURE_LEVEL <= LEVEL,
@@ -370,53 +315,6 @@ BUILD_ASSERT(PICTURE_LEVEL <= LEVEL,
 BUILD_ASSERT(IS_ENABLED(CONFIG_LANTERN_NO_PICTURE) || HI_LEVEL > PICTURE_LEVEL,
              "CONFIG_LANTERN_PICTURE_BRIGHTNESS 100 (the default is CONFIG_LANTERN_BRIGHTNESS) "
              "leaves an effect nothing to brighten: set it lower, or CONFIG_LANTERN_NO_PICTURE");
-/* The presses an effect still draws: with the hit (src/hit.c) both halves'
- * presses share the ring, and with the crossing ring's 1.6 s life eight held
- * only five presses a second before the oldest, still on the board, went in
- * one frame (Opus review, 2026-10-26). The limit is HITS over the longest
- * picked life, both halves together: ten presses a second on canon's halves
- * with the crossing ring, eight with the disc, and fewer on a larger board,
- * whose lives are longer (frame.h: lantern_life()); past it the oldest
- * press's effect goes in one frame. A larger ring costs RAM and, through
- * live[HITS] in compose(), the frame thread's stack (a struct hit a slot,
- * and with the heatmap a byte more a slot, its fresh[] in a frame under
- * compose()).
- * Sixteen is the product's (canon t-gwsw, 2026-11-02: the trial's eight was
- * raised after the review above, and nothing since asked for more); frame.h
- * holds the number, LANTERN_HITS, for the entries handed the live hits. */
-#define HITS LANTERN_HITS
-/* A hit in one atomic: (position + 1) << 24 | seq << HIT_SEQ_SHIFT | the
- * press's time, the low 18 bits of k_uptime_get_32() in ms (262 s). seq is
- * the count of presses mod HIT_SEQ_CYCLE: an effect that gives each press the
- * palette's next shade reads seq mod the shade count, which skips no shade at
- * the wrap while the cycle is a multiple of every count 1..6. */
-#define HIT_TIME 0x3FFFFu
-#define HIT_SEQ_SHIFT 18
-#define HIT_SEQ_MASK 0x3Fu
-#define HIT_SEQ_CYCLE LANTERN_HIT_SEQ_CYCLE
-BUILD_ASSERT(KEY_COUNT <= 255, "lantern,keys: a hit stores its key position + 1 in a byte");
-BUILD_ASSERT(HIT_SEQ_CYCLE <= HIT_SEQ_MASK + 1, "a hit's seq is stored in 6 bits");
-BUILD_ASSERT(LANTERN_PALETTE_SLOTS == 6 && HIT_SEQ_CYCLE % 60 == 0,
-             "HIT_SEQ_CYCLE must be a multiple of every shade count, 1 to LANTERN_PALETTE_SLOTS");
-BUILD_ASSERT(!IS_ENABLED(CONFIG_LANTERN_STAIN) || IS_ENABLED(CONFIG_LANTERN_THIN_RING),
-             "CONFIG_LANTERN_STAIN dyes with the thin ring (its Kconfig selects it)");
-/* No effect lives past LANTERN_EFFECT_LIFE_MAX_MS (frame.h; each asserts its
- * own), which the ring's fields hold. */
-BUILD_ASSERT(LANTERN_EFFECT_LIFE_MAX_MS <= UINT16_MAX, "a hit's age is kept in 16 bits");
-BUILD_ASSERT(LANTERN_EFFECT_LIFE_MAX_MS < HIT_TIME / 2,
-             "a hit's age must be told from a wrapped time");
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-/* The tempo (the header): the presses it counts and the window it counts
- * them in, its top in 256ths of the engine's clock, reached at TEMPO_FULL
- * presses in the window, and the easing, a TEMPO_SMOOTH-th of the way to the
- * count's tempo each frame. */
-#define TEMPO_FULL 16
-#define TEMPO_WINDOW_MS 2000
-#define TEMPO_TOP 512
-#define TEMPO_SMOOTH 8
-BUILD_ASSERT(LANTERN_EFFECT_LIFE_MAX_MS * TEMPO_TOP / 256 <= UINT16_MAX,
-             "a hit's age on the tempo is kept in 16 bits");
-#endif
 /* The pick (the header): what this image draws, and what it draws without
  * one. The Kconfig choice names one built effect; the stain's bit draws the
  * thin ring too, which its Kconfig selects. */
@@ -478,104 +376,6 @@ BUILD_ASSERT(ARRAY_SIZE(intros) == __builtin_popcount(INTROS_BUILT),
              "the intros' table: a row per built intro");
 #endif
 
-#if IS_ENABLED(CONFIG_LANTERN_GEOMETRY)
-/* Where each key is (frame.h): the node's coords, or without them the
- * keyboard's physical layout, the chosen one (else the first), each key's
- * centre in its hundredths of a key unit, a rotated key's as if unrotated.
- * The board is measured over the keys that have a place: every key position
- * with coords, the layout's keys with a layout (a longer layout of the same
- * keyboard fills ZMK_KEYMAP_LEN beyond them, with (0, 0); positions must not
- * name one). The tables follow the chosen layout at build time: ZMK can
- * select another at run time (ZMK Studio, kept in its settings and sent to
- * the peripherals), whose positions then number the keys differently, so
- * the LEDs and the effects land a key off until the chosen layout is
- * selected again (canon t-41g7: not followed, by design). 30000 keeps a
- * squared distance, 2 x 30000^2, inside 32 bits. */
-#if DT_INST_NODE_HAS_PROP(0, coords)
-#define BOARD_KEYS KEY_COUNT
-BUILD_ASSERT(DT_INST_PROP_LEN(0, coords) == 2 * KEY_COUNT,
-             "lantern,keys: coords needs an x and a y per key position of the keymap");
-#define COORD_IN_RANGE(node_id, prop, idx)                                                        \
-    BUILD_ASSERT(DT_PROP_BY_IDX(node_id, prop, idx) <= 30000,                                     \
-                 "lantern,keys: a coords entry is at most 30000 hundredths of a key unit");
-DT_FOREACH_PROP_ELEM(NODE, coords, COORD_IN_RANGE)
-#elif DT_HAS_COMPAT_STATUS_OKAY(zmk_physical_layout)
-#if DT_HAS_CHOSEN(zmk_physical_layout)
-#define LAYOUT DT_CHOSEN(zmk_physical_layout)
-#else
-#define LAYOUT DT_INST(0, zmk_physical_layout)
-#endif
-#define BOARD_KEYS DT_PROP_LEN_OR(LAYOUT, keys, 0)
-BUILD_ASSERT(BOARD_KEYS > 0 && BOARD_KEYS <= KEY_COUNT,
-             "what measures the board (CONFIG_LANTERN_GEOMETRY) needs the physical layout's keys, "
-             "or lantern,keys coords");
-#define LAYOUT_X(i)                                                                                \
-    ((int32_t)DT_PHA_BY_IDX(LAYOUT, keys, i, x) + (int32_t)DT_PHA_BY_IDX(LAYOUT, keys, i, width) / 2)
-#define LAYOUT_Y(i)                                                                                \
-    ((int32_t)DT_PHA_BY_IDX(LAYOUT, keys, i, y) + (int32_t)DT_PHA_BY_IDX(LAYOUT, keys, i, height) / 2)
-#define LAYOUT_IN_RANGE(i, _)                                                                      \
-    BUILD_ASSERT(LAYOUT_X(i) >= 0 && LAYOUT_X(i) <= 30000 && LAYOUT_Y(i) >= 0 && LAYOUT_Y(i) <= 30000, \
-                 "zmk,physical-layout: a key's centre is outside 0 to 30000 hundredths of a key unit")
-LISTIFY(BOARD_KEYS, LAYOUT_IN_RANGE, (;));
-#define LAYOUT_COORDS(i, _) (uint16_t)LAYOUT_X(i), (uint16_t)LAYOUT_Y(i)
-#define POSITION_ON_LAYOUT(node_id, prop, idx)                                                    \
-    BUILD_ASSERT(DT_PROP_BY_IDX(node_id, prop, idx) < BOARD_KEYS,                                  \
-                 "lantern,keys: a positions entry is no key of the physical layout");
-DT_FOREACH_PROP_ELEM(NODE, positions, POSITION_ON_LAYOUT)
-#else
-BUILD_ASSERT(0, "what measures the board (CONFIG_LANTERN_GEOMETRY: an effect that measures it, the "
-                "gradient or the intro) needs lantern,keys coords, or a zmk,physical-layout with keys");
-#endif
-#endif
-
-#if IS_ENABLED(CONFIG_LANTERN_GEOMETRY)
-
-/* The board (frame.h): written at boot, read by the frame's thread. */
-static struct lantern_board board;
-
-const struct lantern_board *lantern_board(void) { return &board; }
-
-/* The spans on squared distances, rooted once. */
-const struct lantern_board *lantern_board_measure(void) {
-    uint16_t left = UINT16_MAX, right = 0, bottom = 0;
-    uint32_t span2 = 0, half2 = 0;
-
-    for (size_t k = 0; k < BOARD_KEYS; k++) {
-        left = MIN(left, key_x(k));
-        right = MAX(right, key_x(k));
-        bottom = MAX(bottom, key_y(k));
-        for (size_t j = k + 1; j < BOARD_KEYS; j++) {
-            span2 = MAX(span2, distance2((uint8_t)k, (uint8_t)j));
-        }
-    }
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        for (size_t j = i + 1; j < LED_COUNT; j++) {
-            half2 = MAX(half2, distance2(led_key(i), led_key(j)));
-        }
-    }
-    board = (struct lantern_board){
-        .left = left,
-        .right = right,
-        .bottom = bottom,
-        .width = (uint32_t)(right - left),
-        .span = isqrt(span2),
-        .half_span = isqrt(half2),
-    };
-    return &board;
-}
-
-/* The measure at boot, on the main thread's stack: the frame's thread (768
- * bytes, shared with ZMK's battery sampling) then only reads it, and the
- * pair loops never sit under an effect's frame. */
-static int board_init(void) {
-    (void)lantern_board_measure();
-    return 0;
-}
-
-SYS_INIT(board_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
-
-#endif /* IS_ENABLED(CONFIG_LANTERN_GEOMETRY) */
-
 /* The data line low for this long after a frame, so that the LEDs latch it:
  * a WS2812B needs at least 280 us (its V5 datasheet's RES; the older part
  * 50 us), and a frame that arrives sooner reads as more pixels of the last
@@ -586,20 +386,6 @@ SYS_INIT(board_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 #define LATCH_US 300
 
 static const struct device *const strip = DEVICE_DT_GET(STRIP);
-/* The tables (frame.h declares them for the effects and the intro): the
- * node's, and without slots every key slot 0. */
-const uint8_t lantern_positions[LED_COUNT] = DT_INST_PROP(0, positions);
-const uint8_t lantern_slots[KEY_COUNT] =
-    COND_CODE_1(DT_INST_NODE_HAS_PROP(0, slots), (DT_INST_PROP(0, slots)), ({0}));
-#if IS_ENABLED(CONFIG_LANTERN_GEOMETRY)
-/* Each key position's x and y, in hundredths of a key unit (frame.h): the
- * node's coords, or the physical layout's key centres (above). */
-#if DT_INST_NODE_HAS_PROP(0, coords)
-const uint16_t lantern_coords[2 * KEY_COUNT] = DT_INST_PROP(0, coords);
-#else
-const uint16_t lantern_coords[2 * KEY_COUNT] = {LISTIFY(BOARD_KEYS, LAYOUT_COORDS, (,))};
-#endif
-#endif
 #if IS_ENABLED(CONFIG_LANTERN_SCATTER)
 BUILD_ASSERT(DT_INST_NODE_HAS_PROP(0, scatter_weights),
              "CONFIG_LANTERN_SCATTER needs lantern,keys scatter-weights: a percentage per slot");
@@ -755,206 +541,6 @@ static void scatter_roll(void) {
 }
 
 #endif /* IS_ENABLED(CONFIG_LANTERN_SCATTER) */
-
-#if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
-
-/* The ring of the last HITS presses (the header), packed as HIT_TIME says; 0
- * is no hit. Written from any thread: the next index and the count of
- * presses advance by compare-and-set, and the frame clears a spent hit the
- * same way. */
-static atomic_t hits[HITS];
-static atomic_t hit_next;
-static atomic_t hit_seq; /* the count of presses noted, mod HIT_SEQ_CYCLE */
-
-/* counter's value, and counter advanced to the next, mod cycle, by
- * compare-and-set: two threads never take one value. */
-static uint32_t take_next(atomic_t *counter, uint32_t cycle) {
-    atomic_val_t v;
-
-    do {
-        v = atomic_get(counter);
-    } while (!atomic_cas(counter, v, (v + 1) % (atomic_val_t)cycle));
-    return (uint32_t)v;
-}
-
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-
-/* The beats (the header): the last TEMPO_FULL presses' times, the whole of
- * k_uptime_get_32() in ms (a 0 stored as 1), not a hit's 18 bits: the frames
- * stop at the last hit's life, under the window, so a beat can sit here unread
- * for as long as the half stays lit, and 18 bits would bring it back into the
- * window every 262 s (Opus review, 2026-11-02); 32 wrap in 49.7 days. 0 is
- * none. Written from any thread as the ring is; the frame clears one past the
- * window. */
-static atomic_t beats[TEMPO_FULL];
-static atomic_t beat_next;
-
-/* The frame's thread: the tempo in 256ths of the engine's clock, the clock at
- * the last frame that ran it and whether that frame had a live hit; the ring's
- * value each slot's count follows and the count, the slot's hit's age on the
- * tempo in 256ths of a ms; and this frame's live hits' ages both ways. */
-static uint32_t tempo_f = 256;
-static uint32_t tempo_at;
-static bool tempo_running;
-static atomic_val_t tempo_seen[HITS];
-static uint32_t tempo_count[HITS];
-static uint16_t real_ages[HITS], tempo_ages[HITS];
-
-/* Any thread. A full ring drops the oldest. */
-static void beat_note(void) {
-    uint32_t now = k_uptime_get_32();
-
-    atomic_set(&beats[take_next(&beat_next, TEMPO_FULL)], (atomic_val_t)(now == 0 ? 1 : now));
-}
-
-/* Any thread. */
-static void beats_clear(void) {
-    for (size_t j = 0; j < TEMPO_FULL; j++) {
-        atomic_set(&beats[j], 0);
-    }
-}
-
-/* The frame's thread: the beats within the window, the clock read after each
- * as hits_read() reads it (the header); one past the window is cleared, unless
- * a newer press took its place meanwhile. */
-static uint32_t beats_count(void) {
-    uint32_t count = 0;
-
-    for (size_t j = 0; j < TEMPO_FULL; j++) {
-        atomic_val_t v = atomic_get(&beats[j]);
-        if (v == 0) {
-            continue;
-        }
-        if (k_uptime_get_32() - (uint32_t)v < TEMPO_WINDOW_MS) {
-            count++;
-        } else {
-            (void)atomic_cas(&beats[j], v, 0);
-        }
-    }
-    return count;
-}
-
-/* The frame's thread, before the ring is read: this frame's tempo, eased from
- * the last frame's toward the count's, or the count's as it stands after a
- * rest (the header), when every slot's count restarts too (a hit still live
- * across a stall of frames longer than the window, a life past it, would
- * otherwise keep a count the stall never advanced); returns the ms since the
- * last frame that ran it, 0 after a rest. */
-static uint32_t tempo_step(uint32_t now) {
-    /* at most TEMPO_FULL beats exist */
-    uint32_t target = 256 + (TEMPO_TOP - 256) * beats_count() / TEMPO_FULL;
-    uint32_t dt = now - tempo_at;
-
-    tempo_at = now;
-    if (!tempo_running || dt > TEMPO_WINDOW_MS) {
-        tempo_f = target;
-        memset(tempo_seen, 0, sizeof(tempo_seen));
-        return 0;
-    }
-    if (target > tempo_f) {
-        tempo_f += (target - tempo_f + TEMPO_SMOOTH - 1) / TEMPO_SMOOTH;
-    } else if (target < tempo_f) {
-        tempo_f -= (tempo_f - target + TEMPO_SMOOTH - 1) / TEMPO_SMOOTH;
-    }
-    return dt;
-}
-
-/* The frame's thread: slot j holds v, a hit age ms old, and this frame is dt
- * ms after the last that ran the tempo; the hit's age on the tempo. */
-static uint16_t tempo_age(size_t j, atomic_val_t v, uint32_t age, uint32_t dt) {
-    if (tempo_seen[j] != v) {
-        tempo_seen[j] = v;
-        tempo_count[j] = age * tempo_f;
-    } else {
-        tempo_count[j] += dt * tempo_f;
-    }
-    return (uint16_t)MIN(tempo_count[j] >> 8, UINT16_MAX);
-}
-
-/* Whether the tempo runs (the header): the pick's state, or the Kconfig
- * default without a pick or with neither state in it. */
-static bool tempo_picked(void) {
-    uint32_t pick;
-
-    if (lantern_tempo_get(&pick, NULL) && (pick & LANTERN_TEMPO_ALL) != 0) {
-        return (pick & LANTERN_TEMPO_ON) != 0;
-    }
-    return IS_ENABLED(CONFIG_LANTERN_TEMPO_DEFAULT);
-}
-
-/* The frame's thread: the live hits' ages on the tempo (on) or the engine's
- * clock (off), for the entry about to draw (compose()). */
-static void ages_set(struct hit live[], size_t n, bool on) {
-    for (size_t h = 0; h < n; h++) {
-        live[h].age = on ? tempo_ages[h] : real_ages[h];
-    }
-}
-
-#endif /* IS_ENABLED(CONFIG_LANTERN_TEMPO) */
-
-/* Any thread. A full ring drops the oldest. */
-static void hit_note(uint32_t position) {
-    uint32_t seq = take_next(&hit_seq, HIT_SEQ_CYCLE);
-    uint32_t v = ((position + 1) << 24) | (seq << HIT_SEQ_SHIFT) | (k_uptime_get_32() & HIT_TIME);
-
-    atomic_set(&hits[take_next(&hit_next, HITS)], (atomic_val_t)v);
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-    beat_note();
-#endif
-}
-
-/* Any thread. */
-static void hits_clear(void) {
-    for (size_t j = 0; j < HITS; j++) {
-        atomic_set(&hits[j], 0);
-    }
-}
-
-/* The frame's thread. The hits within life ms of their press, into live;
- * returns how many. One past it is cleared, unless a newer press took its
- * place meanwhile (the compare-and-set). life is the picked effects'
- * (effects_life()), at most LANTERN_EFFECT_LIFE_MAX_MS: cleared only at the
- * longest built life, a hit the picked effects had finished with sat in the
- * ring until a frame ran, and after HIT_TIME ms of lit silence read as fresh
- * (the header). The clock is read after the hit, so a press noted while this
- * runs is never later than now: read before, the press could be later, and
- * its age would wrap to an expired one. */
-static size_t hits_read(struct hit live[HITS], uint32_t life) {
-    size_t n = 0;
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-    bool tempo = tempo_picked();
-    uint32_t dt = tempo ? tempo_step(k_uptime_get_32()) : 0;
-#endif
-
-    for (size_t j = 0; j < HITS; j++) {
-        atomic_val_t v = atomic_get(&hits[j]);
-        if (v == 0) {
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-            tempo_seen[j] = 0;
-#endif
-            continue;
-        }
-        uint32_t now = k_uptime_get_32() & HIT_TIME;
-        uint32_t age = (now - ((uint32_t)v & HIT_TIME)) & HIT_TIME;
-        if (age >= life) {
-            (void)atomic_cas(&hits[j], v, 0);
-            continue;
-        }
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-        real_ages[n] = (uint16_t)age;
-        tempo_ages[n] = tempo ? tempo_age(j, v, age, dt) : (uint16_t)age;
-#endif
-        live[n++] = (struct hit){.key = (uint8_t)(((uint32_t)v >> 24) - 1),
-                                 .seq = (uint8_t)(((uint32_t)v >> HIT_SEQ_SHIFT) & HIT_SEQ_MASK),
-                                 .age = (uint16_t)age};
-    }
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-    tempo_running = tempo && n > 0;
-#endif
-    return n;
-}
-
-#endif /* IS_ENABLED(CONFIG_LANTERN_EFFECTS) */
 
 #if IS_ENABLED(CONFIG_LANTERN_FRAMES)
 
@@ -1142,20 +728,18 @@ static bool compose(size_t at) {
         }
     }
 
-    struct hit live[HITS];
-    size_t n = hits_read(live, effects_life(fx));
+    struct hit live[LANTERN_HITS];
+    size_t n = lantern_hits_read(live, effects_life(fx));
 
     memcpy(picture, pixels, sizeof(pixels));
     for (size_t e = 0; e < ARRAY_SIZE(effects); e++) {
         if ((row_bits(e) & fx) && effects[e].entry->draw != NULL) {
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-            ages_set(live, n, effects[e].entry->tempo);
-#endif
+            lantern_hits_ages(live, n, effects[e].entry->tempo);
             effects[e].entry->draw(pixels, esh, live, n, fx);
         }
     }
     hold_to_cap();
-    /* every live hit is within the picked effects' life (hits_read) */
+    /* every live hit is within the picked effects' life (lantern_hits_read) */
     return n > 0;
 #else
     return false;
@@ -1181,10 +765,7 @@ static void paint(struct k_work *work) {
         memset(pixels, 0, sizeof(pixels));
 #if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
         effects_clear();
-#endif
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-        /* the blank's frame: the next lit one starts from rest (the header) */
-        tempo_running = false;
+        lantern_hits_rest();
 #endif
     }
     int rc = led_strip_update_rgb(strip, pixels, LED_COUNT);
@@ -1317,7 +898,7 @@ static int key_listener(const zmk_event_t *eh) {
     /* A hit, and none while an intro plays (the header). */
     if (ev->state && ev->position < KEY_COUNT && atomic_get(&lit) && !intro_plays() &&
         !seen_before(&own_presses, ev)) {
-        hit_note(ev->position);
+        lantern_hits_note((uint8_t)ev->position);
         frame = true;
     }
 #endif
@@ -1340,7 +921,7 @@ ZMK_SUBSCRIPTION(lantern_keys, zmk_position_state_changed);
  * check and the note could leave a hit for the next light. */
 void lantern_keys_hit(uint8_t position) {
     if (position < KEY_COUNT && atomic_get(&lit) && !intro_plays()) {
-        hit_note(position);
+        lantern_hits_note(position);
         submit();
     }
 }
@@ -1348,7 +929,7 @@ void lantern_keys_hit(uint8_t position) {
 /* Any thread (keys.h): the hits go now, the effects' state at the frame this
  * sends. */
 void lantern_keys_effect_changed(void) {
-    hits_clear();
+    lantern_hits_clear(false);
     if (atomic_get(&lit)) {
         submit();
     }
@@ -1367,10 +948,7 @@ void lantern_keys_blank(void) {
     atomic_set(&lit, 0);
     countdown_stop();
 #if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
-    hits_clear();
-#endif
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO)
-    beats_clear();
+    lantern_hits_clear(true);
 #endif
     submit();
 }

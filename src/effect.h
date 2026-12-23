@@ -76,6 +76,8 @@ enum lantern_effect {
 
 BUILD_ASSERT(__builtin_popcount(LANTERN_EFFECT_ALL) == LANTERN_EFFECT_COUNT,
              "LANTERN_EFFECT_LIST: two effects share a bit");
+BUILD_ASSERT(!IS_ENABLED(CONFIG_LANTERN_STAIN) || IS_ENABLED(CONFIG_LANTERN_THIN_RING),
+             "CONFIG_LANTERN_STAIN dyes with the thin ring (its Kconfig selects it)");
 
 /* The pick's colour (the behavior's param2, canon t-rgp5): 0xRRGGBB, the one
  * colour every picked effect draws in, or 0 for the effects' own colours, the
