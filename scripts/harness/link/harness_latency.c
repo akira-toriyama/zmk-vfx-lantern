@@ -202,8 +202,10 @@ static void begin(const char *name) {
     scene = name;
     scene_at = fake_now;
 }
-/* A scene from a new connection at the central's latency. */
+/* A scene from a new connection at the central's latency, the last scene
+ * looked at for as long before its link goes. */
 static void begin_connected(const char *name, bool powered) {
+    begin(name);
     disconnect();
     usb(powered);
     begin(name);
