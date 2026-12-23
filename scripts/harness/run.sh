@@ -19,7 +19,8 @@
 # Steps (the programs, both halves where a half matters; the flags are each
 # program's Kconfig combination, written out here):
 #   effects  harness_engine (what the engine does for every effect a press
-#            starts), _effect, _dart, _water, _beams, _heatmap and _star_waves: canon's halves' effects and intros without the
+#            starts), _effect, _dart, _water, _beams, _heatmap and
+#            _star_waves: canon's halves' effects and intros without the
 #            tempo, the layer keys only in the heatmap's program
 #   colour   harness_colour (the pick's colour) over the bands and the no
 #            picture, and harness_next (the effect-next cycle)
@@ -71,8 +72,8 @@
 # a step. An effect also joins harness_engine.c's table, with one line, and,
 # when it grows with a press's age, harness_tempo.c's picks[], and
 # harness_effect.c takes the new count; harness_colour.c and harness_dump.c
-# read the effects from src/effect.h. An intro joins harness_intro.c's picks and its
-# length check, and gets a build of its own in step_intro when it can be the
+# read the effects from src/effect.h. An intro joins harness_intro.c's picks and
+# its length check, and gets a build of its own in step_intro when it can be the
 # default.
 #
 # A new picture: it joins PICTURES and picture_of, which step_picture and
@@ -87,9 +88,8 @@
 # CSVs) go to $LANTERN_HARNESS_OUT, by default
 # ~/.cache/zmk-vfx-lantern/harness/<checkout>-<hash of its physical path>, one
 # directory a checkout and locked while a run uses it, never into the
-# repository; nothing
-# in them is personal (no keystroke, no palette of the day). sheet.py draws
-# the star waves' frames as a contact sheet PNG:
+# repository; nothing in them is personal (no keystroke, no palette of the
+# day). sheet.py draws the star waves' frames as a contact sheet PNG:
 #   python3 -I scripts/harness/sheet.py <OUT>/frames_star_waves_LEFT.csv \
 #     <out.png> [every_ms] [cols] [from_ms] [to_ms]
 #
@@ -308,8 +308,8 @@ step_countdown() {
 }
 
 step_policy() {
-  local fl=(-I "$HERE/stubinc" -I "$SRC" -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_USB_DEVICE_STACK=1 -DCONFIG_SETTINGS=1
-    -DCONFIG_ZMK_IDLE_TIMEOUT=300000)
+  local fl=(-I "$HERE/stubinc" -I "$SRC" -DCONFIG_LANTERN_ON_USB_POWER=1 -DCONFIG_USB_DEVICE_STACK=1
+    -DCONFIG_SETTINGS=1 -DCONFIG_ZMK_IDLE_TIMEOUT=300000)
   local name flags
   for name in wake-rail wake-norail nowake-rail nowake-norail noidle-rail noidle-norail \
       nointro-rail nointro-norail; do
@@ -405,7 +405,8 @@ step_central() {
         flags=(-DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=1 -DSYNTH76 -DLIST_DEFAULT -DCONFIG_LANTERN_LAYER_KEYS=1 -DINIT_WORD=1) ;;
     esac
     compile "hc_$name" -I "$HERE/stubinc" -I "$SRC" -include "$HERE/central/cstub_central.h" \
-      -DCONFIG_ZMK_SPLIT=1 -DCONFIG_LANTERN_LAYER=1 "${flags[@]}" "$HERE/central/harness_central.c" && run "hc_$name"
+      -DCONFIG_ZMK_SPLIT=1 -DCONFIG_LANTERN_LAYER=1 "${flags[@]}" "$HERE/central/harness_central.c" &&
+      run "hc_$name"
   done
 }
 

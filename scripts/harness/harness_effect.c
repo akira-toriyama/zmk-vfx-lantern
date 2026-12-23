@@ -6,9 +6,9 @@
 
 /* The key at the half's middle, pressed at base; frames at ages 0, 100, 500,
  * 1100, 1400, 1900, 2000: lit counts, moving flags, the hits alive after the
- * frame at 1400 (past the thin ring's life). A crossing
- * ring from a key of this half has left the half by 1100 (8.75 units at 12 a
- * second), so it lights nothing here afterwards while it still moves. */
+ * frame at 1400 (past the thin ring's life). A crossing ring from a key of this
+ * half has left the half by 1100 (8.75 units at 12 a second), so it lights
+ * nothing here afterwards while it still moves. */
 struct run {
     size_t lit[7];
     bool moving[7];
