@@ -14,10 +14,11 @@
 # Consumers do not import this file; they add the repository as a project in
 # their own manifest (README).
 #
-# The projects are canon's, at canon's revisions (its config/west.yml says
-# why): ZMK at main, never a release tag, because the Cyboard assimilator-bt
-# board needs Zephyr's new hardware model; Cyboard's zmk-keyboards at
-# zephyr-4.1, never main, which pins ZMK v0.3.0 and the HWv1 board.
+# The projects are those of canon (github.com/akira-toriyama/canon), the one
+# consumer, at its revisions (its config/west.yml says why): ZMK at main,
+# never a release tag, because the Cyboard assimilator-bt board needs Zephyr's
+# new hardware model; Cyboard's zmk-keyboards at zephyr-4.1, never main, which
+# pins ZMK v0.3.0 and the HWv1 board.
 manifest:
   remotes:
     - name: zmkfirmware

@@ -1,5 +1,20 @@
-// The right half of the Corne, a split peripheral: config/corne.dtsi alone
-// (it says why each half has an overlay of its own); the port is the
+// The right half of the Corne, a split peripheral: this half's LEDs; the
+// rest is config/corne.dtsi, shared with the left half. The port is the
 // central's (config/corne_left.overlay).
 
 #include "corne.dtsi"
+
+// The right half's keys, one LED under each, in key order: a stand-in, as
+// the left half's (config/corne_left.overlay says what a real Corne has).
+&led_strip {
+    chain-length = <21>;
+};
+
+&lantern_keys {
+    positions = <
+         6  7  8  9 10 11
+        18 19 20 21 22 23
+        30 31 32 33 34 35
+        39 40 41
+    >;
+};

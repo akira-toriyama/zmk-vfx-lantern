@@ -1,16 +1,34 @@
 // The left half of the Corne, the split central with the shield's roles, as
-// a consumer's central half without a dongle: the host's port is on it. The
-// nice!nano's devicetree has no CDC ACM port (ZMK's board under
-// app/module/boards/nicekeyboards/nice_nano: usbd on, no zephyr,cdc-acm-uart
-// node; the XIAO BLE's has one, board_cdc_acm_uart, so a central on that
-// board adds none), so this overlay puts one under the board's USB device
-// controller; with the node and SERIAL (config/corne_left.conf),
-// CONFIG_USB_CDC_ACM defaults on and the module's port with it (src/port.c),
-// as on canon's Imprint Dongle. The rest is config/corne.dtsi, shared with
-// the right half (it says why not one corne.overlay).
+// a consumer's central half without a dongle: this half's LEDs and the
+// host's port; the rest is config/corne.dtsi, shared with the right half.
 
 #include "corne.dtsi"
 
+// The left half's keys, one LED under each, in key order: a stand-in for a
+// consumer's measurement. A real Corne has up to 27 LEDs a half, and its
+// chain starts with six under no key, which a consumer maps to the nearest
+// key.
+&led_strip {
+    chain-length = <21>;
+};
+
+&lantern_keys {
+    positions = <
+         0  1  2  3  4  5
+        12 13 14 15 16 17
+        24 25 26 27 28 29
+                 36 37 38
+    >;
+};
+
+// The host's port. The nice!nano's devicetree has no CDC ACM port (ZMK's
+// board under app/module/boards/nicekeyboards/nice_nano: usbd on, no
+// zephyr,cdc-acm-uart node; the XIAO BLE's has one, board_cdc_acm_uart, so a
+// central on that board adds none), so this overlay puts one under the
+// board's USB device controller; with the node and SERIAL
+// (config/corne_left.conf), CONFIG_USB_CDC_ACM defaults on and the module's
+// port with it (src/port.c), as on the Imprint Dongle
+// (config/imprint_dongle.conf).
 &zephyr_udc0 {
     cdc_acm_uart: cdc_acm_uart {
         compatible = "zephyr,cdc-acm-uart";
