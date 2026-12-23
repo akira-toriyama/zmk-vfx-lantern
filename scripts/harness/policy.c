@@ -4,7 +4,8 @@
  * boot light and the idle rule, and the wake's 10 in a build with it; without
  * the idle rule (CONFIG_LANTERN_OFF_WHEN_IDLE) the 7 of the 11 that never idle
  * and 2 that do; without an intro (CONFIG_LANTERN_INTROS), so no boot light, 4
- * of its own. */
+ * of its own. Every build with the rail then runs the 4 of ZMK's power-off,
+ * which suspends the rail's device. */
 #include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -46,6 +47,26 @@ static int gpio_pin_configure_dt(const struct gpio_dt_spec *s, int f) {
     (void)s, (void)f;
     return 0;
 }
+
+/* the rail's device: the PM action it is defined with, which ZMK runs at a
+ * power-off */
+#define CONFIG_PM_DEVICE 1
+enum pm_device_action {
+    PM_DEVICE_ACTION_SUSPEND,
+    PM_DEVICE_ACTION_RESUME,
+    PM_DEVICE_ACTION_TURN_OFF,
+    PM_DEVICE_ACTION_TURN_ON,
+};
+struct device;
+struct pm_device {
+    int (*action)(const struct device *dev, enum pm_device_action action);
+};
+struct device {
+    const struct pm_device *pm;
+};
+#define PM_DEVICE_DT_INST_DEFINE(i, action_cb) static const struct pm_device rail_pm = {action_cb}
+#define PM_DEVICE_DT_INST_GET(i) (&rail_pm)
+#define DEVICE_DT_INST_DEFINE(i, init, pm_device, ...) static const struct device rail_dev = {pm_device}
 
 /* clock and the delayable items */
 static uint32_t now;
@@ -121,7 +142,8 @@ static int zmk_activity_get_state(void) { return active ? ZMK_ACTIVITY_ACTIVE : 
 #define LANTERN_INTRO_MS 6000
 static bool keys_lit, keys_boot;
 static int intros; /* boot light (re)starts with the LEDs going lit */
-static void lantern_keys_light(void) { keys_lit = true; }
+static int lights;
+static void lantern_keys_light(void) { keys_lit = true; lights++; }
 static int blanks;
 static void lantern_keys_blank(void) { keys_lit = false; blanks++; }
 #if IS_ENABLED(CONFIG_LANTERN_INTROS)
@@ -189,6 +211,9 @@ static void reset_bare(bool usb0, bool active0) {
 #if IS_ENABLED(CONFIG_LANTERN_WAKE_ON_HIT)
     hit_at = 0;
 #endif
+#if IS_ENABLED(CONFIG_LANTERN_RAIL)
+    suspended = false;
+#endif
     now = 1000;
     rail_level = 0;
     keys_lit = keys_boot = false;
@@ -201,6 +226,9 @@ static void reset(bool usb0, bool active0) {
     reset_bare(usb0, active0);
     on_commit(); /* the settings commit at boot */
 }
+#if IS_ENABLED(CONFIG_LANTERN_RAIL)
+static int pm(enum pm_device_action action) { return rail_dev.pm->action(&rail_dev, action); }
+#endif
 static int count_log(const char *what) {
     int n = 0;
     for (const char *p = logbuf; (p = strstr(p, what)) != NULL; p += strlen(what)) {
@@ -662,6 +690,75 @@ int main(void) {
     run_until(40000 + SETTLE + 10);
     CHECK(keys_lit && RAIL_ON, "not lit by the input");
 #endif /* IS_ENABLED(CONFIG_LANTERN_INTROS) */
+
+#if IS_ENABLED(CONFIG_LANTERN_RAIL)
+    int lights_before;
+
+    /* 28. a power-off of a lit half: the rail off at once; it fails: the rail
+     * on again, the picture sent once settled */
+    scenario = "suspend while lit";
+    reset(true, true);
+    run_until(20000);
+    CHECK(phase == LIT && keys_lit && RAIL_ON, "not lit on the cable (phase %d)", (int)phase);
+    CHECK(pm(PM_DEVICE_ACTION_SUSPEND) == 0 && RAIL_OFF, "the rail on after the suspend");
+    run_until(20050);
+    CHECK(RAIL_OFF, "the rail back on while suspended");
+    lights_before = lights;
+    CHECK(pm(PM_DEVICE_ACTION_RESUME) == 0 && RAIL_ON, "the rail off after the resume");
+    run_until(20050 + SETTLE - 1);
+    CHECK(lights == lights_before, "a frame before the settle");
+    run_until(20050 + SETTLE + 10);
+    CHECK(phase == LIT && RAIL_ON && lights == lights_before + 1,
+          "no picture after the resume (phase %d, %d)", (int)phase, lights - lights_before);
+    CHECK(pm(PM_DEVICE_ACTION_TURN_OFF) == -ENOTSUP && RAIL_ON, "a power domain's action taken");
+
+    /* 29. a power-off between an unplug and the rail's drop: the rail off at
+     * once; it fails: dark in the end, no picture */
+    scenario = "suspend while blanking";
+    reset(true, true);
+    run_until(20000);
+    usb = false;
+    event(EV_USB);
+    run_until(20000 + BLANK_MS / 2);
+    CHECK(phase == BLANKING && RAIL_ON, "not blanking (phase %d)", (int)phase);
+    pm(PM_DEVICE_ACTION_SUSPEND);
+    CHECK(RAIL_OFF, "the rail on after the suspend");
+    lights_before = lights;
+    pm(PM_DEVICE_ACTION_RESUME);
+    run_until(20000 + BLANK_MS / 2 + SETTLE + BLANK_MS + 10);
+    CHECK(phase == DARK && RAIL_OFF && lights == lights_before,
+          "not dark after the resume (phase %d, %d)", (int)phase, lights - lights_before);
+
+    /* 30. an input that lights the half while the device is suspended: the
+     * rail stays off; the power-off fails: lit */
+    scenario = "plug while suspended";
+    reset(false, true);
+    run_until(20000);
+    CHECK(phase == DARK && RAIL_OFF, "not dark on battery (phase %d)", (int)phase);
+    pm(PM_DEVICE_ACTION_SUSPEND);
+    usb = true;
+    event(EV_USB);
+    for (uint32_t t = 20000; t <= 20000 + 2 * SETTLE; t += 10) {
+        run_until(t);
+        CHECK(RAIL_OFF, "the rail on while suspended (at %u)", t);
+    }
+    pm(PM_DEVICE_ACTION_RESUME);
+    CHECK(RAIL_ON, "the rail off after the resume");
+    run_until(40000);
+    CHECK(phase == LIT && keys_lit && !keys_boot && RAIL_ON, "not lit after the resume (phase %d)",
+          (int)phase);
+
+    /* 31. a power-off that fails on a dark half: nothing moves */
+    scenario = "suspend while dark";
+    reset(false, true);
+    run_until(20000);
+    int arms_dark = arms;
+    pm(PM_DEVICE_ACTION_SUSPEND);
+    pm(PM_DEVICE_ACTION_RESUME);
+    run_until(30000);
+    CHECK(phase == DARK && RAIL_OFF && arms == arms_dark, "the machine moved (phase %d, %d steps)",
+          (int)phase, arms - arms_dark);
+#endif
 
     printf("last log: %s\n", logbuf);
     printf("policy scenarios: %d failure(s)\n", fails);

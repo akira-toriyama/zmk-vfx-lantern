@@ -46,6 +46,26 @@
  *   low from POST_KERNEL (before it the pin is in its reset state, an input)
  *   until lantern_init() configures it at APPLICATION; nothing reserves a
  *   hogged pin.
+ * - The power-off: ZMK suspends every device before it powers the SoC off
+ *   (app/src/pm.c: the soft off, CONFIG_ZMK_PM_SOFT_OFF, and the idle check of
+ *   CONFIG_ZMK_SLEEP, app/src/activity.c), and its ext_power driver drops the
+ *   LEDs' supply at that. So the rail node is a device with a PM action too
+ *   (rail_pm_action(), with CONFIG_PM_DEVICE, which both of them turn on):
+ *   without one a soft off on the cable, or a sleep between an unplug and the
+ *   rail's drop, would stop the SoC with the rail on. rail_set() holds the
+ *   rail off from the SUSPEND on: on a split peripheral the soft off runs on
+ *   the Bluetooth receive work queue (app/src/split/bluetooth/service.c), so
+ *   a device that waits in its own suspend lets a step queued here run before
+ *   the SoC is off, and the press of the soft off's key may itself have
+ *   queued the wake. Where a device refuses to suspend, ZMK stays on. Its
+ *   idle check then resumes the devices, on the system work queue, and the
+ *   machine goes through RAIL_UP again from any phase but DARK: the LEDs lost
+ *   their picture with the supply, and src/keys.c sends a frame only on a
+ *   change (light() paints over one sent within that settle). Its soft off
+ *   resumes neither this device nor the key scan: the LEDs stay dark until
+ *   the reset that the keys need too. Without a rail node there is no action:
+ *   LEDs whose supply is not the ext_power driver's keep their last picture
+ *   in System OFF.
  * - Every state change runs on the system work queue: the listener (ZMK
  *   calls listeners in the raising thread, and raises both events from work
  *   items on that queue: zmk_usb_conn_state_changed from app/src/usb.c, and
@@ -98,11 +118,11 @@
  *   half back at a plug-in within the timeout). The wake is off with
  *   CONFIG_ZMK_SLEEP=y (Kconfig): ZMK's idle check raises SLEEP and powers
  *   the SoC off in one work item once its sleep timeout passes on battery,
- *   before a step queued by the unplug runs, and a half the wake had kept lit
- *   past ZMK's sleep timeout could take the rail on into System OFF (the ext_power
- *   driver has a PM hook for that, this rail has none; Opus review,
- *   2026-10-28). The central's own LEDs need no wake: ZMK counts the other
- *   half's keys there as its own.
+ *   which on a half the wake had kept lit past that timeout can be before the
+ *   unplug's black frame is out, and LEDs that nothing unpowers would keep
+ *   the picture in System OFF (the power-off, above; a rail is off by then).
+ *   The central's own LEDs need no wake: ZMK counts the other half's keys
+ *   there as its own.
  * - A cable plugged into an idle half plays the boot light's intro, a timed
  *   light that needs no idle event, and lights nothing else until its next
  *   input or the other half's next press (or while the wake's last press is
@@ -146,6 +166,9 @@
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#if IS_ENABLED(CONFIG_PM_DEVICE)
+#include <zephyr/pm/device.h>
+#endif
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
@@ -207,8 +230,12 @@ static bool want_lit;
 static uint32_t rail_at; /* k_uptime_get_32() when the rail last went on */
 
 #if IS_ENABLED(CONFIG_LANTERN_RAIL)
+/* Between the PM action's SUSPEND and its RESUME: the rail stays off (the
+ * header). Any thread that powers the SoC off writes it. */
+static bool suspended;
+
 static void rail_set(bool on) {
-    int rc = gpio_pin_set_dt(&rail, on);
+    int rc = gpio_pin_set_dt(&rail, on && !suspended);
     if (rc < 0) {
         LOG_ERR("rail %s failed: %d", on ? "on" : "off", rc);
     }
@@ -246,6 +273,14 @@ static void apply_rule(void) {
     }
     want_lit = lit;
     k_work_reschedule(&step_work, K_NO_WAIT);
+}
+
+/* The rail on, and the LEDs' settle before the next frame. */
+static void rail_up(void) {
+    rail_set(true);
+    rail_at = k_uptime_get_32();
+    phase = RAIL_UP;
+    k_work_reschedule(&step_work, K_MSEC(SETTLE_WAIT_MS));
 }
 
 /* Rail on and settled: the picture, and the boot light's end, the picked
@@ -293,10 +328,7 @@ static void step(struct k_work *work) {
         if (!want_lit) {
             break;
         }
-        rail_set(true);
-        rail_at = k_uptime_get_32();
-        phase = RAIL_UP;
-        k_work_reschedule(&step_work, K_MSEC(SETTLE_WAIT_MS));
+        rail_up();
         break;
 
     case RAIL_UP: {
@@ -445,4 +477,34 @@ static int lantern_init(void) {
 }
 
 SYS_INIT(lantern_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+
+#if IS_ENABLED(CONFIG_PM_DEVICE)
+/* The power-off, and one that fails (the header). */
+static int rail_pm_action(const struct device *dev, enum pm_device_action action) {
+    ARG_UNUSED(dev);
+
+    switch (action) {
+    case PM_DEVICE_ACTION_SUSPEND:
+        suspended = true;
+        rail_set(false);
+        return 0;
+    case PM_DEVICE_ACTION_RESUME:
+        suspended = false;
+        if (phase != DARK) {
+            rail_up();
+        }
+        return 0;
+    default:
+        return -ENOTSUP;
+    }
+}
+
+/* The node's device, for that action alone: Zephyr starts no device at
+ * APPLICATION, where lantern_init() takes the pin. POST_KERNEL's last
+ * priority puts it behind the gpios' own device, whatever its bus, as
+ * Zephyr's build check of the priorities asks. */
+PM_DEVICE_DT_INST_DEFINE(0, rail_pm_action);
+DEVICE_DT_INST_DEFINE(0, NULL, PM_DEVICE_DT_INST_GET(0), NULL, NULL, POST_KERNEL, 99, NULL);
+#endif /* IS_ENABLED(CONFIG_PM_DEVICE) */
+
 #endif /* IS_ENABLED(CONFIG_LANTERN_RAIL) */

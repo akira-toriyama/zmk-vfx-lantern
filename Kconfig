@@ -297,10 +297,12 @@ config LANTERN_WAKE_ON_HIT
       battery; a split central with key LEDs needs none, ZMK counting the
       other half's keys there as its own. Not with ZMK_SLEEP: ZMK's idle
       check powers the SoC off on battery in the same work item that raises
-      SLEEP, and a half the wake kept lit past ZMK's sleep timeout
-      (ZMK_IDLE_SLEEP_TIMEOUT) could take the rail on into System OFF (the
-      source says why). Default y on a peripheral with the hit and the idle
-      rule, without ZMK_SLEEP.
+      SLEEP, which on a half the wake kept lit past ZMK's sleep timeout
+      (ZMK_IDLE_SLEEP_TIMEOUT) can be before the black frame is out, and LEDs
+      whose supply neither a lantern,rail node nor ZMK's ext_power driver
+      switches would keep their picture in System OFF (the source says why).
+      Default y on a peripheral with the hit and the idle rule, without
+      ZMK_SLEEP.
 
 config LANTERN_COUNTDOWN
     bool "Count down to the idle dark in the palette's colours, a stage a colour"
