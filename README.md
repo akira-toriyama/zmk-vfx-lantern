@@ -200,7 +200,7 @@ What it runs on:
    `CONFIG_LANTERN_KEYS` from the `lantern,keys` node,
    `CONFIG_LANTERN_ON_USB_POWER` with it (the rule: lit while USB powers the
    keyboard and it is in use, dark otherwise), `CONFIG_LANTERN_OFF_WHEN_IDLE`
-   (dark after ZMK's `CONFIG_ZMK_IDLE_TIMEOUT`, the consumer's line, 30 s by
+   (dark after ZMK's `CONFIG_ZMK_IDLE_TIMEOUT`, your conf's line, 30 s by
    ZMK's default) and `CONFIG_LANTERN_INTRO_BANDS` (the boot light, a second of
    the palette's bands). The colours, the effects and the other pictures are
    conf lines, below.
@@ -477,35 +477,53 @@ says how to add one.
 
 - **The pictures, the effects and the intros** (what they are: What it does,
   below). The picture is one Kconfig choice, `LANTERN_PICTURE`, the bands
-  (`CONFIG_LANTERN_BANDS`) by default: `CONFIG_LANTERN_SOLID=y` paints every
-  key in slot 0, `CONFIG_LANTERN_GRADIENT=y` blends the colours across the
-  board by the keys' x, `CONFIG_LANTERN_SCATTER=y` throws the slots over the
-  keys at random, `CONFIG_LANTERN_NO_PICTURE=y` leaves every key black so
-  that only the effects light. `CONFIG_LANTERN_COUNTDOWN` (on by default with
-  the idle rule) changes the picture every
-  `CONFIG_LANTERN_COUNTDOWN_STAGE_MS` (10000) from the last key until the
-  idle dark; `=n` keeps the picture. The effects are built one by one:
-  `CONFIG_LANTERN_THIN_RING=y`, `CONFIG_LANTERN_DISC=y`,
-  `CONFIG_LANTERN_STAIN=y` (the ring that dyes), `CONFIG_LANTERN_CROSS_RING=y`
-  (on a BLE split it brings the hit, below), `CONFIG_LANTERN_BEAMS=y`,
-  `CONFIG_LANTERN_WATER=y`, `CONFIG_LANTERN_DART=y`, `CONFIG_LANTERN_HEATMAP=y`,
-  `CONFIG_LANTERN_LAYER_KEYS=y` (a BLE split's: it brings the layer, below); which of the built ones
-  draw is the pick's (below), and without a pick the choice
-  `LANTERN_EFFECT_DEFAULT` (`CONFIG_LANTERN_EFFECT_DEFAULT_<EFFECT>=y`; the
-  stain when built, else the first built) in `CONFIG_LANTERN_EFFECT_COLOUR`
+  (`CONFIG_LANTERN_BANDS`) by default: `CONFIG_LANTERN_SOLID=y` paints every key
+  in slot 0, `CONFIG_LANTERN_GRADIENT=y` blends the colours across the board by
+  the keys' x, `CONFIG_LANTERN_SCATTER=y` throws the slots over the keys at
+  random, `CONFIG_LANTERN_NO_PICTURE=y` leaves every key black so that only the
+  effects light. `CONFIG_LANTERN_COUNTDOWN` (on by default with the idle rule)
+  changes the picture every `CONFIG_LANTERN_COUNTDOWN_STAGE_MS` (10000) from the
+  last key until the idle dark; `=n` keeps the picture.
+
+  <a name="the-effects-table"></a>The effects are built one by one, a line of
+  the conf each:
+
+  | Effect | Conf line | Port's name | Mask | Needs |
+  | --- | --- | --- | --- | --- |
+  | The thin ring: a ring in the palette's next colour spreads from the key and fades | `CONFIG_LANTERN_THIN_RING=y` | `thin-ring` | 1 | places |
+  | The disc: a disc spreads from the key, the palette's colours passing inside it | `CONFIG_LANTERN_DISC=y` | `disc` | 2 | places |
+  | The stain: the thin ring, and the keys near the press keep its colour | `CONFIG_LANTERN_STAIN=y` | `stain` | 4 | places |
+  | The crossing ring: a ring in the key's own colour runs across the whole board, both halves of a split | `CONFIG_LANTERN_CROSS_RING=y` | `cross-ring` | 8 | places; on a BLE split, the `hit` node |
+  | The beams: light runs outward along the key's row and column | `CONFIG_LANTERN_BEAMS=y` | `beams` | 16 | places |
+  | The water: waves spread from the key and add up where they meet | `CONFIG_LANTERN_WATER=y` | `water` | 32 | places |
+  | The dart: a bar runs from the key across the rows to the far side of the board | `CONFIG_LANTERN_DART=y` | `dart` | 64 | places |
+  | The heatmap: the keys you type most glow, and cool when you stop | `CONFIG_LANTERN_HEATMAP=y` | `heatmap` | 1024 | places |
+  | The layer keys: while you hold a layer, the keys it binds light in its colour | `CONFIG_LANTERN_LAYER_KEYS=y` | `layer-keys` | 256 | a BLE split, the `layer` node |
+
+  The port's name is the host's word for the effect ([The picks](#the-picks)),
+  the mask the number a key's `&effect` takes ([Without a
+  host](#without-a-host)). Places are the physical layout or `coords`, above.
+  The `hit` and `layer` nodes (The split, below) go on each half and on the
+  central.
+
+  Which of the built ones draw is the pick's (below), and without a pick the
+  choice `LANTERN_EFFECT_DEFAULT` (`CONFIG_LANTERN_EFFECT_DEFAULT_<EFFECT>=y`;
+  the stain when built, else the first built) in `CONFIG_LANTERN_EFFECT_COLOUR`
   (`0xRRGGBB`; 0, the default, the effects' own colours from the palette).
   `CONFIG_LANTERN_TEMPO=y` builds the tempo, the effects faster the faster
   you type; whether it runs is the pick's, and without one
   `CONFIG_LANTERN_TEMPO_DEFAULT` (y, it runs).
+
   The intros: `CONFIG_LANTERN_INTRO_BANDS` (on by default) and
   `CONFIG_LANTERN_INTRO_STAR_WAVES=y`; which plays is the pick's, and
   without one the choice `LANTERN_INTRO_DEFAULT` (the star waves when built,
   else the bands); `CONFIG_LANTERN_INTRO_BANDS=n` with no other intro built
-  drops the boot light. A missing or conflicting option fails the build with a
-  message naming it; a line
-  whose dependencies the keyboard does not meet (the layer keys where no
-  BLE split is, the port without a CDC ACM port) is dropped, with a
-  Kconfig warning that names them.
+  drops the boot light.
+
+  A missing or conflicting option fails the build with a message naming it; a
+  line whose dependencies the keyboard does not meet (the layer keys where no
+  BLE split is, the port without a CDC ACM port) is dropped, with a Kconfig
+  warning that names them.
 
 - **The palette and the picks.** The host's palette and picks (The host,
   below) and a key's pick (Without a host, below) are ZMK behaviors, a node
@@ -545,12 +563,12 @@ says how to add one.
   central sends, are not built. A split needs two more lines in its central's
   conf, or the build stops: the next item has them.
 
-- **The split.** The palette and the picks travel from the central to the
-  halves as ZMK behaviors, carried by the split transport under the node's
-  name, so each node exists on every device of the split under the one
-  name, with two more of a BLE split's (the check build includes
-  [config/hit.dtsi](config/hit.dtsi) and [config/layer.dtsi](config/layer.dtsi)
-  from every split overlay too):
+- **The split.** The palette and the picks travel from the central to the halves
+  as ZMK behaviors, carried by the split transport under the node's name, so
+  each node exists on every device of the split under the one name (at most 8
+  characters, asserted at build time), with two more of a BLE split's (the check
+  build includes [config/hit.dtsi](config/hit.dtsi) and
+  [config/layer.dtsi](config/layer.dtsi) from every split overlay too):
 
   ```dts
   / {
@@ -569,16 +587,14 @@ says how to add one.
   ```
 
   `CONFIG_LANTERN_HIT` and `CONFIG_LANTERN_LAYER` are on wherever their node
-  exists on a BLE split; the hit (the central relaying each
-  half's key presses to the other half) is what the crossing ring and the
-  beams need, and every other effect but the heatmap and the layer keys
-  draws from it, the tempo counts it and the wake lights at it; the layer
-  (the central telling the halves which keys the held layer binds) is what
-  the layer keys need. Its `layers` pairs each
-  layer to show, its index in the keymap, with a palette slot, 0 to 5; the
-  central's node needs them (asserted) and only the central reads them, so
-  a half's node may leave them out and a change of them is the central's
-  image alone.
+  exists on a BLE split; the hit (the central relaying each half's key presses
+  to the other half) is what the crossing ring needs, and every other effect but
+  the heatmap and the layer keys draws from it, the tempo counts it and the wake
+  lights at it; the layer (the central telling the halves which keys the held
+  layer binds) is what the layer keys need. Its `layers` pairs each layer to
+  show, its index in the keymap, with a palette slot, 0 to 5; the central's node
+  needs them (asserted) and only the central reads them, so a half's node may
+  leave them out and a change of them is the central's image alone.
 
   The central's conf needs these lines, and the central's alone:
 
@@ -620,15 +636,15 @@ says how to add one.
 
 - **The host.** With a USB CDC ACM port on the central, the split's or the
   keyboard itself when it is not a split (`CONFIG_USB_CDC_ACM`),
-  `CONFIG_LANTERN_PORT` is on by default, and a host
-  sets the palette and the picks by writing a text line on that port (The
-  palette and The picks, below; `tools/lantern_port.py` writes one: The
-  host, below). Whether the central has a port is its
-  board's: the XIAO BLE's devicetree carries one (`board_cdc_acm_uart`), so a
-  central on it, a dongle, a half or a keyboard that is not a split, needs
-  nothing more; the nice!nano's carries none, so a central on it adds one in
-  its overlay and gives `CONFIG_USB_CDC_ACM` the `CONFIG_SERIAL` it depends
-  on (the check build's central half of the Corne:
+  `CONFIG_LANTERN_PORT` is on by default, except in a build with ZMK Studio over
+  USB (below), and a host sets the palette and the picks by writing a text line
+  on that port (The palette and The picks, below; `tools/lantern_port.py` writes
+  one: The host, below). Whether the central has a port is its board's: the XIAO
+  BLE's devicetree carries one (`board_cdc_acm_uart`), so a central on it, a
+  dongle, a half or a keyboard that is not a split, needs nothing more; the
+  nice!nano's carries none, so a central on it adds one in its overlay and gives
+  `CONFIG_USB_CDC_ACM` the `CONFIG_SERIAL` it depends on (the check build's
+  central half of the Corne:
   [config/corne_left.overlay](config/corne_left.overlay),
   [config/corne_left.conf](config/corne_left.conf); its Reviung41:
   [config/reviung41.overlay](config/reviung41.overlay),
@@ -647,13 +663,16 @@ says how to add one.
   ```
 
   Every okay `zephyr,cdc-acm-uart` node is one more USB serial port on the
-  host, and the module reads its lines on all of them, taking each port's
-  UART callback, of which a device keeps one: ZMK Studio over USB (the
-  `studio-rpc-usb-uart` snippet's port) and the module's port do not share a
-  build, so a Studio build sets `CONFIG_LANTERN_PORT=n` (read from the
-  sources, not tried: Studio sets its callback at `POST_KERNEL`, the module
-  at `APPLICATION`, after it). Without a host the keyboard has the Kconfig
-  defaults, and a key of the keymap can pick (Without a host, below).
+  host, and the module reads its lines on all of them but ZMK Studio's: a
+  device keeps one UART callback, and Studio over USB (the
+  `studio-rpc-usb-uart` snippet's port) needs its own. `CONFIG_LANTERN_PORT` is
+  off by default in a build with Studio over USB. Set it to y there when the
+  central has another CDC ACM port (the XIAO BLE's board has one); with no
+  other port the build fails and says so. The two side by side have not been
+  tried on a keyboard.
+
+  Without a host the keyboard has the Kconfig defaults, and a key of the keymap
+  can pick (Without a host, below).
 
 ### Building it with ZMK's CI
 
@@ -687,25 +706,29 @@ workflow (Building this repository, below).
 | USB powers the half: a host, awake or asleep, or a charger | on | lit: the palette's picture |
 | the half runs on battery | off | black |
 | USB powers the half and its last key is `CONFIG_LANTERN_COUNTDOWN_STAGE_MS` (10 s) or more ago (`CONFIG_LANTERN_COUNTDOWN`) | on | lit: the whole half in the palette's next colour, a new picture every stage, the bands again after the last colour |
-| USB powers the half, but ZMK's activity state is idle (`CONFIG_ZMK_IDLE_TIMEOUT` ms, the consumer's line, without a key, sensor or pointing input on this half), and no key press of the other half has come for as long (`CONFIG_LANTERN_WAKE_ON_HIT`, on by default with the hit where `CONFIG_ZMK_SLEEP` is off) | off | black, until the next input of either half |
+| USB powers the half, but ZMK's activity state is idle (`CONFIG_ZMK_IDLE_TIMEOUT` ms, your conf's line, without a key, sensor or pointing input on this half), and no key press of the other half has come for as long (`CONFIG_LANTERN_WAKE_ON_HIT`, on by default with the hit where `CONFIG_ZMK_SLEEP` is off) | off | black, until the next input of either half |
 | the boot light: from boot and from each arrival of USB power, for the picked intro's length (the bands a second, the star waves ten) | on | the intro, cable or not |
 
-- Each half decides for itself, from its own USB port and its own activity,
-  and the other half's key presses, where the central relays them, keep it
-  in use too (`CONFIG_LANTERN_WAKE_ON_HIT`: the LEDs only, ZMK's activity
-  stays idle): typing on one half alone keeps the other lit, both go dark
-  within about a second of each other the timeout after the last key on
-  either, and a half dark for idle lights about `settle-ms` after the other
-  half's press (that press itself draws no effect on it, as a half's own
-  waking press does not; the next does). The relay reaches a half on USB
-  only, so on battery no press crosses the split. The wake is off where
-  `CONFIG_ZMK_SLEEP=y` (ZMK could power the half off with the rail on) and
-  with `=n`: typing on one half alone then leaves the other to go dark.
+- Each half decides for itself, from its own USB port and its own activity, and
+  the other half's key presses, where the central relays them, keep it in use
+  too (`CONFIG_LANTERN_WAKE_ON_HIT`: the LEDs only, ZMK's activity stays idle):
+  typing on one half alone keeps the other lit, both go dark within about a
+  second of each other the timeout after the last key on either, and a half dark
+  for idle lights about `settle-ms` after the other half's press (that press
+  itself draws no effect on it, as a half's own waking press does not; the next
+  does). The relay reaches a half on USB only, so on battery no press crosses
+  the split. The wake is off where `CONFIG_ZMK_SLEEP=y` (ZMK can power the half
+  off before the black frame is out, and LEDs that nothing unpowers would keep
+  the picture) and with `=n`: typing on one half alone then leaves the other to
+  go dark.
 - Plugging in turns the rail on (with one) and, `settle-ms` later, plays the
   intro and then writes the picture; unplugging writes a black frame and
   drops the rail 100 ms after. A reset, a suspend (the host asleep) or a
   resume on the cable changes nothing. Idle and the next input switch the
   LEDs the same way; the boot light is never cut short.
+- ZMK's soft off (`&soft_off`) and its deep sleep drop the rail at once.
+  Without a rail, LEDs whose supply is not ZMK's `ext_power` driver's can keep
+  their last picture while the half is off (read from the sources, not tried).
 - A cable plugged into an idle half plays the intro and goes dark again until
   its next key or the other half's: USB is no activity to ZMK, and lighting
   on it for longer would leave the LEDs on with no idle event to follow.
@@ -765,29 +788,28 @@ workflow (Building this repository, below).
   The clock is the half's own keys: a sensor or pointing input counts for
   ZMK's idle, not for the stages. The colours are the palette's, the host's
   or the conf's. One colour, or none: the bands until the dark.
-- The effects: a picture that moves after a key, the eight below, and the
-  layer keys, which follow the held layer instead (below the heatmap). The conf
-  builds the ones it wants into the image, and the pick says which of them
-  draw (The picks, below): the host's, kept across boots, or without one the
-  effect the Kconfig choice `LANTERN_EFFECT_DEFAULT` names, in the pick's
-  colour or the effects' own. An effect pulls an LED toward its colour at
-  full brightness and never dims the picture; a frame draws at most what
-  every LED white plus two keys white at full brightness would (the current:
-  Using it, the brightness), so more keys lit at once
-  by an effect on a white picture share that and dim alike. The brightness
-  must stay below 100 % with an effect (asserted). An effect lives its
-  design's time after a press, or on a larger board the time its shape needs
-  to cross it (a ring until it has left the board, the thin ring its half, a
-  bar until it has run the board's width; measured from the keys' places at
-  boot), so a wider board keeps it in sight; the beams keep the design's
-  fade, which answers to the gap between the halves, and the heatmap the
-  6.7 s its hottest key takes to cool (a life of seven). A frame keeps moving
-  while a press is within the picked effects' life. The presses an effect
-  still draws sit in a ring of sixteen, both halves together (the heatmap
-  keeps its heat past it): more presses
-  than that within the longest picked life (ten a second on a 29-LED half
-  with the crossing ring, fewer on a larger board) drop the oldest press's
-  effect in one frame.
+- The effects: a picture that moves after a key, the eight below, and the layer
+  keys, which follow the held layer instead (below the heatmap). The conf builds
+  the ones it wants into the image, and the pick says which of them draw (The
+  picks, below): the host's, kept across boots, or without one the effect the
+  Kconfig choice `LANTERN_EFFECT_DEFAULT` names, in the pick's colour or the
+  effects' own. An effect pulls an LED toward its colour at full brightness and
+  never dims the picture; a frame draws at most what every LED white plus two
+  keys white at full brightness would (the current: Using it, the brightness),
+  so more keys lit at once by an effect on a white picture share that and dim
+  alike. With an effect, the picture's brightness
+  (`CONFIG_LANTERN_PICTURE_BRIGHTNESS`) must stay below 100 %, except with the
+  no picture (asserted). An effect lives its design's time after a press, or on
+  a larger board the time its shape needs to cross it (a ring until it has left
+  the board, the thin ring its half, a bar until it has run the board's width;
+  measured from the keys' places at boot), so a wider board keeps it in sight;
+  the beams keep the design's fade, which answers to the gap between the halves,
+  and the heatmap the 6.7 s its hottest key takes to cool (a life of seven). A
+  frame keeps moving while a press is within the picked effects' life. The
+  presses an effect still draws sit in a ring of sixteen, both halves together
+  (the heatmap keeps its heat past it): more presses than that within the
+  longest picked life (ten a second on a 29-LED half with the crossing ring,
+  fewer on a larger board) drop the oldest press's effect in one frame.
 - The thin ring (`CONFIG_LANTERN_THIN_RING`; the pick's `thin-ring`): from
   each key this half presses (and, with the hit below, from the other half's
   keys too, in across the split) a ring one key wide spreads at twelve key
@@ -815,17 +837,17 @@ workflow (Building this repository, below).
   the picture back and its ring dyes it afresh), when the pick changes and
   whenever the LEDs light; without the countdown it stays until the LEDs go
   dark.
-- The crossing ring (`CONFIG_LANTERN_CROSS_RING`; the pick's `cross-ring`, and
-  on a BLE split it brings the hit, below): the thin ring's shape, one key
-  wide at twelve key units a second, from a pressed key across the whole
-  board: on a BLE split, a press of this half spreads out through the other
-  half, and a press of the other half, relayed by the split central, comes
-  in from the gap; elsewhere each press spreads from its key across the
-  board, a keyboard that is not a split all of it. It
-  keeps its strength until it has left the board, at full brightness within
-  the frame's cap (above), and its colour is the pressed key's slot (the
-  node's `slots`), so both halves draw one press in one colour. A key under
-  two rings shows the stronger one's colour.
+- The crossing ring (`CONFIG_LANTERN_CROSS_RING`; the pick's `cross-ring`; on a
+  BLE split it needs the hit node on this half and on the central, below): the
+  thin ring's shape, one key wide at twelve key units a second, from a pressed
+  key across the whole board: on a BLE split, a press of this half spreads out
+  through the other half, and a press of the other half, relayed by the split
+  central, comes in from the gap; elsewhere each press spreads from its key
+  across the board, a keyboard that is not a split all of it. It keeps its
+  strength until it has left the board, at full brightness within the frame's
+  cap (above), and its colour is the pressed key's slot (the node's `slots`), so
+  both halves draw one press in one colour. A key under two rings shows the
+  stronger one's colour.
 - The beams (`CONFIG_LANTERN_BEAMS`; the pick's `beams`): from each pressed
   key four beams run outward at twelve key units a second, two along its row
   and two along its column, each four fifths of a key wide and fading out
@@ -875,26 +897,25 @@ workflow (Building this repository, below).
   heat itself, so a burst of typing past the engine's ring of sixteen
   presses cools every key to its end; more than sixteen presses of both
   halves within one frame, and the oldest never count.
-- The layer keys (`CONFIG_LANTERN_LAYER_KEYS`; the pick's `layer-keys`, and
-  it brings the layer, below, so a BLE split's alone: the split central
-  sends the layer): while you hold a layer that the `layer` node's
-  `layers` names, the keys that layer gives a meaning of its own light in
-  its colour, the palette slot `layers` gives it, at full brightness within
-  the frame's cap (above), and the rest stay as the picture and the other
+- The layer keys (`CONFIG_LANTERN_LAYER_KEYS`; the pick's `layer-keys`; a BLE
+  split's alone, since the split central sends the layer: it needs the layer
+  node on this half and on the central, below): while you hold a layer that the
+  `layer` node's `layers` names, the keys that layer gives a meaning of its own
+  light in its colour, the palette slot `layers` gives it, at full brightness
+  within the frame's cap (above), and the rest stay as the picture and the other
   effects leave them. A key of its own is one whose binding on that layer is
-  neither `&none` nor `&trans` and differs from the default layer's at that
-  key, so thumbs a layer repeats from the default layer stay dark. The
-  highest held layer that `layers` names shows; a held layer it does not name
-  is passed over (keep out a layer a tap raises, such as one behind a
-  hold-tap that holds while undecided). A layer shows 60 ms after it comes
-  into view, so a short tap does not flash, and goes as soon as no named
-  layer is held. A press draws nothing of it; picked with other effects it
-  draws over them and shares the frame's cap with them, so its keys dim
-  while a press's effect lives, and a layer of many keys or a whitish
-  colour shows dimmer than one of few. A pick's colour paints every layer
-  in it, so layers told apart by colour alone then look alike. A layer of
-  one half's keys lights that half alone, and only while that half is lit:
-  a half gone dark for idle shows it from its own next input, or from the
+  neither `&none` nor `&trans` and differs from the default layer's at that key,
+  so thumbs a layer repeats from the default layer stay dark. The highest held
+  layer that `layers` names shows; a held layer it does not name is passed over
+  (keep out a layer a tap raises, such as one behind a hold-tap that holds while
+  undecided). A layer shows 60 ms after it comes into view, so a short tap does
+  not flash, and goes as soon as no named layer is held. A press draws nothing
+  of it; picked with other effects it draws over them and shares the frame's cap
+  with them, so its keys dim while a press's effect lives, and a layer of many
+  keys or a whitish colour shows dimmer than one of few. A pick's colour paints
+  every layer in it, so layers told apart by colour alone then look alike. A
+  layer of one half's keys lights that half alone, and only while that half is
+  lit: a half gone dark for idle shows it from its own next input, or from the
   other half's press that raises the layer, which wakes it
   (`CONFIG_LANTERN_WAKE_ON_HIT`).
 - The pick's colour: with one, every picked effect draws in that one colour
@@ -988,22 +1009,25 @@ confirmed, as the palette's, and the
 hits share the central's run queue with the palette (the source says what a
 half that vanishes while lit costs).
 
-The layer (`CONFIG_LANTERN_LAYER`, on wherever the `lantern,behavior-layer`
-node exists on a BLE split, named `layer` on every device like the hit's):
-the split central, where the keymap runs, sends every lit half which keys
-the layer that shows binds to something of its own and the palette slot of
-its colour, whenever that changes ([src/layer.c](src/layer.c)), from the
-same work queue as the hit and to the same halves, those whose link runs at
-latency 0 ([src/relay.c](src/relay.c)). A half whose link comes to latency 0,
-as USB power arrives, is sent the state of the moment. A half forgets the
-state when its link to the central goes and when its USB power goes, and
-takes none on battery, so a cable plugged back in shows no layer until the
-central's state arrives (under the intro the plug-in opens) rather than one
+The layer (`CONFIG_LANTERN_LAYER`, on wherever the `lantern,behavior-layer` node
+exists on a BLE split, named `layer` on every device like the hit's): the split
+central, where the keymap runs, sends every lit half which keys the layer that
+shows binds to something of its own and the palette slot of its colour, whenever
+that changes ([src/layer.c](src/layer.c)), from the same work queue as the hit
+and to the same halves, those whose link runs at latency 0
+([src/relay.c](src/relay.c)). A half whose link comes to latency 0, as USB power
+arrives, is sent the state of the moment. That change of latency is how the
+central learns that USB power reached a half, so with
+`CONFIG_ZMK_SPLIT_BLE_PREF_LATENCY=0` on the central (ZMK's default is 30) a
+half plugged back in shows a held layer only from the layer's next change. A
+half forgets the state when its link to the central goes and when its USB power
+goes, and takes none on battery, so a cable plugged back in shows no layer until
+the central's state arrives (under the intro the plug-in opens) rather than one
 from before. Nothing is kept in the settings: the state is a held key's. A
-change is one invocation a lit half for a keymap of up to 61 key positions,
-two up to 122, each device counting from its own keymap; the last is marked,
-so a half whose keymap counts other chunks than the central's still takes
-each state whole.
+change is one invocation a lit half for a keymap of up to 61 key positions, two
+up to 122, each device counting from its own keymap; the last is marked, so a
+half whose keymap counts other chunks than the central's still takes each state
+whole.
 
 ## The palette
 
@@ -1025,12 +1049,14 @@ than six colours clears the rest to `0x000000`, which the LEDs show as slot
   which ZMK's split transport carries to every half by the node's name, one
   pair of slots per invocation ([src/palette.c](src/palette.c)); nothing is
   bound to a key.
-- A half that was away when the host wrote, or that lost its settings, gets
-  the palette when it is back: the central resends it a second after each
-  battery report of a half, the first of which follows every (re)connection.
-  A half writes its flash only when a colour changed. A stored palette of
-  another slot count (a device flashed across a change of the count) is
-  ignored at load: `palette none` until the host sends again.
+- A half that was away when the host wrote, or that lost its settings, gets the
+  palette when it is back: the central resends it a second after each battery
+  report of a half, the first of which follows every (re)connection. So the half
+  has to report its battery level: ZMK's `CONFIG_ZMK_BATTERY_REPORTING`, which a
+  Bluetooth keyboard has unless its conf turns it off. A half writes its flash
+  only when a colour changed. A stored palette of another slot count (a device
+  flashed across a change of the count) is ignored at load: `palette none` until
+  the host sends again.
 - Until the host's first palette, and for good on a keyboard without a host,
   the keys paint from the conf's colours (`CONFIG_LANTERN_COLOUR_0` to `_5`,
   Using it: the colours), read as a palette; they are no palette set: the
@@ -1083,15 +1109,18 @@ host, below).
   get `tempo error: on or off, not both`), answered with `tempo ok` and the
   state; `effect` or `effect?`, `intro` or `intro?`, `tempo` or `tempo?`
   are answered with the names (and the colour), or `effect none` / `intro
-  none` / `tempo none` before any; a name not in the word's table gets
-  `effect error: no such effect` (or the intro's, or `tempo error: no such
-  state`) and changes nothing ([src/port.c](src/port.c) is the grammar;
-  `tools/lantern_port.py` writes the line and prints the reply, The host,
-  below).
-  The names, and the bit each carries on the wire: the effects'
-  `thin-ring`, `disc`, `stain`, `cross-ring`, `beams`, `water`, `dart`,
-  `heatmap`, `layer-keys` ([src/effect.h](src/effect.h)'s table; bits 7
-  and 9 are no effect's), the intros' `bands`, `star-waves`
+  none` / `tempo none` before any. A name not in the word's table gets an
+  error with the names that are (`effect error: no such effect (the names:
+  thin-ring disc ...)`, the intro's the same way, `tempo error: no such state
+  (on or off)`), a colour without a name gets `effect error: a colour alone
+  picks no effect: name one`, and neither changes anything.
+  ([src/port.c](src/port.c) is the grammar; `tools/lantern_port.py` writes the
+  line and prints the reply, The host, below.)
+- `ok` says that the central stored the pick, not that a half draws it: a half
+  whose image has none of the picked effects draws its default effect.
+- The names, and the bit each carries on the wire: the effects' are in
+  [their table](#the-effects-table), each bit as its mask (bits 7 and 9 are no
+  effect's; [src/effect.h](src/effect.h)), the intros' `bands`, `star-waves`
   ([src/intro.h](src/intro.h)'s), the tempo's `on` (bit 0) and `off` (bit
   1; [src/tempo.h](src/tempo.h): two bits, since an empty mask is no pick).
   The central's code invokes the `lantern,behavior-effect`,
@@ -1118,37 +1147,34 @@ host, below).
 ### Without a host
 
 A keyboard whose central has no host on its port picks in its conf and its
-keymap. The conf: `CONFIG_LANTERN_COLOUR_0` to `_5` are its colours (the
-palette a host would hand; Using it: the colours),
-`CONFIG_LANTERN_EFFECT_DEFAULT_<EFFECT>=y` names the effect
-drawn while no pick is stored (one of the built; without the line the stain
-when built, else the first built), `CONFIG_LANTERN_EFFECT_COLOUR=0xRRGGBB` its
-colour (default 0, the palette's colours), `CONFIG_LANTERN_INTRO_DEFAULT_<INTRO>=y`
-the intro, `CONFIG_LANTERN_TEMPO_DEFAULT` (y) whether the tempo runs. The
-keymap, on the central: `&effect <mask> <colour>` on a key picks
-on press, the mask a sum of the effects' bits in [src/effect.h](src/effect.h)'s
-order (`thin-ring` 1, `disc` 2, `stain` 4, `cross-ring` 8, `beams` 16, `water`
-32, `dart` 64, `heatmap` 1024, `layer-keys` 256; several draw together) and the colour
-`0xRRGGBB` or 0 for the palette's (`&effect 4 0xFF0000`: the stain in red);
-`&effect_next` on a key
-picks the next effect in the bits' order (the layer keys before the
-heatmap), round again after the last, and
-keeps the colour (the node `lantern,behavior-effect-next`, in the keymap's
-behaviors with `#binding-cells = <0>`, on the central's keymap;
-`CONFIG_LANTERN_EFFECT_NEXT` is on wherever it exists on the central, and
-only there: the send is the central's). With no pick
-stored its first press picks the effect after `LANTERN_EFFECT_DEFAULT` where
-the central builds effects (a dongle builds none: the table's first) and
-keeps `CONFIG_LANTERN_EFFECT_COLOUR` as read on the central, so a dongle's
-conf sets it to the halves' value (it cannot read theirs). Both store the
-pick as the host's line does, on the central and every half, and a stored
-pick wins over the conf's lines from then on ([The palette](#the-palette) says
-how to clear it); `&intro 1 0` picks the bands and `&intro 2 0` the star
-waves for the next boot light the same way (the node
-`lantern,behavior-intro`, named `intro`), and `&tempo 1 0` turns the tempo
-on and `&tempo 2 0` off (the node `lantern,behavior-tempo`, named `tempo`).
-This repository's check build compiles the bindings:
-[config/pick_keys.dtsi](config/pick_keys.dtsi).
+keymap. The conf: `CONFIG_LANTERN_COLOUR_0` to `_5` are its colours (the palette
+a host would hand; Using it: the colours),
+`CONFIG_LANTERN_EFFECT_DEFAULT_<EFFECT>=y` names the effect drawn while no pick
+is stored (one of the built; without the line the stain when built, else the
+first built), `CONFIG_LANTERN_EFFECT_COLOUR=0xRRGGBB` its colour (default 0, the
+palette's colours), `CONFIG_LANTERN_INTRO_DEFAULT_<INTRO>=y` the intro,
+`CONFIG_LANTERN_TEMPO_DEFAULT` (y) whether the tempo runs. The keymap, on the
+central: `&effect <mask> <colour>` on a key picks on press, the mask a sum of
+the masks in [the effects' table](#the-effects-table) (several draw together)
+and the colour `0xRRGGBB` or 0 for the palette's (`&effect 4 0xFF0000`: the
+stain in red); `&effect_next` on a key picks the next effect in the masks' order
+(the layer keys before the heatmap), round again after the last, and keeps the
+colour (the node `lantern,behavior-effect-next`, in the keymap's behaviors with
+`#binding-cells = <0>`, on the central's keymap; `CONFIG_LANTERN_EFFECT_NEXT` is
+on wherever it exists on the central, and only there: the send is the
+central's). The key steps through the effects the central builds. A dongle builds
+none, so there it steps through the whole table, the effects your halves lack
+included. With no pick stored its first press picks the effect after
+`LANTERN_EFFECT_DEFAULT` (on a dongle the table's first) and keeps
+`CONFIG_LANTERN_EFFECT_COLOUR` as read on the central, so a dongle's conf sets
+it to the halves' value (it cannot read theirs). Both keys store the pick as the
+host's line does, on the central and every half, and a stored pick wins over the
+conf's lines from then on ([The palette](#the-palette) says how to clear it);
+`&intro 1 0` picks the bands and `&intro 2 0` the star waves for the next boot
+light the same way (the node `lantern,behavior-intro`, named `intro`), and
+`&tempo 1 0` turns the tempo on and `&tempo 2 0` off (the node
+`lantern,behavior-tempo`, named `tempo`). This repository's check build compiles
+the bindings: [config/pick_keys.dtsi](config/pick_keys.dtsi).
 
 ## The host
 
@@ -1185,7 +1211,7 @@ instead. The tool passes the word and its arguments through as they are and
 knows no name and no colour: the firmware refuses what it does not know and
 says why (an argument shaped like a reply, `effect none`, is refused here,
 since the firmware would ignore the line: there is no none, a pick names one
-or more of the built names). Exit 0 for `ok` or an ask's answer, 1 for an
+or more of the firmware's names). Exit 0 for `ok` or an ask's answer, 1 for an
 error reply, no reply (an image without `CONFIG_LANTERN_PORT`, or another
 program reading the port, which takes the reply) or no device, 2 for bad
 usage. `--wait S` first polls up to S seconds for the device (plugged in,
@@ -1216,90 +1242,10 @@ nothing shaped like a reply ever written (`<word> ok ...`, `<word> none`,
 cannot start a loop, but a host that answered replies would); and one
 reader of the port at a time.
 
-### A sprite's colours
-
+The keys can also take the colours of the sprite that
 [zmk-vfx-beacon](https://github.com/akira-toriyama/zmk-vfx-beacon)'s Prospector
-Dongle plays a sprite, and the keys can take its colours: zmk-vfx-beacon's
-`tools/sprite_colours.py <front.gif> [<back.gif>]` prints the colours the
-sprite shows most, one line of five `RRGGBB` words (`--count 6` for six),
-the one for slot 0 first, from the GIF alone (zmk-vfx-beacon's README, The sprite
-pack), and the line is the palette's arguments:
-
-```sh
-python3 tools/lantern_port.py --name Corne palette $(python3 ../zmk-vfx-beacon/tools/sprite_colours.py sprite.gif)
-```
-
-The GIF is the one the device shows. For an image built with a sprite
-(zmk-vfx-beacon's Actions route, or its `./scripts/build.sh --sprite`) it is the
-GIF the image was built from, which zmk-vfx-beacon's `python3
-tools/sprite_fetch.py --number <n> --lang en --out <dir>` fetches as
-`<dir>/sprite.gif` (with the run's inputs as its flags where they were not the
-defaults); the image embeds the front view alone, so that GIF's colours are the
-screen's.
-For a device whose sprite the sprite sender swaps, `sprite-sender colours
---config <sender.json>` prints the same line for the GIF it sent last, its
-back view counted (zmk-vfx-beacon's README, The sprite sender). The colours are
-the GIF's: like the GIF, keep them out of anything public.
-
-A keyboard without a host, or one to have the colours from its first boot,
-takes them in its conf instead, `CONFIG_LANTERN_COLOUR_0` to `_5` (Using it:
-the colours), in the conf of each device with a `lantern,keys` node: each
-half's own, or one both halves share, as the Corne's `corne.conf`, which ZMK
-merges into every `corne_*` shield's build (a dongle has no keys for them):
-
-```sh
-python3 ../zmk-vfx-beacon/tools/sprite_colours.py sprite.gif | awk '{ for (i = 1; i <= NF; i++) printf "CONFIG_LANTERN_COLOUR_%d=0x%s\n", i - 1, $i }' >> config/corne.conf
-```
-
-A slot left 0 shows slot 0's colour, so five colours give slot 5 slot 0's;
-and a palette from a host wins over them ([The palette](#the-palette)). This is
-the one route for a keyboard whose central has no host on its port.
-
-### Every morning
-
-The sprite sender swaps the Prospector Dongle's sprite from a LaunchAgent
-(zmk-vfx-beacon's README, The Mac route, whose agent runs the sender alone). For
-the keys to follow the day's sprite, the agent runs a script in the sender's
-place: the swap, then the colours, so that a morning whose swap failed
-changes nothing and the keys keep matching the screen, and then, say, the
-effect of the day, one of the built ones in turn by the date.
-`/Users/you/sprite-morning.sh`:
-
-```sh
-#!/bin/sh
-set -eu
-sender=/Users/you/zmk-vfx-beacon/tools/sprite-sender/SpriteSender.app/Contents/MacOS/sprite-sender
-config=/Users/you/sprite-sender/sender.json
-port() { python3 /Users/you/zmk-vfx-lantern/tools/lantern_port.py --name Corne --wait 600 "$@"; }
-
-"$sender" daily --config "$config"
-colours=$("$sender" colours --config "$config")
-# shellcheck disable=SC2086
-port palette ${colours:?}
-# the effect of the day: the built ones in turn, by the day (UTC)
-set -- thin-ring disc stain cross-ring beams water dart heatmap
-shift $(( $(date +%s) / 86400 % $# ))
-port effect "$1"
-```
-
-The agent's `ProgramArguments`, in place of the sender's:
-
-```xml
-  <array>
-    <string>/bin/sh</string>
-    <string>/Users/you/sprite-morning.sh</string>
-  </array>
-```
-
-The rest of the plist is zmk-vfx-beacon's: six every morning, the log in
-`~/Library/Logs`, which now keeps the colours along with the sender's lines
-(read by you alone). `--wait 600` waits up to ten minutes for the keyboard
-(hidden by a KVM switch, say) and asks again while a rebooted central has
-not loaded its settings; the exit status is the first failed step's (`set
--e`; `${colours:?}` stops an empty line, which would ask instead of set), and
-a failed swap sends nothing. The effect's names are the port's (The picks):
-list the ones your conf builds, and a stored pick of the layer keys is
-replaced by the day's (`effect <name> layer-keys` adds them back).
+Dongle plays, once or every morning:
+[docs/sprite-colours.md](docs/sprite-colours.md).
 
 ## Building this repository
 
@@ -1308,30 +1254,36 @@ replaced by the day's (`effect <name> layer-keys` adds them back).
 ./scripts/build.sh corne_left   # one
 ./scripts/build.sh --logging    # with USB logging; the module's lines are INFO
 ./scripts/build.sh --help       # every option
+./scripts/harness/run.sh        # src/ compiled for the Mac, its frames and messages checked
 ```
 
-Docker, a west workspace under `~/.cache/zmk-vfx-lantern`, the images in
-`firmware/`. They are build checks, not a keyboard's firmware: both halves
-of the Cyboard Imprint (Cyboard's stock config plus the consumer-side lines
-of [config/imprint.overlay](config/imprint.overlay), with the rail; the left
-half on the module's defaults, the right half a whole consumer's half,
-every effect and both intros over the no picture, with the tempo and the
-wake: [config/imprint_right.conf](config/imprint_right.conf)) and its
-`imprint_dongle` shield, the split central with the port, and both halves of
-ZMK's Corne on the nice!nano ([config/corne.dtsi](config/corne.dtsi), which each
-half's overlay includes: no rail, no `slots`, no `coords`, the places from the
-shield's physical layout; the left half the central with the port its board
-lacks, [config/corne_left.overlay](config/corne_left.overlay)), and ZMK's
-Reviung41 on the nice!nano, a keyboard that is not a split, with the port
-on the keyboard ([config/reviung41.overlay](config/reviung41.overlay)). A consumer's
-keymap and roles are its own, and no check build's `positions` is a
-measurement: each Corne half lists its own keys in key order, the two Imprint
-halves share one list. CI builds the same targets on every pull request and weekly against the moving branches,
-failing one where a line of its conf does not take (Kconfig only warns), and
-runs the host tool's tests, `python3 -m unittest discover tools`, on Linux
-and macOS (a pseudo-terminal stands for the port). Every
-push to `main` refreshes one rolling draft release of the notes, with nothing
-attached; publishing the draft by hand creates the tag.
+`build.sh` needs Docker and rsync, on macOS or Linux. It keeps a west workspace
+under `~/.cache/zmk-vfx-lantern`, which one run at a time uses, and puts the
+images in `firmware/`. The harness needs clang on macOS and no Docker; a change
+under `src/` has to pass it.
+
+The images are build checks, not a keyboard's firmware: both halves of the
+Cyboard Imprint (Cyboard's stock config plus the consumer-side lines of
+[config/imprint.overlay](config/imprint.overlay), with the rail; the left half
+on the module's defaults, the right half a whole consumer's half, every effect
+and both intros over the no picture, with the tempo and the wake:
+[config/imprint_right.conf](config/imprint_right.conf)) and its `imprint_dongle`
+shield, the split central with the port, and both halves of ZMK's Corne on the
+nice!nano ([config/corne.dtsi](config/corne.dtsi), which each half's overlay
+includes: no rail, no `slots`, no `coords`, the places from the shield's
+physical layout; the left half the central with the port its board lacks,
+[config/corne_left.overlay](config/corne_left.overlay)), and ZMK's Reviung41 on
+the nice!nano, a keyboard that is not a split, with the port on the keyboard
+([config/reviung41.overlay](config/reviung41.overlay)). A consumer's keymap and
+roles are its own, and no check build's `positions` is a measurement: each Corne
+half lists its own keys in key order, the two Imprint halves share one list. CI
+builds the same targets on every pull request and weekly against the moving
+branches, failing one where a line of its conf does not take (Kconfig only
+warns). It runs the harness where a pull request changes `src/`, and the host
+tool's tests, `python3 -m unittest discover tools`, on Linux and macOS (a
+pseudo-terminal stands for the port). Every push to `main` refreshes one rolling
+draft release of the notes, with nothing attached; publishing the draft by hand
+creates the tag.
 
 A `--logging` image writes the log lines of Nothing lights, above, to any serial
 reader at 115200.
@@ -1340,12 +1292,13 @@ reader at 115200.
 
 The one keyboard this module has run on is the Cyboard Imprint of
 [akira-toriyama/canon](https://github.com/akira-toriyama/canon), whose config
-carries the real overlays and confs; what was seen on its hardware, and when,
-is in [CLAUDE.md](CLAUDE.md). Its host is its own `scripts/dongle.py`, whose
+carries the real overlays and confs; what was seen on its hardware, and when, is
+in [CLAUDE.md](CLAUDE.md). Its host is its own `scripts/dongle.py`, whose
 `palette`, `effect`, `intro` and `tempo` write the lines of The host to its
-Imprint Dongle; its mornings run as Every morning says, with that script in
-the tool's place. Its keymap binds no pick keys (Without a host), and its
-patches carry the fix of zmk#3522 (Then, as you want them: the split).
+Imprint Dongle; its mornings run as [Every
+morning](docs/sprite-colours.md#every-morning) says, with that script in the
+tool's place. Its keymap binds no pick keys (Without a host), and its patches
+carry the fix of zmk#3522 (Then, as you want them: the split).
 
 ## License
 
