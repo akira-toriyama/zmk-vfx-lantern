@@ -6,9 +6,11 @@ import contextlib
 import fcntl
 import io
 import os
+import re
 import select
 import sys
 import tempfile
+import termios
 import threading
 import time
 import tty
@@ -19,8 +21,32 @@ import lantern_port  # noqa: E402
 
 NOT_READY = b"palette error: not ready: the settings have not loaded yet"
 SIX = b"112233 445566 778899 AABBCC DDEEFF 000000"
-LINE_LIMIT = 167  # src/port.c's with nine effect names (23 + 16 a name; the PRELUDE's margin covers 62)
 WORDS = (b"palette", b"effect", b"intro", b"tempo")
+UNKNOWN = b"effect error: no such effect (the names: thin-ring disc)"
+SOURCES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
+
+
+def line_limit():
+    """src/port.c's LINE_LIMIT from its own macros and the picks' tables: the
+    longest pick line. The palette's line is shorter while a table has three
+    names or more. An error, so a failed run, when a source no longer reads
+    as here."""
+    def find(name, pattern):
+        with open(os.path.join(SOURCES, name), encoding="utf-8") as f:
+            found = re.search(pattern, f.read(), re.M)
+        if found is None:
+            raise AssertionError("src/%s has no line like %s: line_limit() reads LINE_LIMIT from it" % (name, pattern))
+        return found
+
+    name_max = int(find("port.c", r"^#define PICK_NAME_MAX (\d+)$").group(1))
+    head, colour = map(int, find("port.c", r"^#define PICK_LINE\(count\) \((\d+) \+ (\d+) \+ "
+                                           r"\(PICK_NAME_MAX \+ 1\) \* \(count\)\)$").groups())
+    names = max(find("%s.h" % pick, r"^#define LANTERN_%s_LIST\(X\)(?:.*\\\n)+.*$" % pick.upper()).group(0).count(" X(")
+                for pick in ("effect", "intro", "tempo"))
+    return head + colour + (name_max + 1) * names
+
+
+LINE_LIMIT = line_limit()
 
 
 class FakeCentral:
@@ -38,6 +64,9 @@ class FakeCentral:
     def __init__(self, script):
         self.master, self.slave = os.openpty()
         tty.setraw(self.slave)  # no echo: what the test writes as the device must not come back as the host's
+        attrs = termios.tcgetattr(self.slave)
+        attrs[6][termios.VMIN] = 255  # left on the port by an earlier program
+        termios.tcsetattr(self.slave, termios.TCSANOW, attrs)
         fcntl.fcntl(self.master, fcntl.F_SETFL, fcntl.fcntl(self.master, fcntl.F_GETFL) | os.O_NONBLOCK)
         self.path = os.ttyname(self.slave)
         self.script = list(script)
@@ -201,9 +230,8 @@ class MainTest(unittest.TestCase):
         self.assertEqual(lines, [b"intro?"])
 
     def test_an_error_reply_exits_1(self):
-        status, out, _, _ = self.main([(b"effect nosuch", b"effect error: no such effect (the names: effect?)")],
-                                      ["effect", "nosuch"])
-        self.assertEqual((status, out), (1, "effect error: no such effect (the names: effect?)\n"))
+        status, out, _, _ = self.main([(b"effect nosuch", UNKNOWN)], ["effect", "nosuch"])
+        self.assertEqual((status, out), (1, UNKNOWN.decode() + "\n"))
 
     def test_no_reply_exits_1_and_says_why(self):
         status, out, err, _ = self.main([(b"colour?", None)], ["--timeout", "0.3", "colour"])

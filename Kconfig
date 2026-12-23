@@ -1005,8 +1005,9 @@ config LANTERN_PALETTE
 
 config LANTERN_PORT
     bool "Take palette, effect, intro and tempo commands on a USB CDC ACM port of the device that runs the keymap"
+    default n if ZMK_STUDIO_TRANSPORT_UART
     default y
-    depends on LANTERN_PALETTE || LANTERN_EFFECT || LANTERN_INTRO || LANTERN_TEMPO_PICK
+    depends on LANTERN_PALETTE || LANTERN_PICK
     depends on !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
     depends on USB_CDC_ACM
     select UART_INTERRUPT_DRIVEN
@@ -1026,7 +1027,8 @@ config LANTERN_PORT
       "intro ok" and the name, and "intro" or "intro?" asks (LANTERN_INTRO);
       "tempo on" or "tempo off" (src/tempo.h's names, one) picks whether
       the tempo runs the same way, answered with "tempo ok" and the state,
-      and "tempo" or "tempo?" asks (LANTERN_TEMPO_PICK). tools/lantern_port.py
+      and "tempo" or "tempo?" asks (LANTERN_TEMPO_PICK). A name that is
+      none of a word's gets an error with the names. tools/lantern_port.py
       writes a line and prints the reply (README, The host). The port's rate
       is untouched: 1200 baud is zmk-vfx-beacon's bootloader entry. A reply
       is written without waiting for a reader; a line that begins with none
@@ -1034,5 +1036,11 @@ config LANTERN_PORT
       interrupt callback of every CDC ACM port, of which a device keeps one,
       which is why one file reads every word: a consumer that gives a port
       to a shell or another reader sets this n.
+
+      Off by default in a build with ZMK Studio over USB
+      (ZMK_STUDIO_TRANSPORT_UART, the studio-rpc-usb-uart snippet), which
+      needs that callback on its own port. Set y there where the central has
+      another CDC ACM port (the XIAO BLE's board has one): this reads that
+      one and leaves Studio's alone. With no other port the build fails.
 
 endmenu

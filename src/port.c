@@ -53,12 +53,13 @@
  * The three picks share one grammar (a word, then names from the word's table,
  * then the argument where the word takes one, the effects' colour) over one
  * mechanism (src/pick.c): a pick word is a table, its instance's get and send,
- * whether it takes a colour, and its error reasons, static strings (the parse
- * runs on the system work queue, whose stack the behavior path below it
- * shares). A colour is exactly six hex digits, either case; the reply
- * writes upper case. A name is one of the table's, exactly, and read before
- * a colour, so a name spelled in six hex letters (none today) would take a
- * lower-case colour of that spelling. A line that begins
+ * whether it takes a colour, and its error reasons, static strings, the list
+ * of the names in the one for an unknown name too (the parse runs on the
+ * system work queue, whose stack the behavior path below it shares). A colour
+ * is exactly six hex digits, either case; the reply writes upper case. A name
+ * is one of the table's, exactly, and read before a colour, so a name spelled
+ * in six hex letters (none today) would take a lower-case colour of that
+ * spelling. A line that begins
  * with none of the words is not for this file and gets no reply (the port may carry
  * anything else the host sends), and so is a line shaped like one of the
  * replies ("palette ok …", "effect none", "… error: …"): a host whose terminal
@@ -74,9 +75,10 @@
  * on a line of its own (a newline first): in a logging image the log thread
  * writes its lines byte by byte and the reply may land in the middle of one.
  * "ok" means the value is stored here and the halves' invocations are queued
- * (src/palette.c says when a half gets it), not that a half has it; before
- * the settings have loaded at boot the answer is an error, so a line cannot
- * race the load.
+ * (src/palette.c says when a half gets it), not that a half has it. Before
+ * the settings have loaded at boot every command gets the error "not ready",
+ * an ask too: a set would race the load, and an ask would answer none for a
+ * value that is stored.
  *
  * - Zephyr's interrupt-driven UART API on the CDC ACM device. The legacy
  *   class driver runs the callback on the USB device work queue
@@ -104,6 +106,11 @@
  *   may open any of the resulting ports. A device keeps one UART callback,
  *   which is why one file reads every word: a consumer that gives a port to
  *   a shell or another reader turns CONFIG_LANTERN_PORT off.
+ * - All but ZMK Studio's (the chosen zmk,studio-rpc-uart, with
+ *   CONFIG_ZMK_STUDIO_TRANSPORT_UART): Studio sets its callback at
+ *   POST_KERNEL (ZMK app/src/studio/uart_rpc_transport.c), and port_init()
+ *   would replace it without an error. Kconfig turns the port off by default
+ *   in such a build, whose one CDC ACM port is often Studio's.
  */
 
 #include <errno.h>
@@ -118,6 +125,8 @@
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/settings/settings.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 
@@ -128,8 +137,7 @@
 
 LOG_MODULE_REGISTER(lantern_port, LOG_LEVEL_INF);
 
-BUILD_ASSERT(IS_ENABLED(CONFIG_LANTERN_PALETTE) || IS_ENABLED(CONFIG_LANTERN_EFFECT) ||
-                 IS_ENABLED(CONFIG_LANTERN_INTRO) || IS_ENABLED(CONFIG_LANTERN_TEMPO_PICK),
+BUILD_ASSERT(IS_ENABLED(CONFIG_LANTERN_PALETTE) || IS_ENABLED(CONFIG_LANTERN_PICK),
              "CONFIG_LANTERN_PORT has no word to answer without the palette or a pick");
 
 #define PALETTE_WORD "palette"
@@ -137,8 +145,9 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_LANTERN_PALETTE) || IS_ENABLED(CONFIG_LANTERN_EFF
 /* The longest name a pick's table may carry (asserted below), and the longest
  * line worth reading and the longest reply: "palette " and six slots of six
  * digits and a space each (49 and, with "ok ", 52), or a pick's word, every
- * name of its table with a space each and a colour with its space (7); the
- * longest error reply ("not ready: ...") is 58. */
+ * name of its table with a space each and a colour with its space (7). The
+ * longest error replies list a table's names (asserted below); "not ready:
+ * ..." is 58. */
 #define PICK_NAME_MAX 15
 #define PALETTE_LINE (16 + 7 * LANTERN_PALETTE_SLOTS)
 #define PICK_LINE(count) (16 + 7 + (PICK_NAME_MAX + 1) * (count))
@@ -155,6 +164,16 @@ LANTERN_INTRO_LIST(NAME_FITS_)
 LANTERN_TEMPO_LIST(NAME_FITS_)
 #undef NAME_FITS_
 
+/* The reason for a name that is not in the table, with the names that are. */
+#define NAME_TEXT_(sym, bit, name, ops) " " name
+#define UNKNOWN(what, list) "no such " what " (the names:" list(NAME_TEXT_) ")"
+#define UNKNOWN_FITS_(word, list)                                                                  \
+    BUILD_ASSERT(sizeof(word " error: " UNKNOWN(word, list)) <= REPLY_MAX,                         \
+                 "the error that lists " word "'s names is longer than REPLY_MAX")
+UNKNOWN_FITS_("effect", LANTERN_EFFECT_LIST);
+UNKNOWN_FITS_("intro", LANTERN_INTRO_LIST);
+#undef UNKNOWN_FITS_
+
 /* The USB work queue's side: bytes into a line. */
 struct port {
     const struct device *dev;
@@ -169,7 +188,10 @@ struct line {
     char text[LINE_LIMIT + 1];
 };
 
-K_MSGQ_DEFINE(lines, sizeof(struct line), LINES_WAITING, 4);
+/* External linkage (Zephyr's macro), hence the module's prefix. */
+K_MSGQ_DEFINE(lantern_port_lines, sizeof(struct line), LINES_WAITING, 4);
+
+static atomic_t settings_loaded;
 
 static void reply(const struct device *dev, const char *text) {
     uart_poll_out(dev, '\n');
@@ -185,9 +207,13 @@ static void reply_error(const struct device *dev, const char *word, const char *
     reply(dev, text);
 }
 
+static void reply_not_ready(const struct device *dev, const char *word) {
+    reply_error(dev, word, "not ready: the settings have not loaded yet");
+}
+
 static void reply_not_sent(const struct device *dev, const char *word, int rc) {
-    if (rc == -EAGAIN) {
-        reply_error(dev, word, "not ready: the settings have not loaded yet");
+    if (rc == -EAGAIN) { /* this file's commit ran, the value's own is still to come */
+        reply_not_ready(dev, word);
         return;
     }
     char reason[32];
@@ -298,35 +324,33 @@ static void handle_palette(const struct device *dev, const char *s) {
 
 #endif /* IS_ENABLED(CONFIG_LANTERN_PALETTE) */
 
-#if IS_ENABLED(CONFIG_LANTERN_EFFECT) || IS_ENABLED(CONFIG_LANTERN_INTRO) ||                       \
-    IS_ENABLED(CONFIG_LANTERN_TEMPO_PICK)
+#if IS_ENABLED(CONFIG_LANTERN_PICK)
 
-/* A pick's word (the header): its table, in the table's order, and its
- * instance's get and send (src/effect.h, src/intro.h, src/tempo.h). */
 struct named_bit {
     uint32_t bit;
     const char *name;
 };
 
+/* A pick's word (the header): its table, in the table's order, and its
+ * instance's get and send (src/effect.h, src/intro.h, src/tempo.h). */
 struct pick_word {
     const char *word;
     const struct named_bit *names;
     size_t count;
+    uint32_t all; /* every bit of the table */
     bool (*get)(uint32_t *mask, uint32_t *arg);
     int (*send)(uint32_t mask, uint32_t arg);
     bool colour;         /* the word takes a trailing colour, the pick's argument (the effects') */
     const char *unknown; /* the error's reason for a name not in the table */
     const char *several; /* and for several names where the pick takes one; NULL where it takes any */
+    const char *unnamed; /* and for a colour without a name; NULL where the word takes no colour */
 };
 
 static void reply_pick(const struct device *dev, const struct pick_word *w, const char *head) {
-    uint32_t mask = 0, arg = 0, known = 0;
+    uint32_t mask = 0, arg = 0;
     char text[REPLY_MAX];
 
-    for (size_t i = 0; i < w->count; i++) {
-        known |= w->names[i].bit;
-    }
-    if (!w->get(&mask, &arg) || (mask & known) == 0) {
+    if (!w->get(&mask, &arg) || (mask & w->all) == 0) {
         snprintk(text, sizeof(text), "%s none", w->word);
     } else {
         int n = snprintk(text, sizeof(text), "%s%s", w->word, head);
@@ -382,8 +406,7 @@ static void handle_pick(const struct device *dev, const struct pick_word *w, con
         return;
     }
     if (mask == 0) {
-        /* a colour alone names no effect */
-        reply_error(dev, w->word, w->unknown);
+        reply_error(dev, w->word, w->unnamed);
         return;
     }
     int rc = w->send(mask, colour);
@@ -404,85 +427,84 @@ static void handle_pick(const struct device *dev, const struct pick_word *w, con
 }
 
 #define NAMED_BIT_(sym, bit, name, ops) {BIT(bit), name},
+#define NAMES(list) (const struct named_bit[]){list(NAMED_BIT_)}
 
-#endif /* IS_ENABLED(CONFIG_LANTERN_EFFECT) || IS_ENABLED(CONFIG_LANTERN_INTRO) || IS_ENABLED(CONFIG_LANTERN_TEMPO_PICK) */
-
+static const struct pick_word words[] = {
 #if IS_ENABLED(CONFIG_LANTERN_EFFECT)
-
-static const struct named_bit effect_names[] = {LANTERN_EFFECT_LIST(NAMED_BIT_)};
-static const struct pick_word effect_word = {
-    .word = "effect",
-    .names = effect_names,
-    .count = ARRAY_SIZE(effect_names),
-    .get = lantern_effect_get,
-    .send = lantern_effect_send,
-    .colour = true,
-    .unknown = "no such effect (the names: effect?)",
-    .several = NULL,
-};
-
-#endif /* IS_ENABLED(CONFIG_LANTERN_EFFECT) */
-
+    {
+        .word = "effect",
+        .names = NAMES(LANTERN_EFFECT_LIST),
+        .count = LANTERN_EFFECT_COUNT,
+        .all = LANTERN_EFFECT_ALL,
+        .get = lantern_effect_get,
+        .send = lantern_effect_send,
+        .colour = true,
+        .unknown = UNKNOWN("effect", LANTERN_EFFECT_LIST),
+        .several = NULL,
+        .unnamed = "a colour alone picks no effect: name one",
+    },
+#endif
 #if IS_ENABLED(CONFIG_LANTERN_INTRO)
-
-static const struct named_bit intro_names[] = {LANTERN_INTRO_LIST(NAMED_BIT_)};
-static const struct pick_word intro_word = {
-    .word = "intro",
-    .names = intro_names,
-    .count = ARRAY_SIZE(intro_names),
-    .get = lantern_intro_get,
-    .send = lantern_intro_send,
-    .colour = false,
-    .unknown = "no such intro (the names: intro?)",
-    .several = "one intro at a time",
-};
-
-#endif /* IS_ENABLED(CONFIG_LANTERN_INTRO) */
-
+    {
+        .word = "intro",
+        .names = NAMES(LANTERN_INTRO_LIST),
+        .count = LANTERN_INTRO_COUNT,
+        .all = LANTERN_INTRO_ALL,
+        .get = lantern_intro_get,
+        .send = lantern_intro_send,
+        .colour = false,
+        .unknown = UNKNOWN("intro", LANTERN_INTRO_LIST),
+        .several = "one intro at a time",
+        .unnamed = NULL,
+    },
+#endif
 #if IS_ENABLED(CONFIG_LANTERN_TEMPO_PICK)
-
-static const struct named_bit tempo_names[] = {LANTERN_TEMPO_LIST(NAMED_BIT_)};
-static const struct pick_word tempo_word = {
-    .word = "tempo",
-    .names = tempo_names,
-    .count = ARRAY_SIZE(tempo_names),
-    .get = lantern_tempo_get,
-    .send = lantern_tempo_send,
-    .colour = false,
-    .unknown = "no such state (on or off)",
-    .several = "on or off, not both",
+    {
+        .word = "tempo",
+        .names = NAMES(LANTERN_TEMPO_LIST),
+        .count = LANTERN_TEMPO_COUNT,
+        .all = LANTERN_TEMPO_ALL,
+        .get = lantern_tempo_get,
+        .send = lantern_tempo_send,
+        .colour = false,
+        .unknown = "no such state (on or off)",
+        .several = "on or off, not both",
+        .unnamed = NULL,
+    },
+#endif
 };
 
-#endif /* IS_ENABLED(CONFIG_LANTERN_TEMPO_PICK) */
+#endif /* IS_ENABLED(CONFIG_LANTERN_PICK) */
+
+/* Whether the settings have loaded; the reply when they have not. */
+static bool ready(const struct device *dev, const char *word) {
+    if (!atomic_get(&settings_loaded)) {
+        reply_not_ready(dev, word);
+        return false;
+    }
+    return true;
+}
 
 static void handle(const struct line *l) {
     const char *s;
 #if IS_ENABLED(CONFIG_LANTERN_PALETTE)
     s = arguments(l->text, PALETTE_WORD);
     if (s != NULL) {
-        handle_palette(l->dev, s);
+        if (ready(l->dev, PALETTE_WORD)) {
+            handle_palette(l->dev, s);
+        }
         return;
     }
 #endif
-#if IS_ENABLED(CONFIG_LANTERN_EFFECT)
-    s = arguments(l->text, effect_word.word);
-    if (s != NULL) {
-        handle_pick(l->dev, &effect_word, s);
-        return;
-    }
-#endif
-#if IS_ENABLED(CONFIG_LANTERN_INTRO)
-    s = arguments(l->text, intro_word.word);
-    if (s != NULL) {
-        handle_pick(l->dev, &intro_word, s);
-        return;
-    }
-#endif
-#if IS_ENABLED(CONFIG_LANTERN_TEMPO_PICK)
-    s = arguments(l->text, tempo_word.word);
-    if (s != NULL) {
-        handle_pick(l->dev, &tempo_word, s);
-        return;
+#if IS_ENABLED(CONFIG_LANTERN_PICK)
+    for (size_t i = 0; i < ARRAY_SIZE(words); i++) {
+        s = arguments(l->text, words[i].word);
+        if (s != NULL) {
+            if (ready(l->dev, words[i].word)) {
+                handle_pick(l->dev, &words[i], s);
+            }
+            return;
+        }
     }
 #endif
 }
@@ -491,7 +513,7 @@ static void handle(const struct line *l) {
 static void handle_lines(struct k_work *work) {
     ARG_UNUSED(work);
     struct line l;
-    while (k_msgq_get(&lines, &l, K_NO_WAIT) == 0) {
+    while (k_msgq_get(&lantern_port_lines, &l, K_NO_WAIT) == 0) {
         handle(&l);
     }
 }
@@ -503,7 +525,7 @@ static void complete(struct port *p) {
     struct line l = {.dev = p->dev};
     memcpy(l.text, p->text, p->len);
     l.text[p->len] = '\0';
-    if (k_msgq_put(&lines, &l, K_NO_WAIT) < 0) {
+    if (k_msgq_put(&lantern_port_lines, &l, K_NO_WAIT) < 0) {
         LOG_WRN("%s: a line dropped, %d already waiting", p->dev->name, LINES_WAITING);
         return;
     }
@@ -549,9 +571,19 @@ static void on_rx(const struct device *dev, void *user_data) {
     }
 }
 
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_UART)
+#define IS_STUDIO_(node_id) IS_EQ(DT_DEP_ORD(node_id), DT_DEP_ORD(DT_CHOSEN(zmk_studio_rpc_uart)))
+#define PORT_OF(node_id)                                                                           \
+    COND_CODE_1(IS_STUDIO_(node_id), (), ({.dev = DEVICE_DT_GET(node_id)}, ))
+#else
 #define PORT_OF(node_id) {.dev = DEVICE_DT_GET(node_id)},
+#endif
 
 static struct port ports[] = {DT_FOREACH_STATUS_OKAY(zephyr_cdc_acm_uart, PORT_OF)};
+BUILD_ASSERT(ARRAY_SIZE(ports) > 0 || !IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_UART),
+             "CONFIG_LANTERN_PORT has no USB CDC ACM port to read: the one there is is ZMK Studio's "
+             "(zmk,studio-rpc-uart). Set CONFIG_LANTERN_PORT=n, or give the central another "
+             "zephyr,cdc-acm-uart node");
 
 static int port_init(void) {
     for (size_t i = 0; i < ARRAY_SIZE(ports); i++) {
@@ -571,3 +603,20 @@ static int port_init(void) {
 }
 
 SYS_INIT(port_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+
+/* The settings: nothing of the port's own is stored, only the load's end
+ * matters. */
+static int on_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
+    ARG_UNUSED(name);
+    ARG_UNUSED(len);
+    ARG_UNUSED(read_cb);
+    ARG_UNUSED(cb_arg);
+    return -ENOENT;
+}
+
+static int on_commit(void) {
+    atomic_set(&settings_loaded, 1);
+    return 0;
+}
+
+SETTINGS_STATIC_HANDLER_DEFINE(lantern_port, "lantern/port", NULL, on_set, on_commit, NULL);
