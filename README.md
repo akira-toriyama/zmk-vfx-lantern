@@ -270,8 +270,8 @@ Go through these on the half that stays dark:
    open its USB serial port at 115200. Leave the half alone for 30 s, then press
    a key: `dark: idle` and then `lit: usb powered` say that the module does its
    part, and the fault is in the supply (3) or the wiring. `dark: on battery`
-   with the cable in says that the half sees no USB power, and
-   `frame not written` that the strip's driver refused the frame.
+   is an old line, from before the cable was in, and
+   `frame not written` says that the strip's driver refused the frame.
 
 The module's log lines, all at INFO but the failures (`rrggbb` a colour, `N` a
 number):
@@ -357,7 +357,8 @@ has keys. Measure each half of a split on its own, with its cable in.
 
 5. The LED under a key is number 6 x the second colour + the first. Write the
    keys' positions in the order of those numbers: that list is `positions`. Take
-   the `slots`, the colours and the countdown's line out again.
+   the `slots`, the colours and the countdown's line out again. A number that no
+   key showed is an LED under none: give it the nearest key's position.
 
 A board or a shield whose devicetree has no LED strip needs that node first:
 [ZMK's underglow page](https://zmk.dev/docs/development/hardware-integration/lighting/underglow)
