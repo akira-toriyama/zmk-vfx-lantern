@@ -60,9 +60,10 @@ static void cap(const char *name, uint32_t ms, uint32_t base) {
     palette_five();
 }
 
-/* With the crossing ring, against the ring alone. */
+/* With the crossing ring, against each of the two alone. */
 static void with_cross(const char *name, uint32_t key, uint32_t bit, uint32_t ms, uint32_t base) {
     struct led_rgb ring[LED_COUNT];
+    struct led_rgb alone[LED_COUNT];
     uint32_t longer = MAX(ms, (uint32_t)CROSS_MS);
     bool m;
     pick(true, LANTERN_EFFECT_CROSS_RING);
@@ -70,12 +71,19 @@ static void with_cross(const char *name, uint32_t key, uint32_t bit, uint32_t ms
     press(key);
     frame(base + 100, NULL, NULL);
     memcpy(ring, strip_out, sizeof(ring));
+    pick(true, bit);
+    fake_now = base;
+    press(key);
+    frame(base + 100, NULL, NULL);
+    memcpy(alone, strip_out, sizeof(alone));
     pick(true, bit | LANTERN_EFFECT_CROSS_RING);
     fake_now = base;
     press(key);
     frame(base + 100, &m, NULL);
     CHECK(m && (bit == LANTERN_EFFECT_CROSS_RING || memcmp(ring, strip_out, sizeof(ring)) != 0),
           "%s: moving %d at 100 ms with the crossing ring, or nothing but the ring", name, m);
+    CHECK(bit == LANTERN_EFFECT_CROSS_RING || memcmp(alone, strip_out, sizeof(alone)) != 0,
+          "%s: the crossing ring beside it not drawn", name);
     frame(base + longer - 10, &m, NULL);
     CHECK(m, "%s: not moving with the crossing ring at %u ms", name, longer - 10);
     frame(base + longer, &m, NULL);
