@@ -27,9 +27,8 @@
  *   ZMK's split transport carries it by the node's name and why the name is at
  *   most 8 characters; on a keyboard that is not a split ZMK runs it here
  *   alone): param1 = the mask, absolute, param2 = the argument (0
- *   without one), press only (the release is nothing: src/effect.c,
- *   src/intro.c, src/tempo.c). A key of the central's keymap bound to the behavior
- *   invokes it the same way (ZMK app/src/behavior.c: a GLOBAL behavior goes
+ *   without one), press only (the release is nothing: src/pick.h). A key of
+ *   the central's keymap bound to the behavior invokes it the same way (ZMK app/src/behavior.c: a GLOBAL behavior goes
  *   to every half and then runs here), its release too, which does nothing
  *   anywhere. One
  *   invocation a pick, so the central's run queue, which src/palette.c
