@@ -11,21 +11,19 @@
 #   ./scripts/build.sh                    # every target in build.yaml
 #   ./scripts/build.sh imprint_right      # one shield; its board comes from build.yaml
 #   ./scripts/build.sh <board>:<shield>   # a pair that build.yaml does not list
-#   ./scripts/build.sh --logging          # every target with a USB port to log to
+#   ./scripts/build.sh --logging
 #   ./scripts/build.sh --kconfig CONFIG_LANTERN_INTRO_STAR_WAVES=y --tag star
 #   ./scripts/build.sh --update           # west update first
 #   ./scripts/build.sh --clean            # delete what it made in the workspace and exit
 #
 # Options:
-#   --logging         USB CDC logging: CONFIG_ZMK_USB_LOGGING=y, a 4 KiB CDC ring
+#   --logging         USB CDC logging: ZMK's zmk-usb-logging snippet, which gives
+#                     every board a port of its own to log to, a 4 KiB CDC ring
 #                     buffer that holds the boot log until the host opens the
 #                     port (ZMK's 1 KiB default keeps about 1 KB of it), and ZMK
 #                     at INFO level (CONFIG_ZMK_LOGGING_MINIMAL=y; this module's
 #                     own lines are INFO either way). For ZMK's DEBUG add
-#                     --kconfig CONFIG_ZMK_LOGGING_MINIMAL=n. Only a target
-#                     with a CDC ACM port can log: without a shield the run
-#                     leaves the others of build.yaml out, and one of them by
-#                     name is refused.
+#                     --kconfig CONFIG_ZMK_LOGGING_MINIMAL=n.
 #   --kconfig CONFIG_NAME=VALUE
 #                     one more Kconfig line, merged after the logging lines.
 #                     Repeatable; the images carry -kconfig.
@@ -87,7 +85,6 @@ SHIELDS=()
 # whole boot log (zmk-vfx-beacon, hardware 2026-09-29). The ring is allocated twice
 # (RX and TX, Zephyr cdc_acm.c): 6 KiB more RAM.
 LOGGING_CONF=(
-  CONFIG_ZMK_USB_LOGGING=y
   CONFIG_USB_CDC_ACM_RINGBUF_SIZE=4096
   CONFIG_ZMK_LOGGING_MINIMAL=y
 )
@@ -254,28 +251,6 @@ for row in "${TARGETS[@]}"; do
     *[!A-Za-z0-9_/@.-]*) die 1 "build.yaml: the item with shield ${row##*	} needs one board, unquoted and with nothing after it" ;;
   esac
 done
-# ZMK_USB_LOGGING selects USB_CDC_ACM, which needs a zephyr,cdc-acm-uart node: a
-# target without one stops at the configure, "Aborting due to Kconfig warnings",
-# after the targets before it have built. scripts/expect/ says which those are.
-if [ "$LOGGING" -eq 1 ]; then
-  listed="$(./scripts/build-targets.sh)"
-  loggable=()
-  portless=()
-  for row in "${TARGETS[@]}"; do
-    if grep -qxF -- "$row" <<<"$listed" && grep -qxF '!CONFIG_USB_CDC_ACM' "scripts/expect/${row##*	}.txt"; then
-      portless+=("${row##*	}")
-    else
-      loggable+=("$row")
-    fi
-  done
-  if [ ${#portless[@]} -gt 0 ]; then
-    why="no CDC ACM port to log to (its devicetree has no zephyr,cdc-acm-uart node)"
-    if [ ${#SHIELDS[@]} -gt 0 ]; then die 2 "--logging: ${portless[*]}: $why"; fi
-    echo "build.sh: --logging leaves out ${portless[*]}: $why" >&2
-    [ ${#loggable[@]} -gt 0 ] || die 2 "--logging: no target of build.yaml has a CDC ACM port"
-    TARGETS=("${loggable[@]}")
-  fi
-fi
 # The images are named by the shield alone (below).
 twice="$(printf '%s\n' "${TARGETS[@]}" | sort -u | cut -f2 | sort | uniq -d)"
 [ -z "$twice" ] || die 2 "two boards for the shield ${twice%%$'\n'*}: run them one at a time with --tag"
@@ -287,7 +262,11 @@ twice="$(printf '%s\n' "${TARGETS[@]}" | sort -u | cut -f2 | sort | uniq -d)"
 # still override it. Container paths: $WS is /workspace there.
 SUFFIX=""
 FRAGMENTS=()
+# The snippet, not CONFIG_ZMK_USB_LOGGING=y alone: the line needs a CDC ACM node
+# chosen as the console, which only the Imprint Dongle's board has.
+LOG_SNIPPET=""
 if [ "$LOGGING" -eq 1 ]; then
+  LOG_SNIPPET=zmk-usb-logging
   SUFFIX="$SUFFIX-logging"
   FRAGMENTS+=(/workspace/kconfig/logging.conf)
 fi
@@ -344,7 +323,7 @@ for row in "${TARGETS[@]}"; do TARGET_LIST+="${row%%	*}:${row##*	} "; done
 echo "workspace   : $WS"
 echo "image       : $IMAGE"
 echo "west update : $([ "$NEED_UPDATE" -eq 1 ] && echo yes || echo 'no (cached; --update forces it)')"
-if [ "$LOGGING" -eq 1 ]; then echo "logging     : ${LOGGING_CONF[*]}"; fi
+if [ "$LOGGING" -eq 1 ]; then echo "logging     : snippet $LOG_SNIPPET, ${LOGGING_CONF[*]}"; fi
 if [ ${#KCONFIG[@]} -gt 0 ]; then echo "kconfig     : ${KCONFIG[*]}"; fi
 echo "targets     :"
 for row in "${TARGETS[@]}"; do echo "  ${row%%	*} / ${row##*	} -> firmware/${row##*	}$SUFFIX.uf2"; done
@@ -360,6 +339,7 @@ docker run --rm \
   -e TARGETS="$TARGET_LIST" \
   -e SUFFIX="$SUFFIX" \
   -e FRAGMENTS="$FRAGMENT_LIST" \
+  -e LOG_SNIPPET="$LOG_SNIPPET" \
   "$IMAGE" bash -c '
 set -euo pipefail
 git config --global --add safe.directory "*"
@@ -377,6 +357,8 @@ mkdir -p /workspace/output
 # environment (zephyr_get()).
 EXTRA=()
 if [ -n "$FRAGMENTS" ]; then EXTRA+=("-DEXTRA_CONF_FILE=$FRAGMENTS"); fi
+WITH=()
+if [ -n "$LOG_SNIPPET" ]; then WITH+=(-S "$LOG_SNIPPET"); fi
 SCRIPTS=/workspace/module/scripts
 LISTED="$("$SCRIPTS/build-targets.sh")"
 for t in $TARGETS; do
@@ -386,7 +368,7 @@ for t in $TARGETS; do
   # build.log under tee. An empty directory is no build to clean.
   rm -rf "$DIR"
   mkdir -p "$DIR"
-  west build -p -s zmk/app -d "$DIR" -b "$BOARD" -- \
+  west build -p -s zmk/app -d "$DIR" -b "$BOARD" "${WITH[@]}" -- \
     -DSHIELD="$SH" -DZMK_CONFIG=/workspace/ws/config -DZMK_EXTRA_MODULES=/workspace/module \
     "${EXTRA[@]}" 2>&1 | tee "$DIR/build.log"
   "$SCRIPTS/check-conf-taken.sh" "$DIR/build.log" config/*.conf ${FRAGMENTS//;/ }
