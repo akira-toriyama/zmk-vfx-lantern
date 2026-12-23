@@ -1,12 +1,14 @@
 /* Runs the real src/latency.c on the host: a split half on USB power and on
  * battery over one link to the central, the times and the latencies it asks
- * for, and what reaches the link. Under it, a model of what Zephyr's host does
- * with a half's request (subsys/bluetooth/host/conn.c, hci_core.c): the first
- * HOLD_MS of a connection only the last request is kept, and sent at their
- * end; later ones are sent at once, refused when a link may not have the
- * parameters or a request is still under way; REPLY_MS after a send the
- * link's parameters are reported, the asked ones or, from a central that
- * refuses, the unchanged ones. "fails 0" is a pass. */
+ * for, and what reaches the link. Under it, a model of what Zephyr does with a
+ * half's request. The host (subsys/bluetooth/host/conn.c, hci_core.c): the
+ * first HOLD_MS of a connection only the last request is kept, and sent at
+ * their end; later ones are sent at once, refused when a link may not have the
+ * parameters. The link layer (subsys/bluetooth/controller/ll_sw/ull_llcp.c):
+ * one request at a time, a request sent meanwhile waiting its turn, not
+ * refused; REPLY_MS after its turn comes the link's parameters are reported,
+ * the asked ones or, from a central that refuses, the unchanged ones. "fails
+ * 0" is a pass. */
 #include <stdlib.h>
 
 #include "latency.c"
@@ -15,6 +17,7 @@
 
 #define HOLD_MS CONFIG_BT_CONN_PARAM_UPDATE_TIMEOUT
 #define REPLY_MS 50
+#define PROCEDURES 6 /* CONFIG_BT_CTLR_LLCP_LOCAL_PROC_CTX_BUF_NUM of a half */
 #define LONG_MS 600000 /* past every wait of the source */
 
 /* the half's link to the central; the first of fake_links is an older one's */
@@ -65,7 +68,10 @@ static void expect(struct log *log, const struct request *want, size_t n) {
 /* the host and the link layer */
 static int64_t hold_ends = -1, reply_at = -1;
 static bool kept;
-static struct bt_le_conn_param kept_param, under_way;
+static struct bt_le_conn_param kept_param;
+/* the latencies sent and not yet reported, the first under way */
+static uint16_t turns[PROCEDURES];
+static int nturns;
 static bool refuses;    /* the central refuses what it is sent */
 static int send_errors; /* the next sends to fail */
 /* a test's hook, one shot, run as the source asks: a thread that preempts it */
@@ -84,12 +90,14 @@ static int send_request(const struct bt_le_conn_param *p) {
         send_errors--;
         return -EIO;
     }
-    if (reply_at >= 0) {
+    if (nturns == PROCEDURES) {
         return -EACCES;
     }
     note(&sent_log, p->latency);
-    under_way = *p;
-    reply_at = fake_now + REPLY_MS;
+    turns[nturns++] = p->latency;
+    if (nturns == 1) {
+        reply_at = fake_now + REPLY_MS;
+    }
     return 0;
 }
 
@@ -126,8 +134,11 @@ static void host_runs(void) {
         }
     }
     if (reply_at >= 0 && reply_at <= fake_now) {
-        reply_at = -1;
-        report(central->interval, refuses ? central->latency : under_way.latency, central->timeout);
+        uint16_t latency = turns[0];
+        nturns--;
+        memmove(turns, turns + 1, (size_t)nturns * sizeof(turns[0]));
+        reply_at = nturns > 0 ? fake_now + REPLY_MS : -1;
+        report(central->interval, refuses ? central->latency : latency, central->timeout);
     }
 }
 
@@ -177,6 +188,7 @@ static void disconnect(void) {
     central->held = false;
     central->state = BT_CONN_STATE_DISCONNECTED;
     hold_ends = reply_at = -1;
+    nturns = 0;
     kept = false;
 }
 
@@ -409,16 +421,18 @@ int main(void) {
     ASKED({RETRY_MS, 30});
     LATENCY(30);
 
-    /* the cable out as latency 0 is asked: the battery's is asked at once,
-     * refused while the first request is under way, and again a second after
-     * that one's report */
+    /* the cable out as latency 0 is asked: the battery's latency is asked at
+     * once, though the link still has it, and the link layer takes the two
+     * requests in turn */
     begin_settled("unplugged as it asks", false);
     on_ask = hook_unplug;
     usb(true);
-    run_to(REPLY_MS + RETRY_MS + REPLY_MS);
+    run_to(REPLY_MS);
     CHECK(on_ask == NULL, "%s: the hook did not run", scene);
-    ASKED({0, 0}, {0, 30}, {REPLY_MS + RETRY_MS, 30});
-    SENT({0, 0}, {REPLY_MS + RETRY_MS, 30});
+    LATENCY(0);
+    run_to(2 * REPLY_MS);
+    ASKED({0, 0}, {0, 30});
+    SENT({0, 0}, {0, 30});
     LATENCY(30);
 
     /* the old link's object outlives it, or another link comes first on which
