@@ -81,6 +81,7 @@
 #include <zmk/events/position_state_changed.h>
 #include <zmk/split/central.h>
 
+#include "local_event.h"
 #include "press.h"
 #include "relay.h"
 #endif
@@ -156,13 +157,8 @@ static void relay(struct k_work *work) {
                 .param1 = p.position,
                 .param2 = 0,
             };
-            struct zmk_behavior_binding_event event = {
-                .layer = 0,
-                .position = p.position,
-                .timestamp = k_uptime_get(),
-                .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
-            };
-            int err = zmk_split_central_invoke_behavior(s, &binding, event, true);
+            int err = zmk_split_central_invoke_behavior(s, &binding,
+                                                        lantern_local_event(p.position), true);
             if (err < 0) {
                 LOG_WRN("hit to half %u not sent: %d", s, err);
             }

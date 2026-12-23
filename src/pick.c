@@ -256,7 +256,7 @@ int lantern_pick_send(struct lantern_pick *p, uint32_t m, uint32_t a) {
         return -EAGAIN;
     }
     struct zmk_behavior_binding binding = binding_of(p, m, a);
-    return zmk_behavior_invoke_binding(&binding, lantern_local_event(), true);
+    return zmk_behavior_invoke_binding(&binding, lantern_local_event(0), true);
 }
 
 #endif /* where the keymap runs */
@@ -274,7 +274,7 @@ static void resend(struct k_work *work) {
     }
     struct zmk_behavior_binding binding =
         binding_of(p, (uint32_t)atomic_get(&p->mask), (uint32_t)atomic_get(&p->arg));
-    int err = zmk_split_central_invoke_behavior(r->source, &binding, lantern_local_event(), true);
+    int err = zmk_split_central_invoke_behavior(r->source, &binding, lantern_local_event(0), true);
     if (err < 0) {
         LOG_WRN("%s: resend to half %u failed: %d", p->name, r->source, err);
         return;

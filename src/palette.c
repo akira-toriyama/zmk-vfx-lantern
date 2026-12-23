@@ -299,7 +299,7 @@ int lantern_palette_send(const uint32_t *in, size_t count) {
     int rc = 0;
     for (uint32_t pair = 0; pair < PAIRS; pair++) {
         struct zmk_behavior_binding binding = pair_binding(pair, next[2 * pair], next[2 * pair + 1]);
-        int err = zmk_behavior_invoke_binding(&binding, lantern_local_event(), true);
+        int err = zmk_behavior_invoke_binding(&binding, lantern_local_event(0), true);
         if (err < 0 && rc == 0) {
             rc = err;
         }
@@ -328,7 +328,7 @@ static void resend(struct k_work *work) {
             pair_binding(pair, (uint32_t)atomic_get(&colours[2 * pair]),
                          (uint32_t)atomic_get(&colours[2 * pair + 1]));
         int err =
-            zmk_split_central_invoke_behavior(r->source, &binding, lantern_local_event(), true);
+            zmk_split_central_invoke_behavior(r->source, &binding, lantern_local_event(0), true);
         if (err < 0) {
             LOG_WRN("resend to half %u failed: %d", r->source, err);
             return;

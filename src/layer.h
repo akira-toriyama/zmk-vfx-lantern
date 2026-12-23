@@ -59,9 +59,26 @@ static inline bool lantern_layer_has(const uint32_t w[], uint32_t k) {
     return ((w[2 * c + 1] & LANTERN_LAYER_HIGH_MASK) >> (off - 32)) & 1;
 }
 
+/* Key position k, below ZMK_KEYMAP_LEN, into the state w: what
+ * lantern_layer_has() reads. */
+static inline void lantern_layer_put(uint32_t w[], uint32_t k) {
+    uint32_t c = k / LANTERN_LAYER_CHUNK_KEYS, off = k % LANTERN_LAYER_CHUNK_KEYS;
+
+    if (off < 32) {
+        w[2 * c] |= BIT(off);
+    } else {
+        w[2 * c + 1] |= BIT(off - 32);
+    }
+}
+
 /* The palette slot of a chunk's param2. */
 static inline uint32_t lantern_layer_slot(uint32_t param2) {
     return param2 >> LANTERN_LAYER_SLOT_SHIFT;
+}
+
+/* A chunk's param2 that has no slot yet, with the palette slot slot. */
+static inline uint32_t lantern_layer_with_slot(uint32_t param2, uint32_t slot) {
+    return param2 | (slot << LANTERN_LAYER_SLOT_SHIFT);
 }
 
 #if IS_ENABLED(CONFIG_LANTERN_LAYER_KEYS)

@@ -136,11 +136,11 @@
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include <zmk/event_manager.h>
 #include <zmk/events/layer_state_changed.h>
-#include <zmk/events/position_state_changed.h>
 #include <zmk/keymap.h>
 #include <zmk/matrix.h>
 #include <zmk/split/central.h>
 
+#include "local_event.h"
 #include "relay.h"
 #elif IS_ENABLED(CONFIG_LANTERN_LAYER_KEYS)
 #include <zmk/event_manager.h>
@@ -362,20 +362,14 @@ static void state_of(struct state *s, zmk_keymap_layers_state_t layers) {
             (layer != base && same_binding(b, zmk_keymap_get_layer_binding_at_idx(base, k)))) {
             continue;
         }
-        uint32_t c = k / LANTERN_LAYER_CHUNK_KEYS, off = k % LANTERN_LAYER_CHUNK_KEYS;
-
-        if (off < 32) {
-            s->w[2 * c] |= BIT(off);
-        } else {
-            s->w[2 * c + 1] |= BIT(off - 32);
-        }
+        lantern_layer_put(s->w, k);
         any = true;
     }
     if (!any) {
         return; /* nothing of its own: no layer shown */
     }
     for (size_t c = 0; c < LANTERN_LAYER_CHUNKS; c++) {
-        s->w[2 * c + 1] |= (uint32_t)shown[p + 1] << LANTERN_LAYER_SLOT_SHIFT;
+        s->w[2 * c + 1] = lantern_layer_with_slot(s->w[2 * c + 1], shown[p + 1]);
     }
 }
 
@@ -402,13 +396,9 @@ static int send_to(uint8_t s, const struct state *now) {
             .param1 = now->w[2 * c],
             .param2 = now->w[2 * c + 1],
         };
-        struct zmk_behavior_binding_event event = {
-            .layer = 0,
-            .position = c | (c == LANTERN_LAYER_CHUNKS - 1 ? LANTERN_LAYER_LAST : 0),
-            .timestamp = k_uptime_get(),
-            .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
-        };
-        int err = zmk_split_central_invoke_behavior(s, &binding, event, true);
+        uint32_t position = c | (c == LANTERN_LAYER_CHUNKS - 1 ? LANTERN_LAYER_LAST : 0);
+        int err =
+            zmk_split_central_invoke_behavior(s, &binding, lantern_local_event(position), true);
 
         if (err < 0) {
             return err;
