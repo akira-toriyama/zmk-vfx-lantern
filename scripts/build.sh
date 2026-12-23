@@ -100,9 +100,6 @@ lock_workspace() {
     if [ "$rc" -eq 1 ]; then die 1 "another build.sh uses $WS"; fi
   fi
   [ "$rc" -eq 0 ] || die 1 "cannot lock $WS/.lock"
-  # A --clean that ended between the open and the lock deleted the file, and the
-  # next run would make and lock another one.
-  [ -e "$WS/.lock" ] || die 1 "another build.sh has just cleaned $WS: run this one again"
 }
 
 # Only what this script made: $ZMK_WS may be a directory with other things in
@@ -118,8 +115,8 @@ clean_workspace() {
     docker run --rm -v "$WS:/workspace" -w /workspace "$IMAGE" rm -rf "${made[@]}" ||
       die 1 "cannot delete ${made[*]} in $WS (on Linux root owns the container's files: use sudo)"
   fi
-  rm -f "$WS/.lock"
-  rmdir "$WS" 2>/dev/null || true
+  # .lock stays: a run that has opened a deleted one locks it beside the next
+  # run, which makes and locks its own.
 }
 
 while [ $# -gt 0 ]; do
