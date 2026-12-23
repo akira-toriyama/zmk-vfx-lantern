@@ -3,49 +3,47 @@
  *
  * SPDX-License-Identifier: MIT
  *
- * The palette: six colours (0xRRGGBB, slots 0..5: five from the day's sprite
- * and a spare, canon t-0967) that the host hands the keyboard's central
- * (src/port.c; a split's, or the keyboard itself when it is not a split),
- * which the central and every half keep in their settings across boots, and which a half's key LEDs show in the picture
- * (src/keys.c; by default the bands its lantern,keys node draws, slots 0..4
- * left to right across canon's halves; its effects, canon t-6ttk, paint
- * from the same colours).
+ * The palette: six colours (0xRRGGBB, slots 0..5) that the host hands the
+ * keyboard's central (src/port.c; a split's, or the keyboard itself when it is
+ * not a split), which the central and every half keep in their settings across
+ * boots, and which a half's key LEDs show in the picture (src/keys.c; by
+ * default the bands its lantern,keys node draws; its effects paint from the
+ * same colours).
  *
  * - One path for every change, the behavior `lantern,behavior-palette`: the
  *   central's code invokes it with zmk_behavior_invoke_binding(), whose
- *   BEHAVIOR_LOCALITY_GLOBAL sends the same invocation to every half over
- *   ZMK's split transport (app/src/behavior.c) and then runs it here, so the
- *   central stores its own copy by the same handler the halves run (on a
- *   keyboard that is not a split it only runs here). ZMK's
- *   transport carries a behavior by its devicetree node name (at most 8
- *   characters: ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN 9 in the Bluetooth payload,
- *   app/include/zmk/split/bluetooth/service.h; src/node_name.h asserts it)
- *   and two 32-bit parameters
- *   (app/src/split/central.c): the node is named `palette` on every device
- *   (the consumer's keymap or overlay), and an invocation
- *   carries one pair of slots, param1 = pair << 24 | the first slot's colour,
- *   param2 = the second slot's, so a palette is three invocations. Press
- *   only; no release is sent or needed. ZMK's central puts each command into
- *   its run queue (CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE, 5 by
- *   default) from the caller's thread, here the system work queue, and
- *   drains it on its own preemptible thread, one GATT write without response
- *   per command, which blocks only while the ATT TX pool
- *   (CONFIG_BT_ATT_TX_COUNT, shared by both halves) is empty; a put into a
- *   full queue waits up to 100 ms for the drain and then drops the oldest
- *   queued command (app/src/split/bluetooth/central.c,
- *   split_bt_invoke_behavior_payload). A set from the port queues every
- *   half's three in one go, 6 for two halves. The queue is asserted to hold
- *   a whole palette for every half, PAIRS x the peripheral count, and the
- *   picks' one more a half each (src/pick.c asserts the sum, six a half with
- *   the three picks; a consumer with two halves sets 12, canon's
- *   config/imprint_dongle.conf): a set that starts on an empty queue then
- *   goes in without waiting, and a drain stalled for 100 ms (a half that
- *   stopped acknowledging) drops commands queued before the set, never the
+ *   BEHAVIOR_LOCALITY_GLOBAL sends the same invocation to every half over ZMK's
+ *   split transport (app/src/behavior.c) and then runs it here, so the central
+ *   stores its own copy by the same handler the halves run (on a keyboard that
+ *   is not a split it only runs here). ZMK's transport carries a behavior by
+ *   its devicetree node name (at most 8 characters:
+ *   ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN 9 in the Bluetooth payload,
+ *   app/include/zmk/split/bluetooth/service.h; src/node_name.h asserts it) and
+ *   two 32-bit parameters (app/src/split/central.c): the node is named
+ *   `palette` on every device (the consumer's keymap or overlay), and an
+ *   invocation carries one pair of slots, param1 = pair << 24 | the first
+ *   slot's colour, param2 = the second slot's, so a palette is three
+ *   invocations. Press only; no release is sent or needed. ZMK's central puts
+ *   each command into its run queue
+ *   (CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE, 5 by default) from the
+ *   caller's thread, here the system work queue, and drains it on its own
+ *   preemptible thread, one GATT write without response per command, which
+ *   blocks only while the ATT TX pool (CONFIG_BT_ATT_TX_COUNT, shared by both
+ *   halves) is empty; a put into a full queue waits up to 100 ms for the drain
+ *   and then drops the oldest queued command
+ *   (app/src/split/bluetooth/central.c, split_bt_invoke_behavior_payload). A
+ *   set from the port queues every half's three in one go, 6 for two halves.
+ *   The queue is asserted to hold a whole palette for every half, PAIRS x the
+ *   peripheral count, and the picks' one more a half each (src/pick.c asserts
+ *   the sum, six a half with the three picks; a consumer with two halves sets
+ *   12, canon's config/imprint_dongle.conf): a set that starts on an empty
+ *   queue then goes in without waiting, and a drain stalled for 100 ms (a half
+ *   that stopped acknowledging) drops commands queued before the set, never the
  *   set's own, where ZMK's 5 would drop the first half's slots 0-1, the ones
- *   seen (read 2026-10-19, ZMK 4dd95d78; on an idle link 5 drops nothing
- *   either, the drain takes the first command while the sixth put waits). A
- *   resend is one half's three, with each pick's one (src/pick.c), both
- *   halves' at once when both report together.
+ *   seen (read in ZMK's source; on an idle link 5 drops nothing either, the
+ *   drain takes the first command while the sixth put waits). A resend is one
+ *   half's three, with each pick's one (src/pick.c), both halves' at once when
+ *   both report together.
  * - Settings: "lantern/palette/colours", the six colours as one value, saved
  *   when a colour changed or the first palette arrived and not otherwise; a
  *   value of another size (stored by a build with another slot count) is
@@ -70,20 +68,20 @@
  *   away when the host set the palette, or that lost its settings, gets it at
  *   its next battery report. ZMK's split central raises
  *   zmk_peripheral_battery_state_changed once after every (re)connection, from
- *   the one read it makes during service discovery, then at every change of
- *   the level, and with 0 on disconnection (app/src/split/bluetooth/central.c;
+ *   the one read it makes during service discovery, then at every change of the
+ *   level, and with 0 on disconnection (app/src/split/bluetooth/central.c;
  *   hence CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING, asserted). A
- *   half back with an empty battery reports 0 as well, so a 0 asks for a
- *   resend too: ZMK drops the one to a half that is gone, with "Source not
- *   connected" in its log for each invocation, and the report of a half back
- *   within the wait starts the wait again, so that half gets one resend.
- *   There is no event on the central for a half's connection itself (ZMK
- *   4dd95d78 raises zmk_split_peripheral_status_changed on the half only).
- *   The send waits LANTERN_RESEND_DELAY_MS (src/send.h, which the picks'
- *   resends share): the read's answer may arrive before the discovery has
- *   found the half's run-behavior characteristic, and a command sent until
- *   then is dropped with "Run behavior handle not found". A level report is
- *   a few an hour at most, and the half compares before it writes.
+ *   half back with an empty battery reports 0 as well, so a 0 asks for a resend
+ *   too: ZMK drops the one to a half that is gone, with "Source not connected"
+ *   in its log for each invocation, and the report of a half back within the
+ *   wait starts the wait again, so that half gets one resend. There is no event
+ *   on the central for a half's connection itself (ZMK raises
+ *   zmk_split_peripheral_status_changed on the half only). The send waits
+ *   LANTERN_RESEND_DELAY_MS (src/send.h, which the picks' resends share): the
+ *   read's answer may arrive before the discovery has found the half's
+ *   run-behavior characteristic, and a command sent until then is dropped with
+ *   "Run behavior handle not found". A level report is a few an hour at most,
+ *   and the half compares before it writes.
  * - Threads: the behavior handler runs where ZMK runs behaviors, on a half the
  *   Bluetooth receive work queue that delivers the central's write (ZMK
  *   app/src/split/bluetooth/service.c, CONFIG_BT_RECV_WORKQ_BT), on the
@@ -103,8 +101,8 @@
  *   itself drops a command for a half that is not connected or still in
  *   discovery, or when its queue overflows (above). The next battery report
  *   of the half resends the whole palette; on a half whose level does not
- *   move (full, on a charger) that can be hours. canon's call (t-0967): the
- *   palette is a toy, optimistic is fine.
+ *   move (full, on a charger) that can be hours. Accepted: until then the
+ *   half's LEDs show its old colours, and nothing else is wrong.
  */
 
 #define DT_DRV_COMPAT lantern_behavior_palette

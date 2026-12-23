@@ -4,48 +4,40 @@
  * SPDX-License-Identifier: MIT
  *
  * Light the key LEDs while USB powers this half and the half is in use, and
- * keep them dark otherwise: on battery, and once ZMK's activity state has
- * left ACTIVE (CONFIG_LANTERN_OFF_WHEN_IDLE) with no key press of another
- * half relayed within the idle timeout (the wake, CONFIG_LANTERN_WAKE_ON_HIT,
- * below). Lit = the LED rail on, where
- * the consumer has one (CONFIG_LANTERN_RAIL: the lantern,rail node's gpios),
- * then the palette's picture (lantern_keys_light(), src/keys.c); dark = a
- * black frame (lantern_keys_blank()), then the rail off BLANK_MS later.
- * Without a rail node the machine runs the same with a rail that is nowhere
- * (rail_set() does nothing, the settle is 0 ms): the LEDs' supply is the
- * board's, ZMK's ext_power driver's or always on, and dark is the black
- * frame alone (canon t-41g7: a board whose LEDs cannot be unpowered keeps
- * the rule and loses only the saving). The boot light:
- * with an intro built (CONFIG_LANTERN_INTROS, src/intros/), the LEDs light at
- * boot whatever the power and play the picked intro for its length, which
- * lantern_keys_boot_light() returns when told the boot light is on, before
- * the light (it is told off again at the end, with the LEDs lit); then the
- * rule applies. The boot light opens again whenever USB power arrives, unless
- * it is already open: a cable plugged in, into an idle half too, plays the
- * intro, then the rule applies as after a boot (the user's wish, canon t-5v1f:
- * the light at power-on, by the switch or by the cable; the bands, a second of
- * the palette's bands, are the intro a consumer has without a line). Without
- * an intro built there is no boot light. The rule stays true while the boot
- * light is open, so only its deadline is
- * pending, as at boot. The LIT step cannot tell that deadline from a rule
- * change, so an arrival processed while a dark step (an unplug's, an idle's
- * or the wake's end's) is still queued would end its intro at once; the USB
- * events cannot overtake that step:
- * ZMK raises them from one work item that reads the live state, and the USB
- * driver's queue is cooperative at the system queue's priority (Opus review,
- * 2026-10-21). Raise the event or open the boot light from elsewhere and
- * that breaks.
+ * keep them dark otherwise: on battery, and once ZMK's activity state has left
+ * ACTIVE (CONFIG_LANTERN_OFF_WHEN_IDLE) with no key press of another half
+ * relayed within the idle timeout (the wake, CONFIG_LANTERN_WAKE_ON_HIT,
+ * below). Lit = the LED rail on, where the consumer has one
+ * (CONFIG_LANTERN_RAIL: the lantern,rail node's gpios), then the palette's
+ * picture (lantern_keys_light(), src/keys.c); dark = a black frame
+ * (lantern_keys_blank()), then the rail off BLANK_MS later. Without a rail node
+ * the machine runs the same with a rail that is nowhere (rail_set() does
+ * nothing, the settle is 0 ms): the LEDs' supply is the board's, ZMK's
+ * ext_power driver's or always on, and dark is the black frame alone, without
+ * the saving. The boot light: with an intro built (CONFIG_LANTERN_INTROS,
+ * src/intros/), the LEDs light at boot whatever the power and play the picked
+ * intro for its length, which lantern_keys_boot_light() returns when told the
+ * boot light is on, before the light (it is told off again at the end, with the
+ * LEDs lit); then the rule applies. The boot light opens again whenever USB
+ * power arrives, unless it is already open: a cable plugged in, into an idle
+ * half too, plays the intro, then the rule applies as after a boot. Without an
+ * intro built there is no boot light. The rule stays true while the boot light
+ * is open, so only its deadline is pending, as at boot. The LIT step cannot
+ * tell that deadline from a rule change, so an arrival processed while a dark
+ * step (an unplug's, an idle's or the wake's end's) is still queued would end
+ * its intro at once; the USB events cannot overtake that step: ZMK raises them
+ * from one work item that reads the live state, and the USB driver's queue is
+ * cooperative at the system queue's priority. Raise the event or open the boot
+ * light from elsewhere and that breaks.
  *
  * - With a rail node the rail is driven here, never by ZMK's
- *   zmk,ext-power-generic driver:
- *   its init turns the rail on, its settings handler restores a stored
- *   "ext_power/state/<node>" (a stored off, from a stock keymap's &ext_power
- *   EP_OFF, kept the left half of canon's Cyboard Imprint dark, 2026-10-19),
- *   and with CONFIG_ZMK_SLEEP=n nothing turns the rail off again. The
- *   consumer keeps its EXT_POWER node disabled; a gpio hog may hold the pin
- *   low from POST_KERNEL (before it the pin is in its reset state, an input)
- *   until lantern_init() configures it at APPLICATION; nothing reserves a
- *   hogged pin.
+ *   zmk,ext-power-generic driver: its init turns the rail on, its settings
+ *   handler restores a stored "ext_power/state/<node>" (on hardware a stored
+ *   off, from a stock keymap's &ext_power EP_OFF, kept a half dark), and with
+ *   CONFIG_ZMK_SLEEP=n nothing turns the rail off again. The consumer keeps its
+ *   EXT_POWER node disabled; a gpio hog may hold the pin low from POST_KERNEL
+ *   (before it the pin is in its reset state, an input) until lantern_init()
+ *   configures it at APPLICATION; nothing reserves a hogged pin.
  * - The power-off: ZMK suspends every device before it powers the SoC off
  *   (app/src/pm.c: the soft off, CONFIG_ZMK_PM_SOFT_OFF, and the idle check of
  *   CONFIG_ZMK_SLEEP, app/src/activity.c), and its ext_power driver drops the
@@ -127,30 +119,28 @@
  *   light that needs no idle event, and lights nothing else until its next
  *   input or the other half's next press (or while the wake's last press is
  *   within the timeout): USB is no activity to ZMK, and lighting on it for
- *   longer would leave the LEDs on with no idle event to follow. On battery
- *   the idle input
- *   changes nothing (the rule is already false) and is only kept current.
- *   In canon's halves the other subscribers ZMK links are battery.c, which
- *   pauses its sampling while idle, and the PMW3610 driver's idle sleeper,
- *   which does nothing without its force-awake property (zmk.map,
- *   2026-10-19; the sleeper read 2026-10-28). The countdown
- *   (src/keys.c) changes the picture every CONFIG_LANTERN_COUNTDOWN_STAGE_MS
- *   from its own clock of the half's keys; the dark stays this rule's.
+ *   longer would leave the LEDs on with no idle event to follow. On battery the
+ *   idle input changes nothing (the rule is already false) and is only kept
+ *   current. In canon's halves the other subscribers ZMK links are battery.c,
+ *   which pauses its sampling while idle, and the PMW3610 driver's idle
+ *   sleeper, which does nothing without its force-awake property (from zmk.map
+ *   and the driver's source). The countdown (src/keys.c) changes the picture
+ *   every CONFIG_LANTERN_COUNTDOWN_STAGE_MS from its own clock of the half's
+ *   keys; the dark stays this rule's.
  * - The frames: lantern_keys_light(), lantern_keys_blank() and
- *   lantern_keys_boot_light() take no lock and block on nothing; each queues
- *   at most one frame on ZMK's low priority work queue (src/keys.c).
- *   settle-ms (the node) covers the LEDs' power-up before
- *   the first frame, as the ext-power node's init-delay-ms did, and RAIL_UP
- *   waits it out whatever moves the step meanwhile: apply_rule()'s
- *   immediate reschedule replaces the pending delay, so an unplug and a
- *   replug within settle-ms once had the first frame out before the LEDs
- *   were up (Opus review, 2026-10-21; canon t-gwsw), a millisecond over it
- *   (SETTLE_WAIT_MS says why); BLANK_MS
- *   covers the black frame before the rail drops (a 29-LED frame at 4 MHz
- *   takes 1.4 ms, 7 ms at the Cyboard overlay's chain-length of 150). The
- *   only way to DARK is through BLANKING, so no frame the machine knows of
- *   meets an unpowered strip, and a palette that arrives while dark is kept
- *   for the next light (src/keys.c repaints only while lit).
+ *   lantern_keys_boot_light() take no lock and block on nothing; each queues at
+ *   most one frame on ZMK's low priority work queue (src/keys.c). settle-ms
+ *   (the node) covers the LEDs' power-up before the first frame, as the
+ *   ext-power node's init-delay-ms did, and RAIL_UP waits it out, and a
+ *   millisecond over (SETTLE_WAIT_MS says why), whatever moves the step
+ *   meanwhile: apply_rule()'s immediate reschedule replaces the pending delay,
+ *   so without that wait an unplug and a replug within settle-ms would have the
+ *   first frame out before the LEDs are up; BLANK_MS covers the black frame
+ *   before the rail drops (a 29-LED frame at 4 MHz takes 1.4 ms, 7 ms at the
+ *   Cyboard overlay's chain-length of 150). The only way to DARK is through
+ *   BLANKING, so no frame the machine knows of meets an unpowered strip, and a
+ *   palette that arrives while dark is kept for the next light (src/keys.c
+ *   repaints only while lit).
  */
 
 #define DT_DRV_COMPAT lantern_rail
@@ -208,8 +198,7 @@ static const struct gpio_dt_spec rail = GPIO_DT_SPEC_INST_GET(0, gpios);
 #endif
 /* The settle as waited: a millisecond over settle-ms, since rail_at and the
  * clock are floored milliseconds and their difference can read the settle as
- * passed up to a millisecond early (Opus review, 2026-11-02); 0 without a
- * rail. */
+ * passed up to a millisecond early; 0 without a rail. */
 #define SETTLE_WAIT_MS (SETTLE_MS > 0 ? SETTLE_MS + 1 : 0)
 
 enum phase {

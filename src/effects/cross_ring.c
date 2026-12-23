@@ -10,15 +10,14 @@
  * half, and a press of the other half, relayed by the central (src/hit.c),
  * comes in at the thumbs (the two clusters sit 1.5 units apart) and then the
  * inner columns. It keeps its strength until it has left the board (CROSS_MS,
- * the design's, or the board's own crossing when longer, cross_life()),
- * where the thin ring fades within a half, and
- * its colour is the pressed key's band, the node's slots, so that both halves
- * draw one press in one colour, where the thin ring's count of presses
- * differs between them. A relayed press reaches the other half a few
- * connection events late (7.5 ms each on canon's link, which a USB-powered
- * half attends every one of, src/latency.c), a tenth of a key unit each at
- * the ring's speed; nothing backdates it (canon t-6ttk: a toy, optimistic is
- * fine). The distances are the geometry's (src/frame.h).
+ * the design's, or the board's own crossing when longer, cross_life()), where
+ * the thin ring fades within a half, and its colour is the pressed key's band,
+ * the node's slots, so that both halves draw one press in one colour, where the
+ * thin ring's count of presses differs between them. A relayed press reaches
+ * the other half a few connection events late (7.5 ms each on canon's link,
+ * which a USB-powered half attends every one of, src/latency.c), a tenth of a
+ * key unit each at the ring's speed; nothing backdates it, by design. The
+ * distances are the geometry's (src/frame.h).
  */
 
 #include <stddef.h>

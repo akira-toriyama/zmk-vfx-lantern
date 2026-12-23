@@ -10,13 +10,13 @@
  * the node's name (src/palette.c says how), and nothing else of the module
  * reaches a half.
  *
- * - Why its own queue: a put into ZMK's run queue waits 100 ms or more when
- *   the queue is full (app/src/split/bluetooth/central.c), and the system
- *   work queue also carries the host's Bluetooth TX in this Zephyr and the
- *   halves' key events (canon t-6ttk's research): a wait there would hold
- *   key processing. One queue for both users, so what they send goes out in
- *   the order it was queued, and a burst of one waits behind the other only
- *   for the run queue's drain, a GATT write a command.
+ * - Why its own queue: a put into ZMK's run queue waits 100 ms or more when the
+ *   queue is full (app/src/split/bluetooth/central.c), and the system work
+ *   queue also carries the host's Bluetooth TX in this Zephyr and the halves'
+ *   key events: a wait there would hold key processing. One queue for both
+ *   users, so what they send goes out in the order it was queued, and a burst
+ *   of one waits behind the other only for the run queue's drain, a GATT write
+ *   a command.
  * - To whom (lantern_relay_lit()): a half whose link runs at peripheral
  *   latency 0. A half asks for that while USB powers it (src/latency.c,
  *   CONFIG_LANTERN_USB_LATENCY), the only time its LEDs are lit past the
@@ -31,10 +31,10 @@
  *   changed signature would not, C linking by name alone). A half just
  *   connected shows the central's latency until Zephyr sends its held
  *   request (the connection's first 5 s), and is not lit until then.
- * - The stack: the deepest path, a user's send down to the run queue's put,
- *   was about 0.9 KB in canon t-6ttk's trial of the hit's relay (Opus review
- *   2026-10-20, from the disassembly); the layer's walk of the keymap
- *   (src/layer.c) runs above that put, not under it.
+ * - The stack: the deepest path, a user's send down to the run queue's put, is
+ *   about 0.9 KB (from the disassembly of a trial of the hit's relay, not of
+ *   this code); the layer's walk of the keymap (src/layer.c) runs above that
+ *   put, not under it.
  */
 
 #include <errno.h>

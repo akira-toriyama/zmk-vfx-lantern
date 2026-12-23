@@ -4,20 +4,19 @@
  * SPDX-License-Identifier: MIT
  *
  * The pick's mechanism (src/pick.h): what the pick of the effects
- * (src/effect.c, canon t-5hqx), the pick of the intro (src/intro.c, canon
- * t-qvgv) and the pick of the tempo (src/tempo.c, canon t-6ttk) share. A pick
- * is a mask of bits the instance's table gives a meaning (src/effect.h,
- * src/intro.h, src/tempo.h) and, where the instance has one, an argument
- * (the effects' colour, canon t-rgp5), chosen by the host on the central's
+ * (src/effect.c), the pick of the intro (src/intro.c) and the pick of the tempo
+ * (src/tempo.c) share. A pick is a mask of bits the instance's table gives a
+ * meaning (src/effect.h, src/intro.h, src/tempo.h) and, where the instance has
+ * one, an argument (the effects' colour), chosen by the host on the central's
  * port (src/port.c; the central: a split's, or the keyboard itself when it is
  * not a split) or by a key of the keymap bound to the behavior, kept by the
- * central and every half in their settings across boots,
- * and read where it is used (the key LEDs, src/keys.c). The image carries
- * every effect and intro the consumer's conf turns on, and the tempo when it
- * does; the picks say which show and whether the tempo runs, so canon changes
- * the effect of the day, its colour, the intro and the tempo without flashing
- * (its dongle.py effect, intro and tempo), and a consumer without a host has
- * the Kconfig defaults, or binds the behavior to a key.
+ * central and every half in their settings across boots, and read where it is
+ * used (the key LEDs, src/keys.c). The image carries every effect and intro the
+ * consumer's conf turns on, and the tempo when it does; the picks say which
+ * show and whether the tempo runs, so canon changes the effect of the day, its
+ * colour, the intro and the tempo without flashing (its dongle.py effect, intro
+ * and tempo), and a consumer without a host has the Kconfig defaults, or binds
+ * the behavior to a key.
  *
  * - One path for every change, the instance's behavior (lantern,behavior-effect
  *   named effect, lantern,behavior-intro named intro, lantern,behavior-tempo
@@ -77,9 +76,8 @@
  *   pick in the old colour once, and the changed hook's repaint, after both,
  *   clears it; the save is a work item on the system work queue (a flash
  *   write stays off the Bluetooth queue).
- * - A failed save is logged and not retried (as before the argument): the
- *   next change saves, and until then a boot returns to the previous pick,
- *   whole.
+ * - A failed save is logged and not retried: the next change saves, and until
+ *   then a boot returns to the previous pick, whole.
  * - Delivery is not confirmed, as the palette's: the next battery report of a
  *   half resends the pick, LANTERN_RESEND_DELAY_MS after it (src/send.h,
  *   the palette's wait too; src/palette.c says why the wait).

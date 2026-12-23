@@ -4,13 +4,12 @@
  * SPDX-License-Identifier: MIT
  *
  * The hit: a key press carried from the device that pressed it to the other
- * halves through the split central, so that an effect can spread from the
- * other half's key too (canon t-6ttk: the crossing ring, the beams, the thin
- * ring, the disc, the water and the dart, src/effects/), the tempo counts it
- * (src/hits.c) and the wake lights a half dark for idle at it (below). ZMK's
- * halves know nothing of each other's keys: a half sends its key positions
- * to the central, where the keymap runs, and nothing comes back to a half
- * but what a behavior sends it.
+ * halves through the split central, so that an effect can spread from the other
+ * half's key too (the crossing ring, the beams, the thin ring, the disc, the
+ * water and the dart, src/effects/), the tempo counts it (src/hits.c) and the
+ * wake lights a half dark for idle at it (below). ZMK's halves know nothing of
+ * each other's keys: a half sends its key positions to the central, where the
+ * keymap runs, and nothing comes back to a half but what a behavior sends it.
  *
  * - One behavior, lantern,behavior-hit, the node named hit on every device of
  *   the split (the consumer's keymap or an overlay, as the palette's node):
@@ -50,7 +49,7 @@
  *   supervision timeout (ZMK's 4 s), and the hits relayed to it meanwhile
  *   can fill the queue once the TX pool is dry: a palette set in that window
  *   waits 100 ms a pair and may lose the oldest commands, the healthy half's;
- *   its next battery report resends it (canon: a toy).
+ *   its next battery report resends it.
  * - Delivery is not confirmed, as the palette's (src/palette.c): the
  *   transport drops a command for a half still in discovery or when its run
  *   queue overflows, and a half on an image without the node logs an error a

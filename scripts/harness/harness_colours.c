@@ -1,8 +1,8 @@
-/* The conf's colours on the host (canon t-gwsw): without a palette the frame
- * paints from CONFIG_LANTERN_COLOUR_0..5 as from a host's palette (a slot left
- * 0 shows slot 0's); a host's palette replaces them and its loss brings them
- * back; built with all six 0 (EXPECT_WHITE=1) and no palette every key is
- * white. The bands picture: slot 0 red, slot 1 green, slots 2.. cleared. */
+/* The conf's colours on the host: without a palette the frame paints from
+ * CONFIG_LANTERN_COLOUR_0..5 as from a host's palette (a slot left 0 shows slot
+ * 0's); a host's palette replaces them and its loss brings them back; built
+ * with all six 0 (EXPECT_WHITE=1) and no palette every key is white. The bands
+ * picture: slot 0 red, slot 1 green, slots 2.. cleared. */
 #include "engine.h"
 
 #ifndef EXPECT_WHITE

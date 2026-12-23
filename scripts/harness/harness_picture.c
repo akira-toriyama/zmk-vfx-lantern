@@ -4,11 +4,11 @@
  * of six colours, over one of two shades with slots cleared, and over
  * none; each later stage, the whole half in one shade; the boot light's
  * bands, whatever the picture; and the scatter's throws on the engine's own
- * timer. What is expected is written out here, by hand from the rules in
- * src/keys.c's header, and never read from the tables or the functions under
- * test. Built over canon's halves, and over the stubs' ten-key keyboard
- * (PHYSICAL_LAYOUT), whose keys' places come from a zmk,physical-layout, with
- * and without slots (NO_SLOTS). */
+ * timer. What is expected is written out here, by hand from the rules in the
+ * pictures' Kconfig help and src/keys.c's header, and never read from the
+ * tables or the functions under test. Built over canon's halves, and over the
+ * stubs' ten-key keyboard (PHYSICAL_LAYOUT), whose keys' places come from a
+ * zmk,physical-layout, with and without slots (NO_SLOTS). */
 #include "check.h"
 #include "sources.inc"
 

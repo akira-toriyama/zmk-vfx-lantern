@@ -4,16 +4,15 @@
  * SPDX-License-Identifier: MIT
  *
  * The layer keys (CONFIG_LANTERN_LAYER_KEYS; the pick's layer-keys), an entry
- * of the effects' table (src/frame.h): while a layer the split central shows
- * is held (src/layer.c: its node's layers property names those layers and
- * their colours; canon t-6ttk's research, 2.4), the keys it binds to
- * something of its own light in its colour, the palette slot the property
- * gives it, at full brightness within the frame's cap, and every other key
- * shows what the picture and the other effects leave there; with no shown
- * layer held, nothing. The keys are what the layer can type: canon's Number
- * layer lights the right half's ten digits and its Function layer the twelve
- * F keys, its Vkey layers fifteen keys on each half, so a layer of one
- * half's keys leaves the other half as it was.
+ * of the effects' table (src/frame.h): while a layer the split central shows is
+ * held (src/layer.c: its node's layers property names those layers and their
+ * colours), the keys it binds to something of its own light in its colour, the
+ * palette slot the property gives it, at full brightness within the frame's
+ * cap, and every other key shows what the picture and the other effects leave
+ * there; with no shown layer held, nothing. The keys are what the layer can
+ * type: canon's Number layer lights the right half's ten digits and its
+ * Function layer the twelve F keys, its Vkey layers fifteen keys on each half,
+ * so a layer of one half's keys leaves the other half as it was.
  *
  * - Drawn as an effect (draw), over the picture and the live presses, never
  *   painted into the picture: the cap then holds the lit keys (sixteen keys
@@ -41,9 +40,9 @@
  *   threads that run the store to its end without yielding; on a central
  *   with key LEDs, the relay's queue alone. Only the frame's thread, ZMK's
  *   preemptible low priority queue, can be preempted mid-read.
- * - The engine's clear (a blank, a change of the stage or the pick) leaves
- *   the state alone: it is the central's, and src/layer.c keeps it current on
- *   a lit half and drops it when the half's link or USB power goes.
+ * - The engine's clear leaves the state alone (the entry has none): it is the
+ *   central's, and src/layer.c keeps it current on a lit half and drops it
+ *   when the half's link or USB power goes.
  */
 
 #include <stdbool.h>

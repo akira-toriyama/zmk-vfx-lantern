@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  *
  * Peripheral latency 0 on the link to the split central while USB powers
- * this half, and the link's own latency again on battery (canon t-6ttk).
+ * this half, and the link's own latency again on battery.
  *
  * - Why: ZMK's central opens the link at CONFIG_ZMK_SPLIT_BLE_PREF_LATENCY
  *   (30) and never changes it, and Zephyr's link layer lets a half with
@@ -12,9 +12,8 @@
  *   sends a waiting half (a relayed key press, a palette) waits up to 31
  *   intervals, 232.5 ms at 7.5 ms. On USB the half's LEDs are lit, and
  *   listening at every event costs the battery nothing; on battery the LEDs
- *   are dark and the half keeps the central's latency. canon t-6ttk compared
- *   the two by eye on hardware (2026-10-20, the central setting both links):
- *   at 30 a relayed blink came a little late, at 0 at once.
+ *   are dark and the half keeps the central's latency. Compared by eye on
+ *   hardware, a relayed blink comes a little late at 30 and at once at 0.
  * - How: the half asks with bt_conn_le_param_update(), the interval and the
  *   supervision timeout left as the link has them. Both ends' controllers do
  *   the link layer's connection parameter request (BT_CTLR_CONN_PARAM_REQ),
@@ -43,9 +42,9 @@
  * - Giving up: on USB, after MAX_ASKS requests without an agreement, until
  *   the next power change or connection; latency 0 is a nicety. On battery
  *   never: after MAX_ASKS the half asks every BACKOFF_MS, since a half left
- *   at latency 0 on battery listens at every event (the dongle's link layer
+ *   at latency 0 on battery listens at every event (the central's link layer
  *   runs one parameter procedure at a time across its links and refuses an
- *   overlapping one, Opus review 2026-10-20).
+ *   overlapping one).
  */
 
 #include <stdbool.h>
@@ -64,8 +63,8 @@
 
 LOG_MODULE_REGISTER(lantern_latency, LOG_LEVEL_INF);
 
-/* The deepest path, step() down to the HCI command, is about 0.7 KB (Opus
- * review 2026-10-20, from the disassembly; deferred logging adds 100-200 B). */
+/* The deepest path, step() down to the HCI command, is about 0.7 KB (from the
+ * disassembly; deferred logging adds 100-200 B). */
 #define STACK_SIZE 1536
 #define CHECK_MS 7000
 #define RETRY_MS 1000

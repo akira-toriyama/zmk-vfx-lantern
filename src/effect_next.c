@@ -3,32 +3,29 @@
  *
  * SPDX-License-Identifier: MIT
  *
- * The next effect from a key (canon t-rgp5): the behavior
- * lantern,behavior-effect-next, bound to a key of the central's keymap
- * (`&effect_next`), picks on press the effect after the stored pick in
- * LANTERN_EFFECT_LIST's bits' order (src/effect.h, lantern_effect_next()), over the
- * effects this device builds (a stock half as the central, a keyboard that is
- * not a split) or the whole table where it builds none (a dongle, which
- * cannot know what the halves build), round again after the last, and keeps
- * the pick's colour. The pick itself is the effect behavior's
- * (lantern_effect_send(), src/effect.c: the central stores it and sends it to
- * every half of a split, as the host's pick), so this file
- * neither stores nor sends anything of its own. For a keyboard without a host,
- * beside `&effect <mask> <colour>` on a key for a fixed pick; canon's keymap
- * binds neither (the host picks). Runs where the keymap runs, the split
- * central or a keyboard that is not a split (BEHAVIOR_LOCALITY_CENTRAL, so
- * ZMK never carries it over the split: the node's name is free of the
- * transport's 8 characters, and a half builds nothing of it); nothing on
- * release. With no pick stored
- * the halves draw LANTERN_EFFECT_DEFAULT in CONFIG_LANTERN_EFFECT_COLOUR
+ * The next effect from a key: the behavior lantern,behavior-effect-next, bound
+ * to a key of the central's keymap (`&effect_next`), picks on press the effect
+ * after the stored pick in LANTERN_EFFECT_LIST's bits' order (src/effect.h,
+ * lantern_effect_next()), over the effects this device builds (a stock half as
+ * the central, a keyboard that is not a split) or the whole table where it
+ * builds none (a dongle, which cannot know what the halves build), round again
+ * after the last, and keeps the pick's colour. The pick itself is the effect
+ * behavior's (lantern_effect_send(), src/effect.c: the central stores it and
+ * sends it to every half of a split, as the host's pick), so this file neither
+ * stores nor sends anything of its own. For a keyboard without a host, beside
+ * `&effect <mask> <colour>` on a key for a fixed pick; canon's keymap binds
+ * neither (the host picks). Runs where the keymap runs, the split central or a
+ * keyboard that is not a split (BEHAVIOR_LOCALITY_CENTRAL, so ZMK never carries
+ * it over the split: the node's name is free of the transport's 8 characters,
+ * and a half builds nothing of it); nothing on release. With no pick stored the
+ * halves draw LANTERN_EFFECT_DEFAULT in CONFIG_LANTERN_EFFECT_COLOUR
  * (src/keys.c), so the first press picks the effect after the default where
- * this central builds effects, and keeps that colour, read from this
- * central's own conf (a dongle builds no effects and has no default: the
- * table's first; its conf sets the colour to the halves', since it cannot
- * read theirs). Before the settings have loaded a press is refused (-EAGAIN,
- * as the port's line), and a stored colour the send refuses (-EINVAL: none,
- * src/pick.c keeps it in range) too; ZMK logs a refusal at debug level only,
- * so this file warns.
+ * this central builds effects, and keeps that colour, read from this central's
+ * own conf (a dongle builds no effects and has no default: the table's first;
+ * its conf sets the colour to the halves', since it cannot read theirs). Before
+ * the settings have loaded a press is refused (-EAGAIN, as the port's line),
+ * and a stored colour the send refuses (-EINVAL: none, src/pick.c keeps it in
+ * range) too; ZMK logs a refusal at debug level only, so this file warns.
  */
 
 #define DT_DRV_COMPAT lantern_behavior_effect_next

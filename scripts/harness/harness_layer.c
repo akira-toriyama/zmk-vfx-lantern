@@ -1,12 +1,11 @@
-/* Runs the real src/keys.c and src/effects/layer_keys.c (engine.h) through
- * the layer keys on the host (canon t-6ttk, the layer keys' first trial): canon's
- * layers' states as src/layer.c would compute them on the dongle, each
- * half's LEDs against the keys of the state (a key of the state lights in
- * the slot's shade at full scale within the cap, every other LED keeps what
- * the frame had), the format's high word and slot, a refused slot, the
- * pick's colour, no change without a change, the effect not picked, the
- * dart under it, a press with the layer keys alone, the intro, the blank
- * and the light again, and the cap at its worst (every LED white). */
+/* Runs the real src/keys.c and src/effects/layer_keys.c (engine.h) through the
+ * layer keys on the host: canon's layers' states as src/layer.c would compute
+ * them on the dongle, each half's LEDs against the keys of the state (a key of
+ * the state lights in the slot's shade at full scale within the cap, every
+ * other LED keeps what the frame had), the format's high word and slot, a
+ * refused slot, the pick's colour, no change without a change, the effect not
+ * picked, the dart under it, a press with the layer keys alone, the intro, the
+ * blank and the light again, and the cap at its worst (every LED white). */
 #include "engine.h"
 
 static bool same_px(struct led_rgb a, struct led_rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
@@ -51,7 +50,7 @@ static bool in_list(const int *keys, uint32_t k) {
     return false;
 }
 
-/* canon's layers' keys (canon t-6ttk's research, 2.4, from imprint.keymap). */
+/* canon's layers' keys, from its imprint.keymap. */
 static const int num_keys[] = {7, 8, 9, 19, 20, 21, 30, 31, 32, 33, -1};
 static const int sym_keys[] = {6, 7, 8, 9, 10, 18, 19, 20, 21, 22, 23, 30, 31, 32, 33, 34, -1};
 static const int fn_keys[] = {7, 8, 9, 10, 19, 20, 21, 22, 31, 32, 33, 34, -1};

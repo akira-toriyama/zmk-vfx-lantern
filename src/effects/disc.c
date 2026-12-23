@@ -12,12 +12,12 @@
  * while it fades, shade 0 at the rim. QMK's SPLASH written from its idea
  * (QMK is GPL: nothing copied). An LED under two discs shows the stronger
  * one's colour at their summed strength, as under two rings. A hit lives
- * disc_life()'s time, long enough for the rim to cross a half and the last LED to
- * fade, or the whole board where the hit (src/hit.c) brings the other
+ * disc_life()'s time, long enough for the rim to cross a half and the last LED
+ * to fade, or the whole board where the hit (src/hit.c) brings the other
  * half's presses, whose discs come in across the split (disc_life(): the
- * design's, or the board's own crossing when longer); the cap
- * (src/keys.c) holds a disc, which covers many LEDs at once, harder than it
- * holds a ring. The distances are the geometry's (src/frame.h).
+ * design's, or the board's own crossing when longer); the cap (src/keys.c)
+ * holds a disc, which covers many LEDs at once, harder than it holds a ring.
+ * The distances are the geometry's (src/frame.h).
  */
 
 #include <stddef.h>
@@ -35,8 +35,8 @@
 /* A disc's life, the design's: the rim across a half and the last LED's
  * fade; with the hit (src/hit.c) the other half's presses come in too, and
  * the rim must cross the whole board before the last LED fades, or the far
- * keys went black mid-fade (Opus review, 2026-10-26). The board's own
- * crossing and fade when longer (disc_life()). */
+ * keys go black mid-fade. The board's own crossing and fade when longer
+ * (disc_life()). */
 #if IS_ENABLED(CONFIG_LANTERN_HIT)
 #define DISC_MS 1900
 #else

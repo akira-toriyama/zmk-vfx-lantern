@@ -1,19 +1,18 @@
-/* Runs the real src/keys.c (engine.h) through the heatmap on the host (canon
- * t-6ttk): one press against the design in floating point (the key, its
- * neighbours by distance, the cooling, the brightness ramp and the colour
- * along the palette), the other half's press relayed in, repeated presses
- * heating a key to the top, a burst past the engine's ring, the press count's
- * wrap, a stage move, a pick or a blank undone before a frame, the skewed
- * clock and the 32-bit one's wrap, and the pick's colour. */
+/* Runs the real src/keys.c (engine.h) through the heatmap on the host: one
+ * press against the design in floating point (the key, its neighbours by
+ * distance, the cooling, the brightness ramp and the colour along the palette),
+ * the other half's press relayed in, repeated presses heating a key to the top,
+ * a burst past the engine's ring, the press count's wrap, a stage move, a pick
+ * or a blank undone before a frame, the skewed clock and the 32-bit one's wrap,
+ * and the pick's colour. */
 #include <math.h>
 
 #include "engine.h"
 
-/* The design (canon t-6ttk, the recommendation, QMK's proportions): a press
- * adds PRESS to its key and NEAR x (1 - d / REACH) to a key d units away
- * under REACH, every key sheds COOL a second, the top is 1, the brightness
- * is full from FULL on, and the colour runs the palette from its last shade
- * cold to its first at the top. */
+/* The design (QMK's proportions): a press adds PRESS to its key and
+ * NEAR x (1 - d / REACH) to a key d units away under REACH, every key sheds
+ * COOL a second, the top is 1, the brightness is full from FULL on, and the
+ * colour runs the palette from its last shade cold to its first at the top. */
 #define M_PRESS 0.125
 #define M_NEAR 0.06
 #define M_REACH 2.9
@@ -572,8 +571,8 @@ int main(void) {
     /* two presses noted while the frame's thread is inside hits_read(),
      * after it took slot 0's value (the oldest, hit_next 0) and before slot
      * 1's: the newer lands in slot 1 and is seen this frame, the older in
-     * slot 0 and only next frame, out of number order; both count (Opus
-     * review 2026-11-02, P1: the first version's watermark lost the older) */
+     * slot 0 and only next frame, out of number order; both count (counting
+     * from the newest number seen would lose the older) */
     {
         model_reset(base);
         while ((size_t)atomic_get(&hit_next) != 0) {

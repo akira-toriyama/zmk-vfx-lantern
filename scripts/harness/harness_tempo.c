@@ -1,15 +1,15 @@
-/* Runs the real src/keys.c (engine.h) through the tempo on the host (canon
- * t-6ttk, CONFIG_LANTERN_TEMPO): one press at rest (the tempo as the count
- * stands, a sixteenth up), a burst to the top (twice the engine's clock, eased
- * there), each live hit's tempo age advancing by the tempo times the frame's
- * period and never jumping, the crossing ring drawn at the tempo's radius, the
- * tempo falling back as the beats leave the window and snapping at the next
- * rest, the heatmap untouched (its heat on the real clock), the blank dropping
- * the beats, stale beats cleared, and none coming back when the hits' 18-bit
- * clock wraps (a beat keeps the whole clock), a press noted while the beats
- * are counted never cleared as stale, the beams, the water and the dart
- * under the tempo within the cap, and a press that a combo raises twice
- * counted once, in the hits, their numbers and the beats. */
+/* Runs the real src/keys.c (engine.h) through the tempo on the host
+ * (CONFIG_LANTERN_TEMPO): one press at rest (the tempo as the count stands, a
+ * sixteenth up), a burst to the top (twice the engine's clock, eased there),
+ * each live hit's tempo age advancing by the tempo times the frame's period and
+ * never jumping, the crossing ring drawn at the tempo's radius, the tempo
+ * falling back as the beats leave the window and snapping at the next rest, the
+ * heatmap untouched (its heat on the real clock), the blank dropping the beats,
+ * stale beats cleared, and none coming back when the hits' 18-bit clock wraps
+ * (a beat keeps the whole clock), a press noted while the beats are counted
+ * never cleared as stale, the beams, the water and the dart under the tempo
+ * within the cap, and a press that a combo raises twice counted once, in the
+ * hits, their numbers and the beats. */
 #include <math.h>
 
 #include "engine.h"
@@ -231,8 +231,8 @@ int main(void) {
 
     /* 6. stale beats: the frames stop at the ring's life, under the window,
      * so a burst's last beats sit unread; a press one 18-bit clock (262 s)
-     * and a little later must read them as stale, not fresh (Opus review,
-     * 2026-11-02: the first version kept 18 bits and gave 1.5x). */
+     * and a little later must read them as stale, not fresh (beats of 18 bits
+     * would give 1.5x). */
     for (uint32_t p = 0; p < 12; p++) {
         fake_now = t + 1000 + 60 * p;
         press(K1);

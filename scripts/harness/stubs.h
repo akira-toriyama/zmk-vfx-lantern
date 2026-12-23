@@ -45,7 +45,7 @@
 #define DT_L_coords 116
 #define DT_H_coords 1
 #endif
-/* The scatter's shares, canon's trial ones (t-skdt), present only where a
+/* The scatter's shares, those of canon's trial of it, present only where a
  * combination builds the scatter, as a consumer writes them only then. */
 #if defined(CONFIG_LANTERN_SCATTER)
 #define DT_H_scatter_weights 1
@@ -253,8 +253,8 @@ static inline bool lantern_palette_get(uint32_t c[6]) {
     return fake_have;
 }
 
-/* t-41g7: slots and coords are optional; the physical layout is the ten-key
- * keyboard's alone. */
+/* slots and coords are optional; the physical layout is the ten-key keyboard's
+ * alone. */
 #ifdef NO_SLOTS
 #define DT_H_slots 0
 #else

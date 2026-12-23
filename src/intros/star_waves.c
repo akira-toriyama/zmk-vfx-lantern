@@ -3,56 +3,48 @@
  *
  * SPDX-License-Identifier: MIT
  *
- * The star waves (CONFIG_LANTERN_INTRO_STAR_WAVES; the pick's star-waves,
- * canon t-5v1f), an entry of the intros' table (src/frame.h): a show
- * STAR_WAVES_MS long as the boot light, which the rail rule opens at boot and
- * whenever USB power arrives (src/on_usb_power.c) and the frame engine draws
- * in the boot light's frames (src/keys.c), in red, blue and
- * green up to full scale, not the palette's colours (the user's pick and
- * order, after Pokemon's first games), and in no other colour, white
- * included: on hardware the user found the first script's end, a white burst
- * leaving a rainbow, unrelated to the three and asked for other colours a
- * little at most (2026-10-22), then asked the star's white head, the last of
- * them, away too (canon t-ky8x, 2026-10-27). Each half plays it alone,
- * mirrored: an LED's depth runs from 0 at the half's outermost key to
- * DEPTH_ONE at its innermost, by its key's distance (the keys' places,
- * src/frame.h) from the bottom of the board's middle, the point between the
- * two thumb clusters, so the show moves from the outer columns' top to the
- * inner thumb and, from the burst, back. The script, in order: the star, a head crossing
- * the half in STAR_MS, each key in the colour of its third of the depths (the
- * thirds the burst ends in, below), each key glittering for GLITTER_MS from
- * the head's passing, in sight once the head's light has left it, every beat
- * a primary or none at random (the dice: an integer hash of the LED, the beat
- * and a seed taken at the start, so the frame keeps no state for it); the
- * waves, red, blue and green WAVE_GAP_MS apart, each front crossing in
- * WAVE_MS with a fading tail; the core, the deepest keys, each in the colour
- * of the newest wave to reach it, so that a wave coming into the core never
- * meets another colour there, with a flash at each wave's arrival, then
- * pulsing for CHARGE_MS a colour a beat, the last wave's green, red, blue,
- * green, and swelling outwards; and the burst, a red, a blue and a green ring
- * from the core out BURST_GAP_MS apart, each crossing in BURST_MS, the last
- * leaving each key it passes in its third of the depths, the outer red, the
- * middle blue and the inner green (the waves' order from the outside), held
- * THIRDS_HOLD_MS; the flow (canon t-x46t, 2026-10-27: the user asked for a
- * longer show, more scenes at the same tempo), the thirds as three crests, a
- * key dark at a band's edges and at the thirds' level at its middle,
- * deepening in place from the hold's flat light over FLOW_RAMP_MS, then
- * sliding outward at the waves' pace, so that a key changes colour while dark
- * and in the user's order, for three depths, and standing again where they
- * began; and the star out, a head running back from the innermost key to the
- * outermost in STAR_MS, brightening each key in its own colour, the flow
- * ending at each key as it passes and the key glittering after it as at the
- * start, the last glitter out GLITTER_MS after the head passes the outermost
- * key, at the end. The hold is the script's one stretch with every key lit,
- * the flow all but the keys at a band's edge. A key shows one primary, the
- * strongest of the light on it (the beat's alone on the charging core's
- * keys), light of one colour adding up to full scale, so that no retiming of
- * the acts can mix two, the star's head included. The frame's cap over a
- * black picture holds the whole (the engine applies it). Each frame is
- * composed from the time since the start, which the engine hands in, so a
- * late frame loses nothing; the depths are measured once, at boot.
- * No effect is drawn and no press noted while it plays (src/keys.c): a press
- * noted then would show at its end as a disc already in flight.
+ * The star waves (CONFIG_LANTERN_INTRO_STAR_WAVES; the pick's star-waves), an
+ * entry of the intros' table (src/frame.h): a show STAR_WAVES_MS long as the
+ * boot light, which the rail rule opens at boot and whenever USB power arrives
+ * (src/on_usb_power.c) and the frame engine draws in the boot light's frames
+ * (src/keys.c), in red, blue and green up to full scale, not the palette's
+ * colours (after Pokemon's first games), and in no other colour, white
+ * included. Each half plays it alone, mirrored: an LED's depth runs from 0 at
+ * the half's outermost key to DEPTH_ONE at its innermost, by its key's distance
+ * (the keys' places, src/frame.h) from the bottom of the board's middle, the
+ * point between the two thumb clusters, so the show moves from the outer
+ * columns' top to the inner thumb and, from the burst, back. The script, in
+ * order: the star, a head crossing the half in STAR_MS, each key in the colour
+ * of its third of the depths (the thirds the burst ends in, below), each key
+ * glittering for GLITTER_MS from the head's passing, in sight once the head's
+ * light has left it, every beat a primary or none at random (the dice: an
+ * integer hash of the LED, the beat and a seed taken at the start, so the frame
+ * keeps no state for it); the waves, red, blue and green WAVE_GAP_MS apart,
+ * each front crossing in WAVE_MS with a fading tail; the core, the deepest
+ * keys, each in the colour of the newest wave to reach it, so that a wave
+ * coming into the core never meets another colour there, with a flash at each
+ * wave's arrival, then pulsing for CHARGE_MS a colour a beat, the last wave's
+ * green, red, blue, green, and swelling outwards; and the burst, a red, a blue
+ * and a green ring from the core out BURST_GAP_MS apart, each crossing in
+ * BURST_MS, the last leaving each key it passes in its third of the depths, the
+ * outer red, the middle blue and the inner green (the waves' order from the
+ * outside), held THIRDS_HOLD_MS; the flow, the thirds as three crests, a key
+ * dark at a band's edges and at the thirds' level at its middle, deepening in
+ * place from the hold's flat light over FLOW_RAMP_MS, then sliding outward at
+ * the waves' pace, so that a key changes colour while dark and in the waves'
+ * order, for three depths, and standing again where they began; and the star
+ * out, a head running back from the innermost key to the outermost in STAR_MS,
+ * brightening each key in its own colour, the flow ending at each key as it
+ * passes and the key glittering after it as at the start, the last glitter out
+ * GLITTER_MS after the head passes the outermost key, at the end. The hold is
+ * the script's one stretch with every key lit, the flow all but the keys at a
+ * band's edge. A key shows one primary, the strongest of the light on it (the
+ * beat's alone on the charging core's keys), light of one colour adding up to
+ * full scale, so that no retiming of the acts can mix two, the star's head
+ * included. The frame's cap over a black picture holds the whole (the engine
+ * applies it). Each frame is composed from the time since the start, which the
+ * engine hands in, so a late frame loses nothing; the depths are measured once,
+ * at boot.
  */
 
 #include <stdbool.h>
@@ -84,9 +76,9 @@
 #define GLITTER_BEAT_MS 60  /* every beat a new primary, or none */
 #define GLITTER_ON 160      /* of 256: the chance that a key shows in a beat */
 /* The glitter's level as it begins, fading to 0 over GLITTER_MS: at 255 the
- * star out's head with every key glittering behind it could pass the frame's
- * cap by nearly a tenth (Opus review, 2026-10-27); at this level neither
- * star's worst roll does (the star out's 4818 of 4851 on canon's halves). */
+ * star out's head with every key glittering behind it can pass the frame's cap
+ * by nearly a tenth; at this level neither star's worst roll does (the star
+ * out's 4818 of 4851 on canon's halves). */
 #define GLITTER_PEAK 225
 #define WAVE_FROM_MS 1300   /* the first wave's start; the others follow */
 #define WAVE_GAP_MS 500
@@ -118,13 +110,12 @@
 #define THIRDS_LEVEL MIN(160, CAP / LED_COUNT)
 /* The flow: the thirds as three crests, a key dark at a band's edges and at
  * THIRDS_LEVEL at its middle, deepening in place from the hold's flat light
- * over FLOW_RAMP_MS (the pattern stands meanwhile: moved, it flipped a key's
- * colour while lit; Opus review, 2026-10-27), then sliding outward at the
- * waves' pace (a depth, three bands, in WAVE_MS), so that a key changes
- * colour while dark (at 14 of 255 at most on a frame's step) and in the
- * user's order, red, blue, green, for three depths, and standing again where
- * they began, so that the star out's head, in the key's third's colour,
- * brightens each key in its own colour. */
+ * over FLOW_RAMP_MS (the pattern stands meanwhile: moving, it would flip a
+ * key's colour while lit), then sliding outward at the waves' pace (a depth,
+ * three bands, in WAVE_MS), so that a key changes colour while dark (at 14 of
+ * 255 at most on a frame's step) and in the order red, blue, green, for three
+ * depths, and standing again where they began, so that the star out's head, in
+ * the key's third's colour, brightens each key in its own colour. */
 #define FLOW_FROM_MS (BURST_FROM_MS + 2 * BURST_GAP_MS + BURST_MS + THIRDS_HOLD_MS)
 #define FLOW_RAMP_MS 333
 #define FLOW_MS (FLOW_RAMP_MS + 3 * WAVE_MS)
@@ -191,10 +182,9 @@ static uint32_t dice(uint32_t x) {
     return x;
 }
 
-/* The intro's three colours in their order, red, blue, green, the order the
- * user wrote them (canon t-5v1f), as indexes into intro_led()'s c[]: the
- * waves', the rings' and the thirds' from the outside, and the star's head's
- * by the key's third. */
+/* The intro's three colours in their order, red, blue, green, as indexes into
+ * intro_led()'s c[]: the waves', the rings' and the thirds' from the outside,
+ * and the star's head's by the key's third. */
 static const uint8_t primary[3] = {0, 2, 1};
 
 /* The light, of 255, on a key off away from a head or a ring, on either side
@@ -209,7 +199,7 @@ static uint32_t falloff(int32_t off, int32_t reach) {
 /* A star t ms after its start, on a key way along its path (0 to DEPTH_ONE):
  * its head's light in the key's own colour, and once that has left the key,
  * the glitter, a beat's primary by the roll of dice. Begun under the head,
- * the glitter outshone its trailing side (Opus review, 2026-10-27). */
+ * the glitter would outshine its trailing side. */
 static void star(uint32_t c[3], size_t own, uint32_t t, uint32_t way, uint32_t roll) {
     uint32_t head = falloff((int32_t)(t * DEPTH_ONE / STAR_MS) - (int32_t)way, STAR_REACH);
     uint32_t passed = way * STAR_MS / DEPTH_ONE;
@@ -366,9 +356,8 @@ static void star_waves_start(void) { atomic_set(&intro_seed, (atomic_val_t)k_cyc
 /* Not inlined into the engine's frame (a call from paint() either way, in a
  * file of its own; the attribute holds it under link-time optimisation): its
  * locals would sit in paint()'s frame under the strip driver's calls too,
- * nearer the end of the 768-byte stack: 24 bytes for the first script, 40
- * for the second on a model build (Opus reviews, 2026-10-21 and -22), the
- * flow and the star out a few words more. */
+ * nearer the end of the 768-byte stack: 40 bytes on a model build of the
+ * script without the flow and the star out, which add a few words. */
 static __noinline bool star_waves_draw(struct led_rgb px[], const struct shades *sh, uint32_t t) {
     ARG_UNUSED(sh);
 

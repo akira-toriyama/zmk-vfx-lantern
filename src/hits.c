@@ -17,40 +17,34 @@
  *   crossing ring's life takes about ten presses a second) and read by the
  *   frame, which clears each hit past the picked effects' life, so an 18-bit
  *   time never wraps into a live one (cleared only at the longest built life,
- *   a hit the picked effects had finished with sat in the ring until a frame
- *   ran, and after 262 s of lit silence read as fresh: Opus review,
- *   2026-10-26); the blank clears them all.
- * - The tempo (CONFIG_LANTERN_TEMPO, canon t-6ttk): the effects run faster
- *   the faster the user types. The beats are the times of the last
- *   TEMPO_FULL presses (both halves' where the hit relays them, as the
- *   ring's), and each frame counts those within TEMPO_WINDOW_MS: the
- *   tempo is 1 + count / TEMPO_FULL, at most 2 (the survey's rate over the
- *   last two seconds against eight presses a second), eased toward over the
- *   frames (a TEMPO_SMOOTH-th of the way each, a time constant of about a
- *   quarter second at src/keys.c's FRAME_MS) so that a press, or a beat
- *   leaving the window, changes no ring's speed by a step. Each hit's age on the tempo
- *   advances by the tempo times the frame's period (tempo_count, one a slot
- *   of the ring, restarted when the slot takes a new press, at its real age
- *   so far times the tempo), so a change of tempo bends a ring's speed from
- *   then on and never jumps its radius, as scaling the real age would. An
- *   entry that says so (frame.h: tempo) is handed the tempo's ages, the
- *   others the real ones (the heatmap keeps its own clock and counts
- *   presses by number; the layer keys draw no press). A hit lives its real
- *   life in the ring, so a frame keeps moving as long as without the tempo,
- *   and an entry on the tempo skips a hit whose tempo age has reached its
- *   life, as it skips any past its life. The first frame after a rest (no
- *   live hit at the last frame, or longer than the window since it) takes
- *   the count's tempo as it stands, without the easing; the blank drops the
- *   beats with the hits and its frame puts the tempo at rest; a change of
- *   the effects' pick keeps the beats (the typing goes on). Whether the
- *   tempo runs is the pick of the tempo (src/tempo.c: on, off, or without
- *   one CONFIG_LANTERN_TEMPO_DEFAULT), read at every frame that reads the
- *   hits: off, the beats are still noted and every entry is handed the real
- *   ages, and the tempo rests, so a pick of on starts from the count. The
- *   beats are read as the hits are, the clock after each, so a
- *   press noted meanwhile is never cleared as stale; a beat keeps the whole
- *   32-bit clock, since the frames stop under the window and leave beats
- *   unread for as long as the half is lit (beats, below). About 270 bytes
+ *   a hit the picked effects are done with would sit in the ring until a frame
+ *   runs, and after 262 s of lit silence read as fresh); the blank clears them
+ *   all.
+ * - The tempo (CONFIG_LANTERN_TEMPO): the effects run faster the faster the
+ *   user types. The beats are the times of the last TEMPO_FULL presses (both
+ *   halves' where the hit relays them, as the ring's), and each frame counts
+ *   those within TEMPO_WINDOW_MS: the tempo is 1 + count / TEMPO_FULL, at most
+ *   2 (the rate over the last two seconds against eight presses a second),
+ *   eased toward over the frames (a TEMPO_SMOOTH-th of the way each, a time
+ *   constant of about a quarter second at src/keys.c's FRAME_MS) so that a
+ *   press, or a beat leaving the window, changes no ring's speed by a step.
+ *   Each hit's age on the tempo advances by the tempo times the frame's period
+ *   (tempo_count, one a slot of the ring, restarted when the slot takes a new
+ *   press, at its real age so far times the tempo), so a change of tempo bends
+ *   a ring's speed from then on and never jumps its radius, as scaling the real
+ *   age would. Which entries are handed the tempo's ages, and how long a hit
+ *   then lives, is src/frame.h's. The first frame after a rest (no live hit at
+ *   the last frame, or longer than the window since it) takes the count's tempo
+ *   as it stands, without the easing; the blank drops the beats with the hits
+ *   and its frame puts the tempo at rest; a change of the effects' pick keeps
+ *   the beats (the typing goes on). Whether the tempo runs is the pick of the
+ *   tempo (src/tempo.c: on, off, or without one CONFIG_LANTERN_TEMPO_DEFAULT),
+ *   read at every frame that reads the hits: off, the beats are still noted and
+ *   every entry is handed the real ages, and the tempo rests, so a pick of on
+ *   starts from the count. The beats are read as the hits are, the clock after
+ *   each, so a press noted meanwhile is never cleared as stale; a beat keeps
+ *   the whole 32-bit clock, since the frames stop under the window and leave
+ *   beats unread for as long as the half is lit (beats, below). About 270 bytes
  *   of RAM, nothing on the frame's stack.
  */
 
@@ -68,19 +62,15 @@
 #include "palette.h"
 #include "tempo.h"
 
-/* The presses an effect still draws: with the hit (src/hit.c) both halves'
- * presses share the ring, and with the crossing ring's 1.6 s life eight held
- * only five presses a second before the oldest, still on the board, went in
- * one frame (Opus review, 2026-10-26). The limit is HITS over the longest
- * picked life, both halves together: ten presses a second on canon's halves
- * with the crossing ring, eight with the disc, and fewer on a larger board,
- * whose lives are longer (frame.h: lantern_life()); past it the oldest
- * press's effect goes in one frame. A larger ring costs RAM and, through
- * live[] in compose() (src/keys.c), the frame thread's stack (a struct hit a
- * slot, and with the heatmap a byte more a slot, its fresh[] in a frame under
- * compose()).
- * Sixteen is the product's (canon t-gwsw, 2026-11-02: the trial's eight was
- * raised after the review above, and nothing since asked for more); frame.h
+/* The presses an effect still draws. With the hit (src/hit.c) both halves'
+ * presses share the ring, and eight would hold only five presses a second with
+ * the crossing ring's 1.6 s life. The limit is HITS over the longest picked
+ * life, both halves together: ten presses a second on canon's halves with the
+ * crossing ring, eight with the disc, and fewer on a larger board, whose lives
+ * are longer (frame.h: lantern_life()); past it the oldest press's effect goes
+ * in one frame. A larger ring costs RAM and, through live[] in compose()
+ * (src/keys.c), the frame thread's stack (a struct hit a slot, and with the
+ * heatmap a byte more a slot, its fresh[] in a frame under compose()). frame.h
  * holds the number, LANTERN_HITS, for the entries handed the live hits. */
 #define HITS LANTERN_HITS
 /* A hit in one atomic: (position + 1) << 24 | seq << HIT_SEQ_SHIFT | the
@@ -139,9 +129,8 @@ static uint32_t take_next(atomic_t *counter, uint32_t cycle) {
  * k_uptime_get_32() in ms (a 0 stored as 1), not a hit's 18 bits: the frames
  * stop at the last hit's life, under the window, so a beat can sit here unread
  * for as long as the half stays lit, and 18 bits would bring it back into the
- * window every 262 s (Opus review, 2026-11-02); 32 wrap in 49.7 days. 0 is
- * none. Written from any thread as the ring is; the frame clears one past the
- * window. */
+ * window every 262 s; 32 wrap in 49.7 days. 0 is none. Written from any thread
+ * as the ring is; the frame clears one past the window. */
 static atomic_t beats[TEMPO_FULL];
 static atomic_t beat_next;
 
@@ -272,10 +261,8 @@ void lantern_hits_clear(bool with_beats) {
 #endif
 }
 
-/* A hit past life is cleared, unless a newer press took its place meanwhile
- * (the compare-and-set): cleared only at the longest built life, a hit the
- * picked effects had finished with sat in the ring until a frame ran, and
- * after HIT_TIME ms of lit silence read as fresh (the header). The clock is
+/* A hit past life is cleared (the header says why at that life), unless a
+ * newer press took its place meanwhile (the compare-and-set). The clock is
  * read after the hit, so a press noted while this runs is never later than
  * now: read before, the press could be later, and its age would wrap to an
  * expired one. */

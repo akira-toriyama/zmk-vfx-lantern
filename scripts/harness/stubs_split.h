@@ -24,12 +24,12 @@ static int warnings;
 #define LOG_INF(...)
 #define LOG_WRN(...) (warnings++, fprintf(stderr, "WRN: " __VA_ARGS__), fputc('\n', stderr))
 
-/* time and work: a model of Zephyr's kernel/work.c (after the Opus review's
- * probe of 2026-10-28): the QUEUED, DELAYED and RUNNING flags of
- * submit_to_queue_locked(), schedule_for_queue_locked(), unschedule_locked(),
- * work_timeout() and work_queue_main(), one queue and one delayable item a
- * program, FIFO. A reschedule leaves a queued item queued; a schedule leaves a
- * queued or delayed item alone; a queue not started takes nothing. */
+/* time and work: a model of Zephyr's kernel/work.c: the QUEUED, DELAYED and
+ * RUNNING flags of submit_to_queue_locked(), schedule_for_queue_locked(),
+ * unschedule_locked(), work_timeout() and work_queue_main(), one queue and one
+ * delayable item a program, FIFO. A reschedule leaves a queued item queued; a
+ * schedule leaves a queued or delayed item alone; a queue not started takes
+ * nothing. */
 static int64_t fake_now;
 static inline int64_t k_uptime_get(void) { return fake_now; }
 typedef int k_timeout_t;
@@ -122,7 +122,7 @@ static inline int k_work_schedule_for_queue(struct k_work_q *q, struct k_work_de
     return 1;
 }
 /* a test's hook, run as the flags are read: a thread that preempts the
- * relay's there (round 2 of the Opus review, 2026-10-28) */
+ * relay's there */
 static void (*fake_before_busy_get)(void);
 static inline int k_work_delayable_busy_get(const struct k_work_delayable *dw) {
     if (fake_before_busy_get != NULL) {

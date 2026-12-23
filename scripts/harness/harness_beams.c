@@ -1,6 +1,6 @@
-/* Runs the real src/keys.c (engine.h) through the beams on the host
- * (canon t-6ttk): a press of this half, a thumb, a press of the other half
- * relayed in (lantern_keys_hit), two presses meeting. */
+/* Runs the real src/keys.c (engine.h) through the beams on the host: a press of
+ * this half, a thumb, a press of the other half relayed in (lantern_keys_hit),
+ * two presses meeting. */
 #include "engine.h"
 
 /* Whether key k lies on key c's row or column, by the harness's own reading

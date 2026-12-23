@@ -44,16 +44,15 @@ COND_CODE_1(DT_INST_NODE_HAS_PROP(0, slots), (DT_FOREACH_PROP_ELEM(NODE, slots, 
 #if IS_ENABLED(CONFIG_LANTERN_GEOMETRY)
 /* Where each key is (frame.h): the node's coords, or without them the
  * keyboard's physical layout, the chosen one (else the first), each key's
- * centre in its hundredths of a key unit, a rotated key's as if unrotated.
- * The board is measured over the keys that have a place: every key position
- * with coords, the layout's keys with a layout (a longer layout of the same
- * keyboard fills ZMK_KEYMAP_LEN beyond them, with (0, 0); positions must not
- * name one). The tables follow the chosen layout at build time: ZMK can
- * select another at run time (ZMK Studio, kept in its settings and sent to
- * the peripherals), whose positions then number the keys differently, so
- * the LEDs and the effects land a key off until the chosen layout is
- * selected again (canon t-41g7: not followed, by design). 30000 keeps a
- * squared distance, 2 x 30000^2, inside 32 bits. */
+ * centre in its hundredths of a key unit, a rotated key's as if unrotated. The
+ * board is measured over the keys that have a place: every key position with
+ * coords, the layout's keys with a layout (a longer layout of the same keyboard
+ * fills ZMK_KEYMAP_LEN beyond them, with (0, 0); positions must not name one).
+ * The tables follow the chosen layout at build time: ZMK can select another at
+ * run time (ZMK Studio, kept in its settings and sent to the peripherals),
+ * whose positions then number the keys differently, so the LEDs and the effects
+ * land a key off until the chosen layout is selected again (not followed, by
+ * design). 30000 keeps a squared distance, 2 x 30000^2, inside 32 bits. */
 #if DT_INST_NODE_HAS_PROP(0, coords)
 #define BOARD_KEYS KEY_COUNT
 BUILD_ASSERT(DT_INST_PROP_LEN(0, coords) == 2 * KEY_COUNT,
