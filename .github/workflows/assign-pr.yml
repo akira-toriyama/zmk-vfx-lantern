@@ -1,8 +1,9 @@
 name: Assign PR
 
-# Assign every opened pull request to the maintainer. Dependabot PRs are
-# skipped (their GITHUB_TOKEN is read-only and the step would fail); those are
-# assigned through .github/dependabot.yml instead.
+# Assign every opened pull request to the maintainer, except one from a fork:
+# `permissions` cannot give its GITHUB_TOKEN write access, so the step would fail.
+# Dependabot's are skipped too: fleet-automerge in akira-toriyama/.github merges
+# the ones below a major, with nobody assigned.
 on:
   pull_request:
     types: [opened, reopened]
@@ -12,7 +13,7 @@ permissions:
 
 jobs:
   assign:
-    if: github.actor != 'dependabot[bot]'
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Assign maintainer
