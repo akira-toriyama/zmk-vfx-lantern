@@ -1,0 +1,76 @@
+name: Harness
+
+# The host harness (scripts/harness/run.sh): the only check that runs what
+# src/ draws and sends; the build checks compile it. One job a step of
+# run.sh's ALL, so a step added there runs here with no edit. On the macOS
+# runner because run.sh takes its lock with macOS's lockf. Not among the main
+# ruleset's required checks: a pull request outside these paths starts no
+# run, and a required check that never reports blocks the merge.
+on:
+  # push only on main: a PR branch is checked once, through pull_request.
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/harness/**"
+      - ".github/workflows/harness.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/harness/**"
+      - ".github/workflows/harness.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      step: ${{ steps.gen.outputs.step }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Reads run.sh only, never pushes.
+          persist-credentials: false
+      - id: gen
+        name: Derive the matrix from run.sh's ALL
+        run: |
+          set -euo pipefail
+          steps=$(sed -n 's/^ALL=(\(.*\))$/\1/p' scripts/harness/run.sh)
+          [ -n "$steps" ] || { echo "::error::no ALL=(...) line in scripts/harness/run.sh"; exit 1; }
+          step=$(jq -cn --arg s "$steps" '$s | split(" ")')
+          echo "step=$step" >> "$GITHUB_OUTPUT"
+          echo "matrix: $step"
+
+  harness:
+    needs: matrix
+    strategy:
+      # Every step reports: one failure does not hide another step's.
+      fail-fast: false
+      matrix:
+        step: ${{ fromJSON(needs.matrix.outputs.step) }}
+    name: Harness (${{ matrix.step }})
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Test-only, never pushes.
+          persist-credentials: false
+      - name: Run the step
+        env:
+          STEP: ${{ matrix.step }}
+        run: LANTERN_HARNESS_OUT="$RUNNER_TEMP/harness" ./scripts/harness/run.sh "$STEP"
+      # run.sh prints one line a program; the compiler's messages, a failed
+      # check's lines and a sanitizer's report are in these files.
+      - name: Show the outputs' tails
+        if: failure()
+        run: |
+          find "$RUNNER_TEMP/harness" \( -name '*.txt' -o -name '*.log' \) -size +0 | sort |
+            while IFS= read -r f; do
+              echo "== ${f##*/}"
+              tail -n 60 "$f"
+            done
