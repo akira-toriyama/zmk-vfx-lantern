@@ -83,7 +83,7 @@ SHIELDS=()
 # Under CONFIG_ZMK_USB_LOGGING ZMK defaults to a 1 KiB CDC ring and ZMK at DEBUG
 # (zmk app/Kconfig). With 4 KiB a port opened 70 s after boot still returned the
 # whole boot log (zmk-vfx-beacon, hardware 2026-09-29). The ring is allocated twice
-# (RX and TX, Zephyr cdc_acm.c): 6 KiB more RAM.
+# (RX and TX, Zephyr cdc_acm.c), so 6 KiB more RAM for each port of the image.
 LOGGING_CONF=(
   CONFIG_USB_CDC_ACM_RINGBUF_SIZE=4096
   CONFIG_ZMK_LOGGING_MINIMAL=y
