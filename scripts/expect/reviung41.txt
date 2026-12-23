@@ -42,6 +42,8 @@ CONFIG_SERIAL=y
 CONFIG_USB_CDC_ACM=y
 !CONFIG_ZMK_SPLIT
 obj keys.c.obj
+obj board.c.obj
+obj hits.c.obj
 obj bands.c.obj
 obj star_waves.c.obj
 obj thin_ring.c.obj

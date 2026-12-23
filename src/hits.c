@@ -27,8 +27,8 @@
  *   tempo is 1 + count / TEMPO_FULL, at most 2 (the survey's rate over the
  *   last two seconds against eight presses a second), eased toward over the
  *   frames (a TEMPO_SMOOTH-th of the way each, a time constant of about a
- *   quarter second at src/keys.c's FRAME_MS) so that a press, or a beat leaving the
- *   window, changes no ring's speed by a step. Each hit's age on the tempo
+ *   quarter second at src/keys.c's FRAME_MS) so that a press, or a beat
+ *   leaving the window, changes no ring's speed by a step. Each hit's age on the tempo
  *   advances by the tempo times the frame's period (tempo_count, one a slot
  *   of the ring, restarted when the slot takes a new press, at its real age
  *   so far times the tempo), so a change of tempo bends a ring's speed from
