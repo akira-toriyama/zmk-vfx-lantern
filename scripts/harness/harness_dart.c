@@ -1,4 +1,4 @@
-/* Runs the real src/keys.c (included below) through the dart on the host
+/* Runs the real src/keys.c (engine.h) through the dart on the host
  * (canon t-6ttk): the board's ends, one press of each half against the
  * design's formula in floating point (a two-colour palette, from which each
  * LED's strength and the colour's place along the shades decode exactly),
@@ -6,114 +6,8 @@
  * two presses overlapping, one shade, the cap, the dart with the crossing
  * ring, the pick's change and the blank. */
 #include <math.h>
-#include <stdlib.h>
 
-#include "unity.c"
-
-/* src/effect.c's store, faked. */
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-}
-
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
-
-static int dyed(void) {
-    int n = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        n += stains[i] != 0;
-    }
-    return n;
-}
-
-static bool black(struct led_rgb p) { return p.r == 0 && p.g == 0 && p.b == 0; }
-
-/* A frame at t: the strip after it, how many LEDs lit, the channel sum. */
-static size_t frame(uint32_t t, bool *moving, uint32_t *sum) {
-    fake_now = t;
-    bool m = compose(0);
-    led_strip_update_rgb(strip, pixels, LED_COUNT);
-    size_t lit_n = 0;
-    uint32_t s = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        lit_n += !black(strip_out[i]);
-        s += strip_out[i].r + strip_out[i].g + strip_out[i].b;
-    }
-    if (moving) {
-        *moving = m;
-    }
-    if (sum) {
-        *sum = s;
-    }
-    return lit_n;
-}
-
-static void pick(bool have, uint32_t mask) {
-    fake_pick_have = have;
-    fake_pick = mask;
-    lantern_keys_effect_changed();
-}
-
-static int led_of(uint32_t key) {
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        if (positions[i] == key) {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
-/* Red to blue: span(p) is then r 255 (1 - p) : b 255 p brought to full
- * scale, and a pixel's b / (r + b) is p whatever its strength. */
-static void palette_two(void) {
-    fake_have = true;
-    fake_palette[0] = 0xFF0000;
-    fake_palette[1] = 0x0000FF;
-    for (size_t s = 2; s < 6; s++) {
-        fake_palette[s] = 0;
-    }
-}
-
-static void palette_one(void) {
-    fake_have = true;
-    fake_palette[0] = 0x00FF00;
-    for (size_t s = 1; s < 6; s++) {
-        fake_palette[s] = 0;
-    }
-}
+#include "engine.h"
 
 /* canon's board: the keys' x from 0 to 1650. */
 #define BOARD_LEFT 0.0
@@ -142,7 +36,8 @@ static void model(uint32_t k, size_t i, uint32_t t, double *strength, double *pl
 }
 
 /* A pixel of the two-colour palette: its strength (the brightest channel of
- * 255) and the colour's place, b / (r + b). */
+ * 255) and the colour's place: span(p) is r 255 (1 - p) : b 255 p brought to
+ * full scale, so b / (r + b) is p whatever the strength. */
 static void decode(struct led_rgb px, double *strength, double *place) {
     *strength = MAX(px.r, px.b) / 255.0;
     *place = px.r + px.b > 0 ? (double)px.b / (px.r + px.b) : 0.0;
@@ -152,7 +47,7 @@ static void decode(struct led_rgb px, double *strength, double *place) {
  * base, frames every 10 ms through the dart's life and past it, each LED
  * against the model; records each LED's first lit frame and its peak. */
 static double worst_s, worst_p;
-static void one_press(uint32_t k, uint32_t base, bool relayed, uint32_t first[LED_COUNT],
+static void one_press(uint32_t k, uint32_t base, bool other_half, uint32_t first[LED_COUNT],
                       double peak[LED_COUNT]) {
     bool moving = true;
 
@@ -161,8 +56,8 @@ static void one_press(uint32_t k, uint32_t base, bool relayed, uint32_t first[LE
         peak[i] = 0;
     }
     fake_now = base;
-    if (relayed) {
-        lantern_keys_hit((uint8_t)k);
+    if (other_half) {
+        relayed(k);
     } else {
         press(k);
     }

@@ -5,62 +5,11 @@
  * and the press rule during each (no hit while it plays, a hit after). Built
  * with the product flags; EXPECT_DEFAULT_BANDS=1 when the choice names the
  * bands (-DCONFIG_LANTERN_INTRO_DEFAULT_BANDS=1 in place of the star waves'). */
-#include <stdlib.h>
-
-#include "unity.c"
-
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
+#include "engine.h"
 
 #ifndef EXPECT_DEFAULT_BANDS
 #define EXPECT_DEFAULT_BANDS 0
 #endif
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-}
-
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
-
-static bool frame_black(void) {
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        if (strip_out[i].r || strip_out[i].g || strip_out[i].b) {
-            return false;
-        }
-    }
-    return true;
-}
 
 /* The frame is the bands: each LED its key's slot's shade at the picture's level. */
 static bool frame_bands(void) {
@@ -74,10 +23,9 @@ static bool frame_bands(void) {
 }
 
 static bool show(uint32_t t) {
-    fake_now = t;
-    bool m = compose((size_t)atomic_get(&stage));
-    led_strip_update_rgb(strip, pixels, LED_COUNT);
-    return m;
+    bool moving;
+    frame(t, &moving, NULL);
+    return moving;
 }
 
 /* One boot light from base, as the rail rule drives it: the state on (the
@@ -96,15 +44,15 @@ static void boot_light(const char *name, uint32_t base, uint32_t expect_ms, bool
     moving = show(base + ms / 2);
     CHECK(moving == !expect_bands, "%s: moving %d half-way", name, moving);
     CHECK(frame_bands() == expect_bands, "%s: bands %d half-way", name, frame_bands());
-    CHECK(!frame_black(), "%s: black half-way", name);
+    CHECK(lit_leds() > 0, "%s: black half-way", name);
     if (!expect_bands) {
         moving = show(base + ms);
-        CHECK(!moving && frame_black(), "%s: the script's end is not black and still (moving %d)",
+        CHECK(!moving && lit_leds() == 0, "%s: the script's end is not black and still (moving %d)",
               name, moving);
     }
     (void)lantern_keys_boot_light(false);
     show(base + ms + 5);
-    CHECK(frame_black(), "%s: the no picture is not black after the boot light", name);
+    CHECK(lit_leds() == 0, "%s: the no picture is not black after the boot light", name);
     press(positions[3]);
     CHECK(live_hits() == 1, "%s: a press after the intro noted %d hits", name, live_hits());
     fake_now = base + ms + 10;
@@ -113,13 +61,7 @@ static void boot_light(const char *name, uint32_t base, uint32_t expect_ms, bool
 }
 
 int main(void) {
-    fake_have = true;
-    fake_palette[0] = 0xFF0000;
-    fake_palette[1] = 0x00FF00;
-    fake_palette[2] = 0x0000FF;
-    fake_palette[3] = 0xFFFF00;
-    fake_palette[4] = 0x00FFFF;
-    fake_palette[5] = 0;
+    palette_five();
     fake_cycles = 0x1234567u;
 
     const uint32_t bands_ms = lantern_intro_bands.length_ms, star_ms = lantern_intro_star_waves.length_ms;

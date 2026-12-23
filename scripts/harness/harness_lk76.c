@@ -6,6 +6,8 @@
 #define ZMK_KEYMAP_LEN 76
 #include "effects/layer_keys.c"
 
+#include "check.h"
+
 /* 29 LEDs over keys of both chunks: 0..28 is not a split's half, but every
  * key under an LED is what the draw reads */
 const uint8_t lantern_positions[29] = {0,  1,  31, 32, 33, 40, 50, 59, 60, 61, 62, 63, 70, 75, 5,
@@ -14,16 +16,6 @@ const uint8_t lantern_slots[76];
 
 static int refreshes;
 void lantern_keys_refresh(void) { refreshes++; }
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
 
 static struct shades sh;
 static struct led_rgb px[29];

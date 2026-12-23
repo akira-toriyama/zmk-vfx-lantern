@@ -1,19 +1,8 @@
 /* lantern_effect_next() (src/effect.h), the cycle a key runs (canon t-rgp5):
  * over the whole table, over a few bits, from several bits, from a bit outside
  * the set, and a set of one. */
-#include <stdio.h>
-
+#include "check.h"
 #include "effect.h"
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
 
 int main(void) {
     /* the seven press effects' set, 0x7f: 0 -> 1 -> 2 -> ... -> 64 -> 1 */

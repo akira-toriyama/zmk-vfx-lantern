@@ -3,35 +3,11 @@
  * 0 shows slot 0's); a host's palette replaces them and its loss brings them
  * back; built with all six 0 (EXPECT_WHITE=1) and no palette every key is
  * white. The bands picture: slot 0 red, slot 1 green, slots 2.. cleared. */
-#include <stdlib.h>
-
-#include "unity.c"
-
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
+#include "engine.h"
 
 #ifndef EXPECT_WHITE
 #define EXPECT_WHITE 0
 #endif
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
 
 static void show(void) { compose((size_t)atomic_get(&stage)); }
 

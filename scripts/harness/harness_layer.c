@@ -1,4 +1,4 @@
-/* Runs the real src/keys.c and src/effects/layer_keys.c (unity.c) through
+/* Runs the real src/keys.c and src/effects/layer_keys.c (engine.h) through
  * the layer keys on the host (canon t-6ttk, the layer keys' first trial): canon's
  * layers' states as src/layer.c would compute them on the dongle, each
  * half's LEDs against the keys of the state (a key of the state lights in
@@ -7,84 +7,20 @@
  * pick's colour, no change without a change, the effect not picked, the
  * dart under it, a press with the layer keys alone, the intro, the blank
  * and the light again, and the cap at its worst (every LED white). */
-#include <stdlib.h>
+#include "engine.h"
 
-#include "unity.c"
-
-/* src/effect.c's store, faked. */
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-}
-
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
-
-static bool black(struct led_rgb p) { return p.r == 0 && p.g == 0 && p.b == 0; }
 static bool same_px(struct led_rgb a, struct led_rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 
 /* A frame at t: the strip after it; the channel sum. */
-static uint32_t frame(uint32_t t, bool *moving) {
-    fake_now = t;
-    bool m = compose(0);
-    led_strip_update_rgb(strip, pixels, LED_COUNT);
-    uint32_t s = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        s += strip_out[i].r + strip_out[i].g + strip_out[i].b;
-    }
-    if (moving) {
-        *moving = m;
-    }
-    return s;
-}
-
-static void pick(bool have, uint32_t mask) {
-    fake_pick_have = have;
-    fake_pick = mask;
-    lantern_keys_effect_changed();
+static uint32_t frame_sum(uint32_t t, bool *moving) {
+    uint32_t sum;
+    frame(t, moving, &sum);
+    return sum;
 }
 
 /* Five hand-picked test colours, each distinct; slot 5 cleared, as canon's
  * sender leaves it. */
 static const uint32_t five[6] = {0xFF2000, 0x00C040, 0x2040FF, 0xFFD000, 0xC000FF, 0};
-static void palette_five(void) {
-    fake_have = true;
-    for (size_t s = 0; s < 6; s++) {
-        fake_palette[s] = five[s];
-    }
-}
 
 /* A state as src/layer.c packs it (src/layer.h): keys, a list ending in -1,
  * and the slot. */
@@ -186,7 +122,7 @@ int main(void) {
     bool moving;
     int before_submits;
 
-    palette_five();
+    palette_set(five);
     CHECK((EFFECTS_BUILT & LANTERN_EFFECT_LAYER_KEYS) != 0, "built %08x lacks the layer keys",
           (unsigned)EFFECTS_BUILT);
     CHECK(LANTERN_EFFECT_LAYER_KEYS == BIT(8), "bit %08x", (unsigned)LANTERN_EFFECT_LAYER_KEYS);
@@ -195,12 +131,12 @@ int main(void) {
     CHECK(LANTERN_LAYER_CHUNK_KEYS == 61 && LANTERN_LAYER_CHUNKS == 1 && LANTERN_LAYER_WORDS == 2 && LANTERN_LAYER_SLOT_SHIFT == 29, "format");
 
     lantern_keys_light();
-    frame(base, NULL);
+    frame_sum(base, NULL);
     base += 100;
     pick(true, LANTERN_EFFECT_LAYER_KEYS);
 
     /* nothing set: black */
-    sum = frame(base, &moving);
+    sum = frame_sum(base, &moving);
     CHECK(sum == 0 && !moving, "no state: sum %u moving %d", sum, moving);
 
     /* the Number layer, slot 0: the right half's ten digits, the left nothing */
@@ -209,7 +145,7 @@ int main(void) {
         before_submits = submits;
         lantern_layer_keys_set(0, true, s.p1, s.p2);
         CHECK(submits == before_submits + 1, "Num: %d submits for a change", submits - before_submits);
-        sum = frame(base += 30, &moving);
+        sum = frame_sum(base += 30, &moving);
         size_t n = check_state("Num", num_keys, shade_of(0), blacks, sum);
         CHECK(n == on_half(num_keys), "Num: %zu lit, %zu on this half", n, on_half(num_keys));
 #ifdef HALF_RIGHT
@@ -244,7 +180,7 @@ int main(void) {
             before_submits = submits;
             lantern_layer_keys_set(0, true, s.p1, s.p2);
             CHECK(submits == before_submits + 1, "%s: %d submits", layers[l].name, submits - before_submits);
-            sum = frame(base += 30, &moving);
+            sum = frame_sum(base += 30, &moving);
             size_t n = check_state(layers[l].name, layers[l].keys, shade_of(layers[l].slot), blacks, sum);
 #ifdef HALF_RIGHT
             CHECK(n == layers[l].right, "%s: %zu lit on the right", layers[l].name, n);
@@ -260,7 +196,7 @@ int main(void) {
     {
         struct st s = state_of(high_keys, 3);
         lantern_layer_keys_set(0, true, s.p1, s.p2);
-        sum = frame(base += 30, &moving);
+        sum = frame_sum(base += 30, &moving);
         size_t n = check_state("high", high_keys, shade_of(3), blacks, sum);
         CHECK(n == on_half(high_keys) && n == (positions[0] == 17 ? 1u : 3u), "high: %zu lit", n);
     }
@@ -269,7 +205,7 @@ int main(void) {
     {
         struct st s = state_of(num_keys, 5);
         lantern_layer_keys_set(0, true, s.p1, s.p2);
-        sum = frame(base += 30, &moving);
+        sum = frame_sum(base += 30, &moving);
         CHECK(same_px(shade_of(5), shade_of(0)), "slot 5 is not slot 0's");
         check_state("slot 5", num_keys, shade_of(0), blacks, sum);
     }
@@ -278,13 +214,13 @@ int main(void) {
     {
         struct st keep = state_of(fn_keys, 4);
         lantern_layer_keys_set(0, true, keep.p1, keep.p2);
-        frame(base += 30, NULL);
+        frame_sum(base += 30, NULL);
         for (uint32_t bad = 6; bad <= 7; bad++) {
             struct st s = state_of(num_keys, bad);
             before_submits = submits;
             lantern_layer_keys_set(0, true, s.p1, s.p2);
             CHECK(submits == before_submits, "slot %u: %d submits", bad, submits - before_submits);
-            sum = frame(base += 30, NULL);
+            sum = frame_sum(base += 30, NULL);
             check_state("after a bad slot", fn_keys, shade_of(4), blacks, sum);
         }
         /* a chunk past the keymap's (one chunk for 58 keys): dropped */
@@ -294,7 +230,7 @@ int main(void) {
             lantern_layer_keys_set(1, false, s.p1, s.p2);
             lantern_layer_keys_set(1, true, s.p1, s.p2);
             CHECK(submits == before_submits, "chunk 1: %d submits", submits - before_submits);
-            sum = frame(base += 30, NULL);
+            sum = frame_sum(base += 30, NULL);
             check_state("after a bad chunk", fn_keys, shade_of(4), blacks, sum);
         }
     }
@@ -305,7 +241,7 @@ int main(void) {
         fake_colour = 0x00FF00;
         pick(true, LANTERN_EFFECT_LAYER_KEYS);
         lantern_layer_keys_set(0, true, s.p1, s.p2);
-        sum = frame(base += 30, NULL);
+        sum = frame_sum(base += 30, NULL);
         check_state("colour", sym_keys, scale(0x00FF00, HI_LEVEL), blacks, sum);
         fake_colour = 0;
         pick(true, LANTERN_EFFECT_LAYER_KEYS);
@@ -316,7 +252,7 @@ int main(void) {
         before_submits = submits;
         lantern_layer_keys_clear();
         CHECK(submits == before_submits + 1, "clear: %d submits", submits - before_submits);
-        sum = frame(base += 30, &moving);
+        sum = frame_sum(base += 30, &moving);
         check_state("clear", none_keys, (struct led_rgb){0}, blacks, sum);
         CHECK(sum == 0, "clear: sum %u", sum);
     }
@@ -325,12 +261,12 @@ int main(void) {
     {
         struct st s = state_of(vkey_keys, 1);
         lantern_layer_keys_set(0, true, s.p1, s.p2);
-        frame(base += 30, NULL);
+        frame_sum(base += 30, NULL);
         fake_now = base += 30;
         before_submits = submits;
         press(positions[3]);
         CHECK(submits == before_submits + 1, "press: %d submits", submits - before_submits);
-        sum = frame(base, &moving);
+        sum = frame_sum(base, &moving);
         CHECK(!moving, "press: the layer keys alone move");
         CHECK(live_hits() == 0, "press: %d hits kept with life 0", live_hits());
         check_state("press", vkey_keys, shade_of(1), blacks, sum);
@@ -339,10 +275,10 @@ int main(void) {
     /* not picked: the state is kept and not drawn; picked again, drawn */
     {
         pick(true, LANTERN_EFFECT_DART);
-        sum = frame(base += 30, &moving);
+        sum = frame_sum(base += 30, &moving);
         CHECK(sum == 0, "dart picked, no press: sum %u (the layer keys drew)", sum);
         pick(true, LANTERN_EFFECT_LAYER_KEYS);
-        sum = frame(base += 30, NULL);
+        sum = frame_sum(base += 30, NULL);
         check_state("picked again", vkey_keys, shade_of(1), blacks, sum);
     }
 
@@ -355,7 +291,7 @@ int main(void) {
         pick(true, LANTERN_EFFECT_DART);
         fake_now = t0;
         press(positions[10]);
-        frame(t0 + 90, NULL);
+        frame_sum(t0 + 90, NULL);
         memcpy(dart_alone, strip_out, sizeof(dart_alone));
         int lit_by_dart = 0;
         for (size_t i = 0; i < LED_COUNT; i++) {
@@ -366,7 +302,7 @@ int main(void) {
         pick(true, LANTERN_EFFECT_DART | LANTERN_EFFECT_LAYER_KEYS);
         fake_now = t0 = base += 2000;
         press(positions[10]);
-        sum = frame(t0 + 90, &moving);
+        sum = frame_sum(t0 + 90, &moving);
         CHECK(moving, "dart + layer keys: not moving at 90 ms");
         /* the cap may scale both together: compare the others' hue order only
          * when within the cap unscaled */
@@ -384,7 +320,7 @@ int main(void) {
                    (unsigned)CAP);
         }
         pick(true, LANTERN_EFFECT_LAYER_KEYS);
-        frame(base += 2000, NULL);
+        frame_sum(base += 2000, NULL);
     }
 
     /* the intro: its frame, not the layer keys */
@@ -392,7 +328,7 @@ int main(void) {
         CHECK(lantern_keys_boot_light(true) > 0, "boot light: no intro");
         fake_now = base += 30;
         bool m;
-        uint32_t s2 = frame(base + 10, &m);
+        uint32_t s2 = frame_sum(base + 10, &m);
         (void)s2;
         size_t vk = 0, same_as_layer = 0;
         for (size_t i = 0; i < LED_COUNT; i++) {
@@ -403,7 +339,7 @@ int main(void) {
         }
         CHECK(vk == 0 || same_as_layer < vk, "intro: the layer keys drew over the intro");
         lantern_keys_boot_light(false);
-        sum = frame(base += 30, NULL);
+        sum = frame_sum(base += 30, NULL);
         check_state("after the intro", vkey_keys, shade_of(1), blacks, sum);
     }
 
@@ -418,7 +354,7 @@ int main(void) {
         }
         CHECK(sum == 0, "blank: sum %u", sum);
         lantern_keys_light();
-        sum = frame(base += 30, NULL);
+        sum = frame_sum(base += 30, NULL);
         check_state("light again", vkey_keys, shade_of(1), blacks, sum);
     }
 
@@ -433,12 +369,12 @@ int main(void) {
         struct st s = state_of(all, 0);
         lantern_layer_keys_set(0, true, s.p1, s.p2);
         lantern_keys_refresh();
-        sum = frame(base += 30, NULL);
+        sum = frame_sum(base += 30, NULL);
         size_t n = check_state("all white", all, shade_of(0), blacks, sum);
         CHECK(n == LED_COUNT, "all white: %zu lit", n);
         printf("all keys white: sum %u of CAP %u, each %02x%02x%02x\n", sum, (unsigned)CAP,
                strip_out[0].r, strip_out[0].g, strip_out[0].b);
-        palette_five();
+        palette_set(five);
         lantern_layer_keys_clear();
     }
 

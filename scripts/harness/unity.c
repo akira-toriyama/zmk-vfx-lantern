@@ -36,8 +36,6 @@ bool lantern_intro_get(uint32_t *mask, uint32_t *arg) {
     }
     return fake_intro_have;
 }
-/* the effects' pick's colour, for the programs' fake lantern_effect_get() */
-static uint32_t fake_colour;
 
 #if defined(CONFIG_LANTERN_TEMPO_PICK)
 /* the tempo pick's store, faked: none by default, so the Kconfig default runs */

@@ -1,96 +1,8 @@
-/* Runs the real src/keys.c (included below) through the beams on the host
+/* Runs the real src/keys.c (engine.h) through the beams on the host
  * (canon t-6ttk): a press of this half, a thumb, a press of the other half
  * relayed in (lantern_keys_hit), two presses meeting, the cap, the pick's
  * change and the blank. */
-#include <stdlib.h>
-
-#include "unity.c"
-
-/* src/effect.c's store, faked. */
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-}
-
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
-
-static int dyed(void) {
-    int n = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        n += stains[i] != 0;
-    }
-    return n;
-}
-
-static bool black(struct led_rgb p) { return p.r == 0 && p.g == 0 && p.b == 0; }
-
-/* A frame at t: the strip after it, how many LEDs lit, the channel sum. */
-static size_t frame(uint32_t t, bool *moving, uint32_t *sum) {
-    fake_now = t;
-    bool m = compose(0);
-    led_strip_update_rgb(strip, pixels, LED_COUNT);
-    size_t lit_n = 0;
-    uint32_t s = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        lit_n += !black(strip_out[i]);
-        s += strip_out[i].r + strip_out[i].g + strip_out[i].b;
-    }
-    if (moving) {
-        *moving = m;
-    }
-    if (sum) {
-        *sum = s;
-    }
-    return lit_n;
-}
-
-static void pick(bool have, uint32_t mask) {
-    fake_pick_have = have;
-    fake_pick = mask;
-    lantern_keys_effect_changed();
-}
-
-static int led_of(uint32_t key) {
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        if (positions[i] == key) {
-            return (int)i;
-        }
-    }
-    return -1;
-}
+#include "engine.h"
 
 /* Whether key k lies on key c's row or column, by the harness's own reading
  * of coords (half a unit), and how far along. */
@@ -118,7 +30,7 @@ static struct led_rgb band_hi(uint32_t key) {
 /* One hit at key k (pressed here, or relayed from the other half) noted at
  * base, frames every 10 ms through the beams' life and past it: what lights,
  * in what order, how strong, and when it stops. Returns the peak channel sum. */
-static uint32_t one_press(uint32_t k, uint32_t base, bool relayed, size_t expect_lit) {
+static uint32_t one_press(uint32_t k, uint32_t base, bool other_half, size_t expect_lit) {
     uint32_t first[LED_COUNT], peak[LED_COUNT], sum_max = 0;
     bool moving = true;
     size_t on_line = 0;
@@ -128,8 +40,8 @@ static uint32_t one_press(uint32_t k, uint32_t base, bool relayed, size_t expect
         peak[i] = 0;
     }
     fake_now = base;
-    if (relayed) {
-        lantern_keys_hit((uint8_t)k);
+    if (other_half) {
+        relayed(k);
     } else {
         press(k);
     }
@@ -152,7 +64,7 @@ static uint32_t one_press(uint32_t k, uint32_t base, bool relayed, size_t expect
                 /* the pressed key's band, pulled from black: one hue, every
                  * channel in the same proportion */
                 struct led_rgb b = band_hi(k);
-                unsigned int ch = MAX(px.r, MAX(px.g, px.b));
+                unsigned int ch = maxch(px);
                 CHECK((b.r == 0) == (px.r == 0) && (b.g == 0) == (px.g == 0) &&
                           (b.b == 0) == (px.b == 0),
                       "key %u at %u ms: LED %zu is %u,%u,%u, not the band's hue %u,%u,%u", k, t, i,
@@ -221,13 +133,7 @@ int main(void) {
 #endif
     uint32_t base = 5000;
 
-    fake_have = true;
-    fake_palette[0] = 0xFF0000;
-    fake_palette[1] = 0x00FF00;
-    fake_palette[2] = 0x0000FF;
-    fake_palette[3] = 0xFFFF00;
-    fake_palette[4] = 0x00FFFF;
-    fake_palette[5] = 0;
+    palette_five();
 
     CHECK((EFFECTS_BUILT & LANTERN_EFFECT_BEAMS) != 0, "built %08x lacks the beams", (unsigned)EFFECTS_BUILT);
     CHECK(LANTERN_EFFECT_COUNT == 9, "count %d", (int)LANTERN_EFFECT_COUNT);
@@ -284,10 +190,10 @@ int main(void) {
         }
         CHECK(nearest == 650, "the inner columns are %u apart, not 650", nearest);
         fake_now = base;
-        lantern_keys_hit((uint8_t)far_in);
+        relayed(far_in);
         frame(base + 540, NULL, NULL);
         struct led_rgb px = strip_out[inner], b = band_hi(far_in);
-        unsigned int ch = MAX(px.r, MAX(px.g, px.b));
+        unsigned int ch = maxch(px);
         CHECK(ch >= 105 && ch <= 120, "relayed inner column: %u of 255 at 540 ms, expected about 113", ch);
         CHECK((b.r == 0) == (px.r == 0) && (b.g == 0) == (px.g == 0) && (b.b == 0) == (px.b == 0),
               "relayed: %u,%u,%u, not the band's hue %u,%u,%u", px.r, px.g, px.b, b.r, b.g, b.b);
@@ -298,12 +204,12 @@ int main(void) {
     /* the other half's outer column, relayed: spent on the way, a few of 255 at most */
     {
         fake_now = base;
-        lantern_keys_hit((uint8_t)far_out);
+        relayed(far_out);
         unsigned int most = 0;
         for (uint32_t t = 0; t <= BEAMS_MS; t += 10) {
             frame(base + t, NULL, NULL);
             for (size_t i = 0; i < LED_COUNT; i++) {
-                most = MAX(most, MAX(strip_out[i].r, MAX(strip_out[i].g, strip_out[i].b)));
+                most = MAX(most, maxch(strip_out[i]));
             }
         }
         CHECK(most <= 12, "relayed outer column: %u of 255 here, expected a few", most);

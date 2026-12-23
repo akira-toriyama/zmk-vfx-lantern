@@ -1,4 +1,4 @@
-/* Runs the real src/keys.c (included below) through the water on the host
+/* Runs the real src/keys.c (engine.h) through the water on the host
  * (canon t-6ttk): the sine table against libm, span() at its ends, one press
  * against the design's formula in floating point (a two-colour palette, from
  * which the surface's height and the colour's place decode exactly), the
@@ -6,115 +6,8 @@
  * cancelling, a press of the other half relayed in, one shade, the cap, the
  * water with the crossing ring, the pick's change and the blank. */
 #include <math.h>
-#include <stdlib.h>
 
-#include "unity.c"
-
-/* src/effect.c's store, faked. */
-static bool fake_pick_have;
-static uint32_t fake_pick;
-bool lantern_effect_get(uint32_t *mask, uint32_t *colour) {
-    if (fake_pick_have) {
-        *mask = fake_pick;
-        if (colour != NULL) {
-            *colour = fake_colour;
-        }
-    }
-    return fake_pick_have;
-}
-
-static int fails;
-#define CHECK(c, ...)                                                                              \
-    do {                                                                                           \
-        if (!(c)) {                                                                                \
-            fails++;                                                                               \
-            fprintf(stderr, "FAIL: " __VA_ARGS__);                                                 \
-            fputc('\n', stderr);                                                                   \
-        }                                                                                          \
-    } while (0)
-
-static void press(uint32_t position) {
-    static struct zmk_position_state_changed ev;
-    ev = (struct zmk_position_state_changed){
-        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, .position = position, .state = true};
-    fake_event = &ev;
-    zmk_event_t e = {0};
-    key_listener(&e);
-    fake_event = NULL;
-}
-
-static int live_hits(void) {
-    int n = 0;
-    for (size_t j = 0; j < HITS; j++) {
-        n += hits[j] != 0;
-    }
-    return n;
-}
-
-static int dyed(void) {
-    int n = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        n += stains[i] != 0;
-    }
-    return n;
-}
-
-static bool black(struct led_rgb p) { return p.r == 0 && p.g == 0 && p.b == 0; }
-static unsigned int maxch(struct led_rgb p) { return MAX(p.r, MAX(p.g, p.b)); }
-
-/* A frame at t: the strip after it, how many LEDs lit, the channel sum. */
-static size_t frame(uint32_t t, bool *moving, uint32_t *sum) {
-    fake_now = t;
-    bool m = compose(0);
-    led_strip_update_rgb(strip, pixels, LED_COUNT);
-    size_t lit_n = 0;
-    uint32_t s = 0;
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        lit_n += !black(strip_out[i]);
-        s += strip_out[i].r + strip_out[i].g + strip_out[i].b;
-    }
-    if (moving) {
-        *moving = m;
-    }
-    if (sum) {
-        *sum = s;
-    }
-    return lit_n;
-}
-
-static void pick(bool have, uint32_t mask) {
-    fake_pick_have = have;
-    fake_pick = mask;
-    lantern_keys_effect_changed();
-}
-
-static int led_of(uint32_t key) {
-    for (size_t i = 0; i < LED_COUNT; i++) {
-        if (positions[i] == key) {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
-static void palette_two(void) {
-    fake_have = true;
-    fake_palette[0] = 0xFF0000;
-    fake_palette[1] = 0x0000FF;
-    for (size_t s = 2; s < 6; s++) {
-        fake_palette[s] = 0;
-    }
-}
-
-static void palette_five(void) {
-    fake_have = true;
-    fake_palette[0] = 0xFF0000;
-    fake_palette[1] = 0x00FF00;
-    fake_palette[2] = 0x0000FF;
-    fake_palette[3] = 0xFFFF00;
-    fake_palette[4] = 0x00FFFF;
-    fake_palette[5] = 0;
-}
+#include "engine.h"
 
 /* The design's formula (canon t-6ttk's research, 2.1) with the code's
  * numbers, for LED i under hits at keys[] pressed ages[] ms ago: w = sum
@@ -332,12 +225,7 @@ int main(void) {
     /* a full trough with six shades: two presses of one key at once sum past
      * a crest and are clamped, and span(256) is the sixth shade itself */
     {
-        fake_have = true;
-        fake_palette[0] = 0xFF0000;
-        fake_palette[1] = 0x00FF00;
-        fake_palette[2] = 0x0000FF;
-        fake_palette[3] = 0xFFFF00;
-        fake_palette[4] = 0x00FFFF;
+        palette_five();
         fake_palette[5] = 0xFF00FF;
         fake_now = base;
         press(mid);
@@ -432,7 +320,7 @@ int main(void) {
         }
         CHECK(nearest == 650, "the inner columns are %u apart, not 650", nearest);
         fake_now = base;
-        lantern_keys_hit((uint8_t)far_in);
+        relayed(far_in);
         unsigned int peak = 0, early = 0;
         uint32_t at = 0;
         for (uint32_t t = 0; t <= WATER_MS; t += 10) {
@@ -457,11 +345,7 @@ int main(void) {
 
     /* one shade: crest and trough alike, every lit LED that hue */
     {
-        fake_have = true;
-        fake_palette[0] = 0x00FF00;
-        for (size_t s = 1; s < 6; s++) {
-            fake_palette[s] = 0;
-        }
+        palette_one();
         fake_now = base;
         press(mid);
         size_t lit_n = 0;
