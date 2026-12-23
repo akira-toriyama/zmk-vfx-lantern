@@ -38,7 +38,7 @@
 
 /* Key units a second the dart's head runs, the design's 16; full at the head
  * and gone DART_WIDTH hundredths of a unit from it, the design's 0.8. */
-#define DART_SPEED 16
+#define DART_SPEED 17
 #define DART_WIDTH 80
 /* A key is on the pressed key's row within this many hundredths of a unit
  * of its y (the beams' rule); off the row the bar is DART_ROWS of 256 as
