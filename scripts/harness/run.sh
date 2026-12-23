@@ -5,8 +5,8 @@
 # src/layer.c; port/pstub for the palette, the picks and the port), under
 # AddressSanitizer and UndefinedBehaviorSanitizer, each
 # program checking what it draws or sends and ending in a summary line
-# ("fails 0", "0 failure(s)"). CI runs each step of ALL below as a job of its
-# own (.github/workflows/harness.yml); CLAUDE.md says when to run it by hand.
+# ("fails 0", "0 failure(s)"). CI runs every step but equiv
+# (.github/workflows/harness.yml); CLAUDE.md says when to run it by hand.
 #
 #   ./scripts/harness/run.sh                # every step below but equiv
 #   ./scripts/harness/run.sh effects tempo  # the named steps
