@@ -3,7 +3,7 @@
  * zephyr.dts) or a synthetic 76-key keymap (-DSYNTH76: two chunks, a &trans,
  * a reordered keymap, the default layer named with -DLIST_DEFAULT), and the
  * half's handler. Every send is recorded; the work item follows Zephyr's
- * kernel/work.c flags (cstub_central.h), run when the harness says the relay's
+ * kernel/work.c flags (stubs_split.h), run when the harness says the relay's
  * thread runs. "fails 0" is a pass. */
 #include "layer.c"
 
@@ -50,7 +50,7 @@ static void synth_init(void) {
 
 /* the relay, faked */
 static uint32_t fake_lit = 0x3;
-static struct k_work_q fake_relay_q;
+static struct k_work_q fake_relay_q = {.started = true};
 struct k_work_q *lantern_relay_queue(void) { return &fake_relay_q; }
 /* a test's hook, run as the lit halves are read: right after the run's look
  * for a pending wait in round 1's order, after its read of the state in

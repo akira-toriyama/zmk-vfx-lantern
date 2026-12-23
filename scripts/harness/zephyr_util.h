@@ -1,12 +1,15 @@
 /* What every set of stubs takes from Zephyr and ZMK in the same form: the
- * util macros, the atomics of a program with one thread, and the behaviors'
- * structs. Read by stubs.h (the engine), central/cstub_central.h (src/layer.c),
- * port/pstub_port.h (the picks and the port) and policy.c (the rail rule). The
- * clock, the work queues and the logging stay each set's own: each models what
- * its program checks. */
+ * util macros, the atomics and the message queue of a program with one thread,
+ * and the behaviors' structs. Read by stubs.h (the engine), stubs_split.h (the
+ * split's sources), port/pstub_port.h (the picks and the port) and policy.c
+ * (the rail rule). The clock, the work queues and the logging stay each set's
+ * own: each models what its program checks. */
 #pragma once
+#include <errno.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 /* Zephyr's IS_ENABLED trick */
 #define IS_ENABLED(config_macro) Z_IS_ENABLED1(config_macro)
@@ -35,6 +38,7 @@
 /* atomics */
 typedef long atomic_t;
 typedef long atomic_val_t;
+#define ATOMIC_INIT(v) (v)
 static inline atomic_val_t atomic_get(const atomic_t *p) { return *p; }
 static inline atomic_val_t atomic_set(atomic_t *p, atomic_val_t v) {
     atomic_val_t o = *p;
@@ -42,6 +46,7 @@ static inline atomic_val_t atomic_set(atomic_t *p, atomic_val_t v) {
     return o;
 }
 static inline atomic_val_t atomic_clear(atomic_t *p) { return atomic_set(p, 0); }
+static inline atomic_val_t atomic_inc(atomic_t *p) { return atomic_set(p, *p + 1); }
 static inline atomic_val_t atomic_or(atomic_t *p, atomic_val_t v) { return atomic_set(p, *p | v); }
 static inline bool atomic_cas(atomic_t *p, atomic_val_t o, atomic_val_t n) {
     if (*p != o) {
@@ -49,6 +54,37 @@ static inline bool atomic_cas(atomic_t *p, atomic_val_t o, atomic_val_t n) {
     }
     *p = n;
     return true;
+}
+
+/* message queues, never waited on */
+struct k_msgq {
+    char *buf;
+    size_t size;
+    size_t max;
+    size_t head;
+    size_t used;
+};
+#define K_MSGQ_DEFINE(name, msg_size, max_msgs, align)                                             \
+    static char name##_buf[(msg_size) * (max_msgs)];                                               \
+    static struct k_msgq name = {.buf = name##_buf, .size = (msg_size), .max = (max_msgs)}
+static inline int k_msgq_put(struct k_msgq *q, const void *data, int64_t timeout) {
+    ARG_UNUSED(timeout);
+    if (q->used == q->max) {
+        return -ENOMSG;
+    }
+    memcpy(q->buf + ((q->head + q->used) % q->max) * q->size, data, q->size);
+    q->used++;
+    return 0;
+}
+static inline int k_msgq_get(struct k_msgq *q, void *data, int64_t timeout) {
+    ARG_UNUSED(timeout);
+    if (q->used == 0) {
+        return -ENOMSG;
+    }
+    memcpy(data, q->buf + q->head * q->size, q->size);
+    q->head = (q->head + 1) % q->max;
+    q->used--;
+    return 0;
 }
 
 /* behaviors; the binding event has a source only on a split, as in ZMK

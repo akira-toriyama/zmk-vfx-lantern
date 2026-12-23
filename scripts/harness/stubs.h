@@ -1,12 +1,13 @@
 /* Host stubs for zmk-vfx-lantern's src/keys.c, force-included (-include) into
  * every program over the engine: just enough Zephyr/ZMK to run the real
  * file's frame code on a Mac (stubinc/ holds the empty headers the sources
- * #include, for every set of stubs). Tables are canon's halves' (its config/lantern_keys.dtsi and
- * the halves' overlays; equal to canon's main of 2026-11-02): HALF_LEFT or
- * HALF_RIGHT picks the half. Two flags give what canon does not have: NO_SLOTS
- * a node without slots, and PHYSICAL_LAYOUT a node without coords, over a
- * ten-key keyboard of its own (below) with a zmk,physical-layout, which the
- * keys' places then come from. With both, the keyboard of README's least. */
+ * #include, for every set of stubs). Tables are canon's halves' (its
+ * config/lantern_keys.dtsi and the halves' overlays; equal to canon's main of
+ * 2026-11-02): HALF_LEFT or HALF_RIGHT picks the half. Two flags give what
+ * canon does not have: NO_SLOTS a node without slots, and PHYSICAL_LAYOUT a
+ * node without coords, over a ten-key keyboard of its own (below) with a
+ * zmk,physical-layout, which the keys' places then come from. With both, the
+ * keyboard of README's least. */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

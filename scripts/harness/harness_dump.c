@@ -4,19 +4,19 @@
  * effect, both intros, the tempo), once a picture (the no picture, canon's,
  * and the other four; the bands with the countdown), but an effect or an intro
  * that REF has no file for, which it leaves out of both trees; the rest a tree
- * it compares has: aeec40c (the tempo) or later. It draws src/keys.c, the intros
- * and the effects; the rule (src/on_usb_power.c) and the central's layers
- * (src/layer.c) are the policy and central steps'. The script:
+ * it compares has: aeec40c (the tempo) or later. It draws src/keys.c, the
+ * intros and the effects; the rule (src/on_usb_power.c) and the central's
+ * layers (src/layer.c) are the policy and central steps'. The script:
  * - the intro: the star waves (the default) at three seeds, then the bands
  *   picked over a palette, then a pick of an unbuilt bit (the default plays),
  *   1 ms frames (5 ms for the last), this half's presses meanwhile and, in
  *   the bands, a relayed one;
  * - each effect of src/effect.h picked alone, the layer keys over one layer
- *   state set before the picks, and some together, over a palette of five colours,
- *   one colour, none and six, with this half's presses (one 3 ms before its
- *   frame), the other half's relayed in (one near the split), a stage move,
- *   the disc added mid-ring and a press after it, a blank, and the light
- *   again with a press;
+ *   state set before the picks, and some together, over a palette of five
+ *   colours, one colour, none and six, with this half's presses (one 3 ms
+ *   before its frame), the other half's relayed in (one near the split), a
+ *   stage move, the disc added mid-ring and a press after it, a blank, and the
+ *   light again with a press;
  * - some of the picks again with the pick's colour, an unbuilt pick among
  *   them, and a colour change while the stain dyes;
  * - a burst of presses at eight a second under the crossing ring with the
@@ -182,9 +182,11 @@ struct run {
 
 /* A run of the effect sym, or that names it: only where the build has it,
  * since run.sh equiv leaves an effect out where REF has no file for it, and
- * REF's src/effect.h then has no name for its bit. */
+ * REF's src/effect.h then has no name for its bit. An effect alone is tagged
+ * with its symbol, not the host's word for it: the tag is compared too, and a
+ * new word moves no pixel. */
 #define RUN_IF(sym, tag, mask) COND_CODE_1(CONFIG_LANTERN_##sym, ({tag, true, mask}, ), ())
-#define RUN_ALONE(sym, bit, name, ops) RUN_IF(sym, name, LANTERN_EFFECT_##sym)
+#define RUN_ALONE(sym, bit, name, ops) RUN_IF(sym, #sym, LANTERN_EFFECT_##sym)
 
 static const struct run runs[] = {
     LANTERN_EFFECT_LIST(RUN_ALONE)

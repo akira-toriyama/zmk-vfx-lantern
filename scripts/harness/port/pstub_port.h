@@ -95,18 +95,6 @@ static inline struct k_work_delayable *k_work_delayable_from_work(struct k_work 
     return CONTAINER_OF(work, struct k_work_delayable, work);
 }
 #define K_WORK_DEFINE(name, fn) struct k_work name = {.handler = fn}
-struct k_msgq {
-    char *buf;
-    size_t size;
-    size_t max;
-    size_t head;
-    size_t used;
-};
-#define K_MSGQ_DEFINE(name, msg_size, max_msgs, align)                                             \
-    static char FAKE_CAT(name, _buf)[(msg_size) * (max_msgs)];                                     \
-    static struct k_msgq name = {.buf = FAKE_CAT(name, _buf), .size = (msg_size), .max = (max_msgs)}
-int k_msgq_put(struct k_msgq *q, const void *data, k_timeout_t timeout);
-int k_msgq_get(struct k_msgq *q, void *data, k_timeout_t timeout);
 
 /* init: every SYS_INIT, in link order, when the harness boots */
 #define POST_KERNEL 0
