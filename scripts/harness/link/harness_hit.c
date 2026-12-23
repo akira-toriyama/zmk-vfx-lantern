@@ -157,13 +157,13 @@ int main(void) {
     fake_now = at + 1;
     run();
     EXPECT("a combo's repeats", {1, 13}, {1, 14}, {1, 13});
-    /* the last SEEN presses are remembered, all of them */
+    /* the last PRESSES_SEEN presses are remembered, all of them */
     at = ++fake_now;
-    for (uint32_t k = 0; k < 2 * SEEN; k++) {
-        raise_at(0, k % SEEN, true, at);
+    for (uint32_t k = 0; k < 2 * PRESSES_SEEN; k++) {
+        raise_at(0, k % PRESSES_SEEN, true, at);
     }
     run();
-    EXPECT("SEEN presses twice", {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}, {1, 7});
+    EXPECT("PRESSES_SEEN presses twice", {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}, {1, 7});
 
     /* a burst the relay does not get to: the first PRESSES_WAITING go out in
      * their order, the rest are dropped, each with a warning; then it goes on */

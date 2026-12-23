@@ -116,12 +116,13 @@
  *   the three pairs of a palette do, is latched and not lost (Opus review,
  *   2026-10-20).
  * - Effects (CONFIG_LANTERN_EFFECTS, which each effect selects): the half's
- *   own presses, and the other half's that the split central relays
- *   (lantern_keys_hit(), src/hit.c), go into a ring of the last HITS, each a
- *   key position, the press's number (the count of presses, cycling) and the
- *   low 18 bits of the press's uptime in one atomic, written while lit (the
- *   key listener on the system work queue, a relayed press on the Bluetooth
- *   receive queue, or on the system work queue on a central with key LEDs:
+ *   own presses, one that a combo raises again counted once (src/press.h),
+ *   and the other half's that the split central relays (lantern_keys_hit(),
+ *   src/hit.c), go into a ring of the last HITS, each a key position, the
+ *   press's number (the count of presses, cycling) and the low 18 bits of the
+ *   press's uptime in one atomic, written while lit (the key listener on the
+ *   system work queue, a relayed press on the Bluetooth receive queue, or on
+ *   the system work queue on a central with key LEDs:
  *   the ring's index and the count advance by compare-and-set, so no lock; a
  *   full ring drops the oldest, which with both halves' presses in it and the
  *   crossing ring's life takes about ten presses a second) and read by the frame,
@@ -322,6 +323,7 @@
 #include "intro.h"
 #include "keys.h"
 #include "palette.h"
+#include "press.h"
 #include "tempo.h"
 
 LOG_MODULE_REGISTER(lantern_keys, LOG_LEVEL_INF);
@@ -1308,6 +1310,10 @@ static void countdown_recount(void) {}
 
 #if IS_ENABLED(CONFIG_LANTERN_COUNTDOWN) || IS_ENABLED(CONFIG_LANTERN_EFFECTS)
 
+#if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
+static struct presses_seen own_presses;
+#endif
+
 /* System work queue, on press and on release. This half's own keys only: a
  * split central (Cyboard's stock left half) gets the other half's here too,
  * which the countdown's clock does not count and whose presses src/hit.c notes
@@ -1325,7 +1331,8 @@ static int key_listener(const zmk_event_t *eh) {
 #endif
 #if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
     /* A hit, and none while an intro plays (the header). */
-    if (ev->state && ev->position < KEY_COUNT && atomic_get(&lit) && !intro_plays()) {
+    if (ev->state && ev->position < KEY_COUNT && atomic_get(&lit) && !intro_plays() &&
+        !seen_before(&own_presses, ev)) {
         hit_note(ev->position);
         frame = true;
     }
