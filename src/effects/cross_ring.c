@@ -40,6 +40,12 @@
  * when longer (cross_life()). */
 #define CROSS_MS 1600
 BUILD_ASSERT(CROSS_MS <= LANTERN_EFFECT_LIFE_MAX_MS, "the crossing ring outlives a hit");
+/* An assert, not Kconfig: a `select` of the hit without its node stops the
+ * configure with a message that names no node, and an unmet `depends on` drops
+ * the effect from an image that still builds. */
+BUILD_ASSERT(!IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) || IS_ENABLED(CONFIG_LANTERN_HIT),
+             "CONFIG_LANTERN_CROSS_RING on a Bluetooth split needs the lantern,behavior-hit node on "
+             "this device and on the split central (CONFIG_LANTERN_HIT, on by default with it)");
 
 /* The frame's thread: the ring's life (the design's or the board's,
  * frame.h), taken at the first frame. */

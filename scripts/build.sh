@@ -17,7 +17,8 @@
 #   ./scripts/build.sh --clean            # delete what it made in the workspace and exit
 #
 # Options:
-#   --logging         USB CDC logging: CONFIG_ZMK_USB_LOGGING=y, a 4 KiB CDC ring
+#   --logging         USB CDC logging: ZMK's zmk-usb-logging snippet, which gives
+#                     every board a port of its own to log to, a 4 KiB CDC ring
 #                     buffer that holds the boot log until the host opens the
 #                     port (ZMK's 1 KiB default keeps about 1 KB of it), and ZMK
 #                     at INFO level (CONFIG_ZMK_LOGGING_MINIMAL=y; this module's
@@ -82,9 +83,8 @@ SHIELDS=()
 # Under CONFIG_ZMK_USB_LOGGING ZMK defaults to a 1 KiB CDC ring and ZMK at DEBUG
 # (zmk app/Kconfig). With 4 KiB a port opened 70 s after boot still returned the
 # whole boot log (zmk-vfx-beacon, hardware 2026-09-29). The ring is allocated twice
-# (RX and TX, Zephyr cdc_acm.c): 6 KiB more RAM.
+# (RX and TX, Zephyr cdc_acm.c), so 6 KiB more RAM for each port of the image.
 LOGGING_CONF=(
-  CONFIG_ZMK_USB_LOGGING=y
   CONFIG_USB_CDC_ACM_RINGBUF_SIZE=4096
   CONFIG_ZMK_LOGGING_MINIMAL=y
 )
@@ -262,7 +262,11 @@ twice="$(printf '%s\n' "${TARGETS[@]}" | sort -u | cut -f2 | sort | uniq -d)"
 # still override it. Container paths: $WS is /workspace there.
 SUFFIX=""
 FRAGMENTS=()
+# The snippet, not CONFIG_ZMK_USB_LOGGING=y alone: the line needs a CDC ACM node
+# chosen as the console, which only the Imprint Dongle's board has.
+LOG_SNIPPET=""
 if [ "$LOGGING" -eq 1 ]; then
+  LOG_SNIPPET=zmk-usb-logging
   SUFFIX="$SUFFIX-logging"
   FRAGMENTS+=(/workspace/kconfig/logging.conf)
 fi
@@ -319,7 +323,7 @@ for row in "${TARGETS[@]}"; do TARGET_LIST+="${row%%	*}:${row##*	} "; done
 echo "workspace   : $WS"
 echo "image       : $IMAGE"
 echo "west update : $([ "$NEED_UPDATE" -eq 1 ] && echo yes || echo 'no (cached; --update forces it)')"
-if [ "$LOGGING" -eq 1 ]; then echo "logging     : ${LOGGING_CONF[*]}"; fi
+if [ "$LOGGING" -eq 1 ]; then echo "logging     : snippet $LOG_SNIPPET, ${LOGGING_CONF[*]}"; fi
 if [ ${#KCONFIG[@]} -gt 0 ]; then echo "kconfig     : ${KCONFIG[*]}"; fi
 echo "targets     :"
 for row in "${TARGETS[@]}"; do echo "  ${row%%	*} / ${row##*	} -> firmware/${row##*	}$SUFFIX.uf2"; done
@@ -335,6 +339,7 @@ docker run --rm \
   -e TARGETS="$TARGET_LIST" \
   -e SUFFIX="$SUFFIX" \
   -e FRAGMENTS="$FRAGMENT_LIST" \
+  -e LOG_SNIPPET="$LOG_SNIPPET" \
   "$IMAGE" bash -c '
 set -euo pipefail
 git config --global --add safe.directory "*"
@@ -352,6 +357,8 @@ mkdir -p /workspace/output
 # environment (zephyr_get()).
 EXTRA=()
 if [ -n "$FRAGMENTS" ]; then EXTRA+=("-DEXTRA_CONF_FILE=$FRAGMENTS"); fi
+WITH=()
+if [ -n "$LOG_SNIPPET" ]; then WITH+=(-S "$LOG_SNIPPET"); fi
 SCRIPTS=/workspace/module/scripts
 LISTED="$("$SCRIPTS/build-targets.sh")"
 for t in $TARGETS; do
@@ -361,7 +368,7 @@ for t in $TARGETS; do
   # build.log under tee. An empty directory is no build to clean.
   rm -rf "$DIR"
   mkdir -p "$DIR"
-  west build -p -s zmk/app -d "$DIR" -b "$BOARD" -- \
+  west build -p -s zmk/app -d "$DIR" -b "$BOARD" "${WITH[@]}" -- \
     -DSHIELD="$SH" -DZMK_CONFIG=/workspace/ws/config -DZMK_EXTRA_MODULES=/workspace/module \
     "${EXTRA[@]}" 2>&1 | tee "$DIR/build.log"
   "$SCRIPTS/check-conf-taken.sh" "$DIR/build.log" config/*.conf ${FRAGMENTS//;/ }

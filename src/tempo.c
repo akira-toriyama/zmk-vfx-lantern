@@ -37,11 +37,13 @@
 #include <zmk/events/battery_state_changed.h>
 #endif
 
+#include "node_name.h"
 #include "pick.h"
 #include "tempo.h"
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
              "CONFIG_LANTERN_TEMPO_PICK needs exactly one lantern,behavior-tempo node");
+LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0));
 
 static struct lantern_pick pick = {
     .name = "tempo",
