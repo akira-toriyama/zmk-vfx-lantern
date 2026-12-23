@@ -2,16 +2,17 @@
  * key LEDs frame for frame (run.sh equiv; run.sh's -I names the tree, REF's
  * src/ or this one's). run.sh builds it with canon's halves' flags (every
  * effect, both intros, the tempo), once a picture (the no picture, canon's,
- * and the other four; the bands with the countdown), so a tree it compares has
- * all of them: aeec40c (the tempo) or later. It draws src/keys.c, the intros
+ * and the other four; the bands with the countdown), but an effect or an intro
+ * that REF has no file for, which it leaves out of both trees; the rest a tree
+ * it compares has: aeec40c (the tempo) or later. It draws src/keys.c, the intros
  * and the effects; the rule (src/on_usb_power.c) and the central's layers
  * (src/layer.c) are the policy and central steps'. The script:
  * - the intro: the star waves (the default) at three seeds, then the bands
  *   picked over a palette, then a pick of an unbuilt bit (the default plays),
  *   1 ms frames (5 ms for the last), this half's presses meanwhile and, in
  *   the bands, a relayed one;
- * - each pick of the effects, the heatmap and the layer keys among them (over
- *   one layer state set before the picks), over a palette of five colours,
+ * - each effect of src/effect.h picked alone, the layer keys over one layer
+ *   state set before the picks, and some together, over a palette of five colours,
  *   one colour, none and six, with this half's presses (one 3 ms before its
  *   frame), the other half's relayed in (one near the split), a stage move,
  *   the disc added mid-ring and a press after it, a blank, and the light
@@ -179,35 +180,33 @@ struct run {
     uint32_t mask;
 };
 
+/* A run of the effect sym, or that names it: only where the build has it,
+ * since run.sh equiv leaves an effect out where REF has no file for it, and
+ * REF's src/effect.h then has no name for its bit. */
+#define RUN_IF(sym, tag, mask) COND_CODE_1(CONFIG_LANTERN_##sym, ({tag, true, mask}, ), ())
+#define RUN_ALONE(sym, bit, name, ops) RUN_IF(sym, name, LANTERN_EFFECT_##sym)
+
 static const struct run runs[] = {
-    {"ring", true, LANTERN_EFFECT_THIN_RING},
-    {"disc", true, LANTERN_EFFECT_DISC},
-    {"stain", true, LANTERN_EFFECT_STAIN},
-    {"cross", true, LANTERN_EFFECT_CROSS_RING},
-    {"beams", true, LANTERN_EFFECT_BEAMS},
-    {"water", true, LANTERN_EFFECT_WATER},
-    {"dart", true, LANTERN_EFFECT_DART},
-    {"heatmap", true, LANTERN_EFFECT_HEATMAP},
-    {"layer-keys", true, LANTERN_EFFECT_LAYER_KEYS},
-    {"ring+stain", true, LANTERN_EFFECT_THIN_RING | LANTERN_EFFECT_STAIN},
-    {"ring+disc", true, LANTERN_EFFECT_THIN_RING | LANTERN_EFFECT_DISC},
-    {"stain+disc", true, LANTERN_EFFECT_STAIN | LANTERN_EFFECT_DISC},
-    {"dart+layer-keys", true, LANTERN_EFFECT_DART | LANTERN_EFFECT_LAYER_KEYS},
+    LANTERN_EFFECT_LIST(RUN_ALONE)
+    RUN_IF(STAIN, "ring+stain", LANTERN_EFFECT_THIN_RING | LANTERN_EFFECT_STAIN)
+    RUN_IF(DISC, "ring+disc", LANTERN_EFFECT_THIN_RING | LANTERN_EFFECT_DISC)
+    RUN_IF(STAIN, "stain+disc", LANTERN_EFFECT_STAIN | LANTERN_EFFECT_DISC)
+    RUN_IF(LAYER_KEYS, "dart+layer-keys", LANTERN_EFFECT_DART | LANTERN_EFFECT_LAYER_KEYS)
+    RUN_IF(DART, "cross+dart+water", LANTERN_EFFECT_CROSS_RING | LANTERN_EFFECT_DART | LANTERN_EFFECT_WATER)
     {"seven", true, 0x7f},
     {"every", true, LANTERN_EFFECT_ALL},
     {"nopick", false, 0},
     {"unbuilt", true, BIT(7)},
-    {"cross+dart+water", true, LANTERN_EFFECT_CROSS_RING | LANTERN_EFFECT_DART | LANTERN_EFFECT_WATER},
 };
 
 /* The picks run again with the pick's colour. */
 static const struct run coloured[] = {
-    {"ring+stain", true, LANTERN_EFFECT_THIN_RING | LANTERN_EFFECT_STAIN},
-    {"cross", true, LANTERN_EFFECT_CROSS_RING},
-    {"water", true, LANTERN_EFFECT_WATER},
-    {"dart", true, LANTERN_EFFECT_DART},
-    {"heatmap", true, LANTERN_EFFECT_HEATMAP},
-    {"layer-keys", true, LANTERN_EFFECT_LAYER_KEYS},
+    RUN_IF(STAIN, "ring+stain", LANTERN_EFFECT_THIN_RING | LANTERN_EFFECT_STAIN)
+    RUN_IF(CROSS_RING, "cross", LANTERN_EFFECT_CROSS_RING)
+    RUN_IF(WATER, "water", LANTERN_EFFECT_WATER)
+    RUN_IF(DART, "dart", LANTERN_EFFECT_DART)
+    RUN_IF(HEATMAP, "heatmap", LANTERN_EFFECT_HEATMAP)
+    RUN_IF(LAYER_KEYS, "layer-keys", LANTERN_EFFECT_LAYER_KEYS)
     {"every", true, LANTERN_EFFECT_ALL},
     {"unbuilt", true, BIT(7)},
 };

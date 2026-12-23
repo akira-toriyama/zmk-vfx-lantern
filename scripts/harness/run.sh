@@ -53,8 +53,9 @@
 #            tree's: the same frames to the byte, for a change to the engine,
 #            an effect or an intro that must not move a pixel (harness_dump.c
 #            says what it draws; not the rule nor src/layer.c; REF has the
-#            tempo, aeec40c, or later). Frames that are the same are deleted,
-#            about 80 MB a tree, half and picture
+#            tempo, aeec40c, or later). An effect or an intro that REF has no
+#            file for is left out of both, and named. Frames that are the same
+#            are deleted, about 80 MB a tree, half and picture
 #
 # A step passes when it ran every program it built, at least one, and each
 # exited 0 (each exits non-zero on a failed check). The builds' warnings are
@@ -462,7 +463,16 @@ step_equiv() {
     fail "equiv: cannot read $ref's src"
     return
   fi
-  local fl=("${PRODUCT[@]}" "${COLOURS_0[@]}") pic half name tree pid ok
+  # An effect or an intro REF has no file for is left out of both trees.
+  local fl=() flag sym file dropped=" " pic half name pid ok
+  while read -r sym file; do
+    [ ! -f "$base/src/$file" ] || continue
+    dropped+="-D$sym=1 "
+    echo "     equiv: $at has no src/$file: left out of both trees"
+  done <<<"$(awk -F'[()"]' '/^#if/ {sym = $2} /^#include "(effects|intros)\// {print sym, $2}' "$HERE/sources.inc")"
+  for flag in "${PRODUCT[@]}" "${COLOURS_0[@]}"; do
+    [[ "$dropped" == *" $flag "* ]] || fl+=("$flag")
+  done
   for pic in "${PICTURES[@]}"; do
     picture_of "$pic"
     [ "$pic" != bands ] || PICTURE+=("${COUNTDOWN[@]}")
