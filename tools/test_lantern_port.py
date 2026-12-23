@@ -9,6 +9,7 @@ import os
 import select
 import sys
 import tempfile
+import termios
 import threading
 import time
 import tty
@@ -38,6 +39,9 @@ class FakeCentral:
     def __init__(self, script):
         self.master, self.slave = os.openpty()
         tty.setraw(self.slave)  # no echo: what the test writes as the device must not come back as the host's
+        attrs = termios.tcgetattr(self.slave)
+        attrs[6][termios.VMIN] = 255  # left on the port by an earlier program
+        termios.tcsetattr(self.slave, termios.TCSANOW, attrs)
         fcntl.fcntl(self.master, fcntl.F_SETFL, fcntl.fcntl(self.master, fcntl.F_GETFL) | os.O_NONBLOCK)
         self.path = os.ttyname(self.slave)
         self.script = list(script)
