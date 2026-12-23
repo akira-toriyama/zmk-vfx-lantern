@@ -14,7 +14,7 @@
 #   ./scripts/build.sh --logging
 #   ./scripts/build.sh --kconfig CONFIG_LANTERN_INTRO_STAR_WAVES=y --tag star
 #   ./scripts/build.sh --update           # west update first
-#   ./scripts/build.sh --clean            # delete the workspace and exit
+#   ./scripts/build.sh --clean            # delete what it made in the workspace and exit
 #
 # Options:
 #   --logging         USB CDC logging: CONFIG_ZMK_USB_LOGGING=y, a 4 KiB CDC ring
@@ -29,21 +29,25 @@
 #   --tag <name>      appended to the build directory and the image name.
 #   --update          west update before building: moves zmk@main and
 #                     zmk-keyboards@zephyr-4.1 with their modules.
-#   --clean           delete the workspace and exit.
+#   --clean           delete ws/, module/, kconfig/ and output/ of the workspace
+#                     and exit; anything else in it stays.
 #
 # Images: firmware/<shield>[-logging][-kconfig][-<tag>].uf2 (git-ignored),
 # copied once every target of the run has built. The run ends with one line per
 # image (sha256 prefix, FLASH and RAM use) and the revisions it built from.
 #
-# Workspace under $ZMK_WS (default ~/.cache/zmk-vfx-lantern), kept between runs so
-# that west update runs once:
+# Workspace under $ZMK_WS (default ~/.cache/zmk-vfx-lantern), one for every checkout
+# and one run at a time (.lock), kept between runs so that west update runs once
+# per config/west.yml:
 #   ws/       west topdir: ws/config (a copy of this repository's config/),
-#             .west/, zmk/, zephyr/, zmk-keyboards/, modules/, and
-#             build/<image name>/ with build.log, zephyr/.config,
-#             zephyr/zephyr.dts and zephyr/zmk.map
+#             .west/ (.west/lantern-updated: the config/west.yml of the last
+#             west update that ended well), zmk/, zephyr/, zmk-keyboards/,
+#             modules/, and build/<image name>/ with build.log,
+#             zephyr/.config, zephyr/zephyr.dts and zephyr/zmk.map
 #   module/   this repository's working tree, the Zephyr module root
 #   kconfig/  this run's logging.conf (--logging) and extra.conf (--kconfig)
-#   output/   the images of the last run, emptied at its start
+#   output/   the images of the last run and the revisions of its projects,
+#             emptied at its start
 # The topdir stays outside the module root on purpose (config/west.yml). CI runs
 # the same west build (.github/workflows/zmk-build.yml); keep the arguments they
 # share identical.
@@ -58,6 +62,7 @@ WS="${ZMK_WS:-$HOME/.cache/zmk-vfx-lantern}"
 IMAGE="${ZMK_IMAGE:-zmkfirmware/zmk-build-arm:stable}"
 TOP="$WS/ws"
 MOD="$WS/module"
+CLEAN=0
 FORCE_UPDATE=0
 LOGGING=0
 TAG=""
@@ -81,15 +86,47 @@ die() {
   exit "$rc"
 }
 
+# One run at a time on the workspace, whichever checkout it is started from: a
+# second run would put its own tree into the first one's images. The lock is on
+# the descriptor, so it is held while this script or its docker client is alive.
+lock_workspace() {
+  local rc=0
+  if ! mkdir -p "$WS" 2>/dev/null || ! exec 9>>"$WS/.lock"; then die 1 "cannot write $WS"; fi
+  if command -v lockf >/dev/null; then
+    lockf -s -t 0 9 || rc=$?
+    if [ "$rc" -eq 75 ]; then die 1 "another build.sh uses $WS"; fi
+  else
+    flock -n 9 || rc=$?
+    if [ "$rc" -eq 1 ]; then die 1 "another build.sh uses $WS"; fi
+  fi
+  [ "$rc" -eq 0 ] || die 1 "cannot lock $WS/.lock"
+  # A --clean that ended between the open and the lock deleted the file, and the
+  # next run would make and lock another one.
+  [ -e "$WS/.lock" ] || die 1 "another build.sh has just cleaned $WS: run this one again"
+}
+
+# Only what this script made: $ZMK_WS may be a directory with other things in
+# it, and the default one holds the harness's outputs (scripts/harness/run.sh).
+clean_workspace() {
+  local made=(ws module kconfig output)
+  [ -d "$WS" ] || { echo "no workspace at $WS"; return; }
+  lock_workspace
+  echo "removing ${made[*]} in the workspace $WS"
+  # On Linux the container's files belong to root, and only a container (or
+  # sudo) can delete them.
+  if ! (cd "$WS" && rm -rf "${made[@]}") 2>/dev/null; then
+    docker run --rm -v "$WS:/workspace" -w /workspace "$IMAGE" rm -rf "${made[@]}" ||
+      die 1 "cannot delete ${made[*]} in $WS (on Linux root owns the container's files: use sudo)"
+  fi
+  rm -f "$WS/.lock"
+  rmdir "$WS" 2>/dev/null || true
+}
+
 while [ $# -gt 0 ]; do
   arg="$1"
   shift
   case "$arg" in
-    --clean)
-      echo "removing the workspace $WS"
-      rm -rf "$WS"
-      exit 0
-      ;;
+    --clean) CLEAN=1 ;;
     --update) FORCE_UPDATE=1 ;;
     --logging) LOGGING=1 ;;
     --kconfig | --tag)
@@ -115,6 +152,11 @@ while [ $# -gt 0 ]; do
     *) SHIELDS+=("$arg") ;;
   esac
 done
+
+if [ "$CLEAN" -eq 1 ]; then
+  clean_workspace
+  exit 0
+fi
 
 for kv in ${KCONFIG[@]+"${KCONFIG[@]}"}; do
   case "$kv" in
@@ -157,6 +199,9 @@ else
   done
 fi
 [ ${#TARGETS[@]} -gt 0 ] || die 1 "no build targets (check build.yaml)"
+# The images are named by the shield alone (below).
+twice="$(printf '%s\n' "${TARGETS[@]}" | sort -u | cut -f2 | sort | uniq -d)"
+[ -z "$twice" ] || die 2 "two boards for the shield ${twice%%$'\n'*}: run them one at a time with --tag"
 
 # The one place that names the images: <shield>$SUFFIX is the build directory
 # and the image, in the container and here. Kconfig fragments merge in list
@@ -177,9 +222,16 @@ if [ -n "$TAG" ]; then SUFFIX="$SUFFIX-$TAG"; fi
 FRAGMENT_LIST=""
 if [ ${#FRAGMENTS[@]} -gt 0 ]; then FRAGMENT_LIST="$(IFS=';' && echo "${FRAGMENTS[*]}")"; fi
 
+for cmd in docker rsync; do
+  command -v "$cmd" >/dev/null || die 1 "$cmd is not installed (or not in PATH)"
+done
 if ! docker info >/dev/null 2>&1; then
-  die 1 "the Docker daemon is not running (open -a Docker)"
+  hint=""
+  if [ "$(uname)" = Darwin ]; then hint=" Start it: open -a Docker"; fi
+  die 1 "the Docker daemon does not answer (docker info says why).$hint"
 fi
+
+lock_workspace
 
 # Taken with the snapshot below, not after the build: a commit or an edit
 # during a long build must not name a tree the image was not built from.
@@ -199,8 +251,10 @@ if [ ${#KCONFIG[@]} -gt 0 ]; then
   printf '%s\n' "${KCONFIG[@]}" >"$WS/kconfig/extra.conf"
 fi
 
+# The directories alone do not say that an update ended: west fetches zmk first,
+# for its manifest, and the rest after it.
 NEED_UPDATE=0
-if [ ! -d "$TOP/.west" ] || [ ! -d "$TOP/zmk/app" ] || [ "$FORCE_UPDATE" -eq 1 ]; then
+if [ "$FORCE_UPDATE" -eq 1 ] || ! cmp -s "$TOP/config/west.yml" "$TOP/.west/lantern-updated"; then
   NEED_UPDATE=1
 fi
 
@@ -215,7 +269,10 @@ if [ ${#KCONFIG[@]} -gt 0 ]; then echo "kconfig     : ${KCONFIG[*]}"; fi
 echo "targets     :"
 for row in "${TARGETS[@]}"; do echo "  ${row%%	*} / ${row##*	} -> firmware/${row##*	}$SUFFIX.uf2"; done
 
+# --init and the process group: without them bash, as process 1, ignores Ctrl-C,
+# and a third one ends the docker client (and the lock) but not the container.
 docker run --rm \
+  --init -e TINI_KILL_PROCESS_GROUP=1 \
   -v "$WS:/workspace" \
   -w /workspace/ws \
   -e ZEPHYR_BASE=/workspace/ws/zephyr \
@@ -228,8 +285,10 @@ set -euo pipefail
 git config --global --add safe.directory "*"
 if [ "$NEED_UPDATE" -eq 1 ]; then
   echo "=== west init/update ==="
+  rm -f .west/lantern-updated
   [ -d .west ] || west init -l config
   west update
+  cp config/west.yml .west/lantern-updated
 fi
 west zephyr-export
 rm -rf /workspace/output
@@ -256,6 +315,8 @@ for t in $TARGETS; do
   fi
   cp "$DIR/zephyr/zmk.uf2" "/workspace/output/$SH$SUFFIX.uf2"
 done
+# Read here: on Linux root owns the clones, and git on the host refuses them.
+for p in zmk zmk-keyboards; do git -C "$p" log -1 --format="$p %h %cs"; done >/workspace/output/revisions
 '
 
 mkdir -p "$REPO/firmware"
@@ -278,6 +339,4 @@ for row in "${TARGETS[@]}"; do
   ' "$TOP/build/$name/build.log" 2>/dev/null || true)"
   echo "  firmware/$name.uf2  $sha  $mem"
 done
-zmk_rev="$(git -C "$TOP/zmk" log -1 --format='%h %cs' 2>/dev/null || true)"
-kb_rev="$(git -C "$TOP/zmk-keyboards" log -1 --format='%h %cs' 2>/dev/null || true)"
-echo "revisions: zmk ${zmk_rev:-?}, zmk-keyboards ${kb_rev:-?}, zmk-vfx-lantern ${lantern_rev:-?}"
+echo "revisions: $(paste -sd, "$WS/output/revisions" | sed 's/,/, /g'), zmk-vfx-lantern ${lantern_rev:-?}"
