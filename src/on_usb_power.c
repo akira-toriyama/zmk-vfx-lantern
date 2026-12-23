@@ -14,7 +14,7 @@
  * the machine runs the same with a rail that is nowhere (rail_set() does
  * nothing, the settle is 0 ms): the LEDs' supply is the board's, ZMK's
  * ext_power driver's or always on, and dark is the black frame alone, without
- * the saving. The boot light: with an intro built (CONFIG_LANTERN_INTROS,
+ * a rail's saving. The boot light: with an intro built (CONFIG_LANTERN_INTROS,
  * src/intros/), the LEDs light at boot whatever the power and play the picked
  * intro for its length, which lantern_keys_boot_light() returns when told the
  * boot light is on, before the light (it is told off again at the end, with the

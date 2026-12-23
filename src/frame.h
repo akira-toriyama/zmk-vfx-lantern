@@ -16,7 +16,7 @@
  * measure at boot: below), so nothing here locks.
  * Integers only: that queue's 768-byte stack is shared with ZMK's battery
  * sampling, and a thread that once uses the FPU keeps a larger context from
- * then on (src/keys.c).
+ * then on.
  *
  * - The geometry (CONFIG_LANTERN_GEOMETRY, which each effect that measures the
  *   board selects, the star waves for the keys' places and the square root, and
@@ -27,7 +27,7 @@
  *   property from the keyboard's chosen zmk,physical-layout, each key's centre
  *   in the same unit (src/board.c), so a ring is round on the board, not in the
  *   matrix. A distance takes an integer square root, one a live hit an LED a
- *   frame, sixteen hits at most (LANTERN_HITS), which keeps the FPU out of the
+ *   frame, sixteen hits at most (LANTERN_HITS); integers keep the FPU off the
  *   thread.
  * - The effects' table: one entry a file under src/effects/, named by its line
  *   in LANTERN_EFFECT_LIST (src/effect.h), from which src/keys.c builds the

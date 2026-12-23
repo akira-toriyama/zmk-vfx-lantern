@@ -40,7 +40,7 @@
  *   threads that run the store to its end without yielding; on a central
  *   with key LEDs, the relay's queue alone. Only the frame's thread, ZMK's
  *   preemptible low priority queue, can be preempted mid-read.
- * - The engine's clear leaves the state alone (the entry has none): it is the
+ * - The engine's clear spares the state (the entry has no clear): it is the
  *   central's, and src/layer.c keeps it current on a lit half and drops it
  *   when the half's link or USB power goes.
  */
