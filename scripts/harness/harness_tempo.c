@@ -7,8 +7,9 @@
  * rest, the heatmap untouched (its heat on the real clock), the blank dropping
  * the beats, stale beats cleared, and none coming back when the hits' 18-bit
  * clock wraps (a beat keeps the whole clock), a press noted while the beats
- * are counted never cleared as stale, and the beams, the water and the dart
- * under the tempo within the cap. */
+ * are counted never cleared as stale, the beams, the water and the dart
+ * under the tempo within the cap, and a press that a combo raises twice
+ * counted once, in the hits, their numbers and the beats. */
 #include <math.h>
 
 #include "engine.h"
@@ -350,6 +351,36 @@ int main(void) {
         }
     }
     CHECK(!moving, "9: quiet");
+
+    /* 10. a combo raises its second press again, 30 ms late (src/press.h): one
+     * hit, one number and one beat a press, at the time it came first. The same
+     * key later is a new press, and the other half's, which a split central
+     * gets here too, is none. */
+    const uint8_t own = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL;
+    t = 600000;
+    lantern_keys_blank(); /* no beat left */
+    paint(NULL);
+    lantern_keys_light();
+    uint32_t number = (uint32_t)atomic_get(&hit_seq);
+    fake_now = t;
+    press_at(own, K1, t);
+    fake_now = t + 20;
+    press_at(own, K2, t + 20);
+    fake_now = t + 50;
+    press_at(own, K2, t + 20);
+    uint32_t numbers = ((uint32_t)atomic_get(&hit_seq) + HIT_SEQ_CYCLE - number) % HIT_SEQ_CYCLE;
+    CHECK(live_hits() == 2 && numbers == 2 && live_beats() == 2,
+          "10: two presses, one raised twice: %d hits, %u numbers, %d beats", live_hits(), numbers, live_beats());
+    frame(t + 60, NULL, NULL);
+    CHECK(MAX(real_ages[0], real_ages[1]) == 60 && MIN(real_ages[0], real_ages[1]) == 40,
+          "10: the presses are %u and %u ms old, want 60 and 40", real_ages[0], real_ages[1]);
+    fake_now = t + 100;
+    press_at(own, K2, t + 100);
+    CHECK(live_hits() == 3 && live_beats() == 3, "10: the key pressed again: %d hits, %d beats", live_hits(),
+          live_beats());
+    press_at(0, K1, t + 100);
+    CHECK(live_hits() == 3 && live_beats() == 3, "10: the other half's key: %d hits, %d beats", live_hits(),
+          live_beats());
 
     printf("tempo fails %d\n", fails);
     return fails == 0 ? 0 : 1;

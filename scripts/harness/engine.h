@@ -28,20 +28,24 @@ static inline void pick(bool have, uint32_t mask) {
     lantern_keys_effect_changed();
 }
 
-/* A press of this half's key, at fake_now. Each has a timestamp of its own,
- * never 0: on a keyboard two events with one position and one timestamp are
- * one press, which a combo raised twice (src/hit.c). */
-static inline void press(uint32_t position) {
+/* A press at fake_now, of this half's key or with the other half's slot as its
+ * source, as a split central gets it. */
+static inline void press_at(uint8_t source, uint32_t position, int64_t timestamp) {
     static struct zmk_position_state_changed ev;
-    static int64_t presses;
-    ev = (struct zmk_position_state_changed){.source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
-                                             .position = position,
-                                             .state = true,
-                                             .timestamp = ++presses};
+    ev = (struct zmk_position_state_changed){
+        .source = source, .position = position, .state = true, .timestamp = timestamp};
     fake_event = &ev;
     zmk_event_t e = {0};
     key_listener(&e);
     fake_event = NULL;
+}
+
+/* A press of this half's key, at fake_now. Each has a timestamp of its own,
+ * never 0: on a keyboard two events with one position and one timestamp are
+ * one press, which a combo raised twice (src/press.h). */
+static inline void press(uint32_t position) {
+    static int64_t presses;
+    press_at(ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL, position, ++presses);
 }
 
 /* A press of the other half's key, as the central relays it. */

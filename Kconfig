@@ -43,8 +43,9 @@ config LANTERN_BRIGHTNESS
       grey or black scaling to white: this one, unless
       LANTERN_PICTURE_BRIGHTNESS sets the picture lower. Whatever the
       picture, a frame draws at most every LED white at this percentage plus
-      two keys white at full scale (src/keys.c). 16 is what ZMK's underglow
-      drives at brightness 25 scaled into 5 to 50
+      two keys white at full scale (src/keys.c); at 100 that is every LED
+      white at full scale, which the LEDs' supply then has to carry. 16 is
+      what ZMK's underglow drives at brightness 25 scaled into 5 to 50
       (CONFIG_ZMK_RGB_UNDERGLOW_BRT_START, _BRT_MIN and _BRT_MAX:
       5 + 45 x 25 / 100).
 
@@ -63,7 +64,10 @@ config LANTERN_PICTURE_BRIGHTNESS
       so a dimmer picture can merge two close colours: one picture fewer in
       the countdown and one colour fewer in an effect's cycle. Default
       LANTERN_BRIGHTNESS; never above it (asserted: a still picture could
-      pass the cap).
+      pass the cap). With an effect built it is below 100 too (asserted: an
+      effect has nothing to brighten over a picture at full scale), so a
+      LANTERN_BRIGHTNESS of 100 then needs a lower value here;
+      LANTERN_NO_PICTURE, whose keys are black, takes 100.
 
 config LANTERN_COLOUR_0
     hex "The palette's first colour until the host hands a palette, 0xRRGGBB (all six 0: none, every key white)"
@@ -667,12 +671,11 @@ config LANTERN_THIN_RING
       the other half's keys too, in across the split) at twelve key units a
       second and fades out over a
       second, so it has crossed the half when it is gone; each press takes
-      the palette's next colour, at full brightness (so the build refuses a
-      LANTERN_BRIGHTNESS of 100), and a key under two rings shows the
-      stronger one's colour. Needs the keys' places (LANTERN_GEOMETRY: the
-      lantern,keys node's coords, or the physical layout's, asserted):
-      src/effects/thin_ring.c measures the ring on the board. Default n: a
-      consumer builds the effects it wants to pick from.
+      the palette's next colour, at full brightness, and a key under two
+      rings shows the stronger one's colour. Needs the keys' places
+      (LANTERN_GEOMETRY: the lantern,keys node's coords, or the physical
+      layout's, asserted): src/effects/thin_ring.c measures the ring on the
+      board. Default n: a consumer builds the effects it wants to pick from.
 
 config LANTERN_DISC
     bool "Build the disc: a disc from each pressed key, brightest at its rim, the palette's colours passing inside"
@@ -686,14 +689,12 @@ config LANTERN_DISC
       presses (and, where the hit node exists, LANTERN_HIT, from the other
       half's keys too, in across the split: the disc then lives long enough
       to cross the whole board) at twelve key units a second; a key it has
-      passed lights at
-      full brightness (so the build refuses a LANTERN_BRIGHTNESS of 100) and
-      fades back to the picture over half a second, its
-      colour running once through the palette's colours in order as it
-      fades, so the disc is brightest at its rim, dark behind it, and the
-      palette's colours pass inside it. A key under two discs shows the
-      stronger one's colour. Needs the keys' places, as the thin ring does.
-      Default n, as the thin ring.
+      passed lights at full brightness and fades back to the picture over
+      half a second, its colour running once through the palette's colours in
+      order as it fades, so the disc is brightest at its rim, dark behind
+      it, and the palette's colours pass inside it. A key under two discs
+      shows the stronger one's colour. Needs the keys' places, as the thin
+      ring does. Default n, as the thin ring.
 
 config LANTERN_STAIN
     bool "Build the stain: the thin ring dyeing the keys it passes in its colour, until the countdown moves the picture"
@@ -739,9 +740,9 @@ config LANTERN_CROSS_RING
       (src/effects/cross_ring.c), where the thin ring fades within a half;
       its colour is the pressed key's band (the lantern,keys node's slots),
       so both halves draw one press in one colour, at full brightness within the
-      frame's cap (so the build refuses a LANTERN_BRIGHTNESS of 100); a key
-      under two rings shows the stronger one's colour. Needs the keys'
-      places, as the thin ring does. Default n, as the thin ring.
+      frame's cap; a key under two rings shows the stronger one's colour.
+      Needs the keys' places, as the thin ring does. Default n, as the thin
+      ring.
 
 config LANTERN_BEAMS
     bool "Build the beams: from each pressed key, light running outward along its row and its column, in the key's band colour"
@@ -764,10 +765,9 @@ config LANTERN_BEAMS
       columns of their own, and two thumb clusters at one height share their
       rows. The colour is the pressed key's band (the lantern,keys node's
       slots), as the crossing ring's, so both halves draw one press in one
-      colour, at full brightness within the frame's cap (so the build refuses a
-      LANTERN_BRIGHTNESS of 100); a key under two beams shows the stronger
-      one's colour. Needs the keys' places, as the thin ring does. Default
-      n, as the thin ring.
+      colour, at full brightness within the frame's cap; a key under two
+      beams shows the stronger one's colour. Needs the keys' places, as the
+      thin ring does. Default n, as the thin ring.
 
 config LANTERN_WATER
     bool "Build the water: from each pressed key, waves over the keys, crests toward the palette's first colour and troughs toward its last"
@@ -792,7 +792,7 @@ config LANTERN_WATER
       no picture); the pressed key's first waves flicker between the first
       and last colours four times a second, lower waves (later, or farther
       out) between colours nearer the middle; at full brightness within the
-      frame's cap (so the build refuses a LANTERN_BRIGHTNESS of 100).
+      frame's cap.
       zmk-advanced-underglow-effects-vfx's water, from its idea (nothing
       copied). Needs the keys' places, as the thin ring does. Default n,
       as the thin ring.
@@ -816,8 +816,7 @@ config LANTERN_DART
       through the other half: a press of the other half brings it in
       across the split at about two thirds of its strength from an inner
       column, less by the frame's phase, nearly full from a thumb); at
-      full brightness within the
-      frame's cap (so the build refuses a LANTERN_BRIGHTNESS of 100).
+      full brightness within the frame's cap.
       zmk-advanced-underglow-effects-vfx's dart, from its idea (nothing
       copied). Needs the keys' places, as the thin ring does. Default n,
       as the thin ring.
@@ -835,12 +834,11 @@ config LANTERN_HEATMAP
       it by up to six hundredths, less the farther, and which cools by
       fifteen hundredths a second; a key shows its heat at full brightness
       within the frame's cap from a third of the scale on (four presses of
-      a key within a second; so the build refuses a LANTERN_BRIGHTNESS of
-      100), dimmer below, in the palette's last colour when cold and
-      running along the colours to the first at the top of the scale, so
-      that as you type the keys you type most, and the keys around them,
-      glow, and when you stop the glow cools to the last colour and goes out
-      within seven seconds. Each half warms from its own presses only: a
+      a key within a second), dimmer below, in the palette's last colour
+      when cold and running along the colours to the first at the top of the
+      scale, so that as you type the keys you type most, and the keys around
+      them, glow, and when you stop the glow cools to the last colour and
+      goes out within seven seconds. Each half warms from its own presses only: a
       press of the other half (LANTERN_HIT) warms nothing here. The effect
       keeps each key's heat itself, so a burst of typing past the engine's
       ring of sixteen presses (src/keys.c) cools every key to its end; more
@@ -862,13 +860,12 @@ config LANTERN_LAYER_KEYS
       held, the keys that layer binds to something of its own (neither
       &none nor &trans, nor the default layer's binding at that key) light
       in its colour, the palette slot the lantern,behavior-layer node's
-      layers property gives it, at full brightness within the frame's cap
-      (so the build refuses a LANTERN_BRIGHTNESS of 100); with no shown
-      layer held, nothing. The central knows the keymap and its layers,
-      a half neither: the central sends each half the keys and the slot
-      (LANTERN_LAYER, selected: this half and the central need the layer
-      node; a BLE split's, hence the dependency, so a keyboard that is not
-      a split builds no layer keys), a layer coming into view 60 ms after
+      layers property gives it, at full brightness within the frame's cap;
+      with no shown layer held, nothing. The central knows the keymap and
+      its layers, a half neither: the central sends each half the keys and
+      the slot (LANTERN_LAYER, selected: this half and the central need the
+      layer node; a BLE split's, hence the dependency, so a keyboard that is
+      not a split builds no layer keys), a layer coming into view 60 ms after
       it does, so a short tap of a key that raises a layer does not flash, and no
       layer at once. A press draws nothing; with other effects picked the
       layer keys draw over them and share the frame's cap with them, so

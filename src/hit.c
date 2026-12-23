@@ -34,16 +34,10 @@
  *   zmk_position_state_changed takes every press, a half's (source = its
  *   slot) or the central's own (a stock half as the central), and relays it
  *   to every other half. It runs on the system work queue, where ZMK raises
- *   the events, and only drops a repeat (a combo that captured presses raises
- *   the second and later ones again from the first listener, combo.c's
- *   release_pressed_keys(), with the timestamp split/central.c stamped once:
- *   the last SEEN pairs of position and timestamp are remembered, as
- *   zmk-vfx-beacon's status broadcaster does; a second press of one key raised
- *   within the same millisecond, in a burst of notifications raised at once,
- *   is dropped with it, one ring the fewer) and queues the press for the
- *   relay's work queue (src/relay.c, which says why not the system work
- *   queue), which sends it. A burst beyond PRESSES_WAITING drops presses,
- *   never waits.
+ *   the events, and only drops a press that a combo raised again
+ *   (src/press.h) or queues it for the relay's work queue (src/relay.c,
+ *   which says why not the system work queue), which sends it. A burst beyond
+ *   PRESSES_WAITING drops presses, never waits.
  * - To whom: every other half the relay calls lit, one whose link runs at
  *   peripheral latency 0, the sign of USB power (lantern_relay_lit(), read
  *   at each press; src/relay.c says why): a half on battery is dark and gets
@@ -87,6 +81,7 @@
 #include <zmk/events/position_state_changed.h>
 #include <zmk/split/central.h>
 
+#include "press.h"
 #include "relay.h"
 #endif
 
@@ -136,7 +131,6 @@ BEHAVIOR_DT_INST_DEFINE(0, NULL, NULL, NULL, NULL, POST_KERNEL, CONFIG_KERNEL_IN
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 
 #define PRESSES_WAITING 8
-#define SEEN 8
 
 struct press {
     uint8_t from; /* the slot of the half that pressed, or ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL */
@@ -180,31 +174,12 @@ static void relay(struct k_work *work) {
 
 static K_WORK_DEFINE(relay_work, relay);
 
-struct seen_press {
-    uint32_t position;
-    int64_t timestamp;
-};
-
-/* System work queue only. */
-static struct seen_press seen[SEEN];
-static size_t seen_next;
-
-/* True for a press already taken (the header); a new one is remembered. */
-static bool seen_before(const struct zmk_position_state_changed *ev) {
-    for (size_t i = 0; i < SEEN; i++) {
-        if (seen[i].position == ev->position && seen[i].timestamp == ev->timestamp) {
-            return true;
-        }
-    }
-    seen[seen_next] = (struct seen_press){.position = ev->position, .timestamp = ev->timestamp};
-    seen_next = (seen_next + 1) % SEEN;
-    return false;
-}
+static struct presses_seen seen;
 
 static int press_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
 
-    if (ev == NULL || !ev->state || ev->position > UINT8_MAX || seen_before(ev)) {
+    if (ev == NULL || !ev->state || ev->position > UINT8_MAX || seen_before(&seen, ev)) {
         return ZMK_EV_EVENT_BUBBLE;
     }
     struct press p = {.from = ev->source, .position = (uint8_t)ev->position};

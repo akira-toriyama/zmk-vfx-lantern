@@ -72,19 +72,19 @@
  *   alone. Up to 750f413 a stage was CONFIG_ZMK_IDLE_TIMEOUT / N and the last
  *   shade held until the dark, so that the colour read how far the dark was;
  *   on hardware a minute a colour read as still, and the user chose a ten
- *   second cycle (canon t-x82q, 2026-10-20). The clock is this half's key
- *   positions (zmk_position_state_changed, which a split peripheral raises
- *   for its own keys, on the system work queue), kept while dark too, not
- *   ZMK's activity: ZMK keeps the time of its last input to itself and
- *   raises only the ACTIVE/IDLE transitions. A light does not restart the
- *   clock, so a cable plugged into a half that typed a while ago lights it
- *   into the stage its keys say (Opus review, 2026-10-20); only a clock
- *   already past the idle timeout restarts at a light, since then something
- *   this clock does not count woke the half: a sensor or pointing input
- *   (canon t-gsm2: the Imprint's trackballs are unused), which restarts
- *   ZMK's clock too, or the other half's press (the wake,
- *   src/on_usb_power.c), which does not. A key brings the bands back and
- *   restarts the clock.
+ *   second cycle (canon t-x82q, 2026-10-20). The clock is this half's own
+ *   keys (zmk_position_state_changed, on the system work queue; the other
+ *   half's, which a split central gets too, do not count, so that both halves
+ *   follow one rule), kept while dark too, not ZMK's activity: ZMK keeps the
+ *   time of its last input to itself and raises only the ACTIVE/IDLE
+ *   transitions. A light does not restart the clock, so a cable plugged into
+ *   a half that typed a while ago lights it into the stage its keys say (Opus
+ *   review, 2026-10-20); only a clock already past the idle timeout restarts
+ *   at a light, since then something this clock does not count woke the half:
+ *   a sensor or pointing input (canon t-gsm2: the Imprint's trackballs are
+ *   unused), which restarts ZMK's clock too, or the other half's press, which
+ *   restarts ZMK's on a split central and not on a peripheral half (the wake,
+ *   src/on_usb_power.c). A key brings the bands back and restarts the clock.
  * - Threads: the frame is composed and written on ZMK's low priority work
  *   queue (zmk_workqueue_lowprio_work_q(), the one rgb_underglow.c used; the
  *   Kconfig selects it). led_strip_update_rgb() blocks for the SPI transfer
@@ -116,12 +116,13 @@
  *   the three pairs of a palette do, is latched and not lost (Opus review,
  *   2026-10-20).
  * - Effects (CONFIG_LANTERN_EFFECTS, which each effect selects): the half's
- *   own presses, and the other half's that the split central relays
- *   (lantern_keys_hit(), src/hit.c), go into a ring of the last HITS, each a
- *   key position, the press's number (the count of presses, cycling) and the
- *   low 18 bits of the press's uptime in one atomic, written while lit (the
- *   key listener on the system work queue, a relayed press on the Bluetooth
- *   receive queue, or on the system work queue on a central with key LEDs:
+ *   own presses, one that a combo raises again counted once (src/press.h),
+ *   and the other half's that the split central relays (lantern_keys_hit(),
+ *   src/hit.c), go into a ring of the last HITS, each a key position, the
+ *   press's number (the count of presses, cycling) and the low 18 bits of the
+ *   press's uptime in one atomic, written while lit (the key listener on the
+ *   system work queue, a relayed press on the Bluetooth receive queue, or on
+ *   the system work queue on a central with key LEDs:
  *   the ring's index and the count advance by compare-and-set, so no lock; a
  *   full ring drops the oldest, which with both halves' presses in it and the
  *   crossing ring's life takes about ten presses a second) and read by the frame,
@@ -322,6 +323,7 @@
 #include "intro.h"
 #include "keys.h"
 #include "palette.h"
+#include "press.h"
 #include "tempo.h"
 
 LOG_MODULE_REGISTER(lantern_keys, LOG_LEVEL_INF);
@@ -363,10 +365,11 @@ BUILD_ASSERT(PICTURE_LEVEL <= LEVEL,
 #endif
 
 #if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
-/* The effects only: an intro, over a black picture, has all of CAP as room at
- * any brightness. */
-BUILD_ASSERT(HI_LEVEL > LEVEL, "CONFIG_LANTERN_BRIGHTNESS 100 leaves the frame's cap no room for "
-                               "an effect, which brightens to full scale");
+/* Over a picture only: an intro, and an effect over the no picture, brighten
+ * from black. LEVEL may be full scale: CAP is then every LED white at it. */
+BUILD_ASSERT(IS_ENABLED(CONFIG_LANTERN_NO_PICTURE) || HI_LEVEL > PICTURE_LEVEL,
+             "CONFIG_LANTERN_PICTURE_BRIGHTNESS 100 (the default is CONFIG_LANTERN_BRIGHTNESS) "
+             "leaves an effect nothing to brighten: set it lower, or CONFIG_LANTERN_NO_PICTURE");
 /* The presses an effect still draws: with the hit (src/hit.c) both halves'
  * presses share the ring, and with the crossing ring's 1.6 s life eight held
  * only five presses a second before the oldest, still on the board, went in
@@ -1307,11 +1310,17 @@ static void countdown_recount(void) {}
 
 #if IS_ENABLED(CONFIG_LANTERN_COUNTDOWN) || IS_ENABLED(CONFIG_LANTERN_EFFECTS)
 
-/* System work queue, where a split peripheral raises its own keys' events, on
- * press and on release. */
+#if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
+static struct presses_seen own_presses;
+#endif
+
+/* System work queue, on press and on release. This half's own keys only: a
+ * split central (Cyboard's stock left half) gets the other half's here too,
+ * which the countdown's clock does not count and whose presses src/hit.c notes
+ * (lantern_keys_hit()). */
 static int key_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
-    if (ev == NULL) {
+    if (ev == NULL || ev->source != ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL) {
         return ZMK_EV_EVENT_BUBBLE;
     }
     bool frame = false;
@@ -1321,11 +1330,9 @@ static int key_listener(const zmk_event_t *eh) {
     frame = atomic_get(&lit) && countdown_step();
 #endif
 #if IS_ENABLED(CONFIG_LANTERN_EFFECTS)
-    /* This half's own presses only: on a split central (Cyboard's stock left
-     * half) the other half's keys arrive here too, and no LED here shows them;
-     * none while an intro plays (the header). */
-    if (ev->state && ev->source == ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL &&
-        ev->position < KEY_COUNT && atomic_get(&lit) && !intro_plays()) {
+    /* A hit, and none while an intro plays (the header). */
+    if (ev->state && ev->position < KEY_COUNT && atomic_get(&lit) && !intro_plays() &&
+        !seen_before(&own_presses, ev)) {
         hit_note(ev->position);
         frame = true;
     }
