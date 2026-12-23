@@ -13,7 +13,9 @@
  * is written on ZMK's low priority work queue; the
  * countdown's clock runs on the system work queue, so the light, the blank
  * and the boot light are called from there (the rail rule's thread), the
- * refresh, the hit and the pick's change from any thread.
+ * refresh, the hit and the pick's change from any thread. On a device without
+ * key LEDs (CONFIG_LANTERN_KEYS, a dongle) those three do nothing, so their
+ * callers need no #if.
  */
 
 #pragma once
@@ -35,8 +37,13 @@ void lantern_keys_light(void);
 void lantern_keys_blank(void);
 
 /* Something a frame draws from changed (the palette, the layer keys' state):
- * repaint while lit, nothing while dark. Any thread. */
+ * repaint while lit, nothing while dark. Any thread. Without key LEDs
+ * (CONFIG_LANTERN_KEYS) this compiles to nothing. */
+#if IS_ENABLED(CONFIG_LANTERN_KEYS)
 void lantern_keys_refresh(void);
+#else
+static inline void lantern_keys_refresh(void) {}
+#endif
 
 /* The boot light's state, before every light (on only for the boot light's)
  * and again at the boot light's end with the LEDs lit (off). On: the picked

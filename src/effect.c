@@ -44,22 +44,15 @@
 #endif
 
 #include "effect.h"
+#include "keys.h"
 #include "node_name.h"
 #include "pick.h"
-
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
-#include "keys.h"
-#endif
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
              "CONFIG_LANTERN_EFFECT needs exactly one lantern,behavior-effect node");
 LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0));
 
-static void changed(void) {
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
-    lantern_keys_effect_changed();
-#endif
-}
+static void changed(void) { lantern_keys_effect_changed(); }
 
 static struct lantern_pick pick = {
     .name = "effect",

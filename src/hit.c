@@ -85,12 +85,9 @@
 #include "relay.h"
 #endif
 
-#include "node_name.h"
-
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
 #include "keys.h"
+#include "node_name.h"
 #include "on_usb_power.h"
-#endif
 
 LOG_MODULE_REGISTER(lantern_hit, LOG_LEVEL_INF);
 
@@ -108,10 +105,8 @@ static int on_binding_pressed(struct zmk_behavior_binding *binding,
         LOG_WRN("no key position %u", binding->param1);
         return -EINVAL;
     }
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
     lantern_keys_hit((uint8_t)binding->param1);
     lantern_rule_hit();
-#endif
     return ZMK_BEHAVIOR_OPAQUE;
 }
 
@@ -192,12 +187,10 @@ static int press_listener(const zmk_event_t *eh) {
     } else {
         LOG_WRN("a press not relayed: %d waiting", PRESSES_WAITING);
     }
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
     /* a half's press, for this central's own LEDs (the header) */
     if (ev->source != ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL) {
         lantern_keys_hit(p.position);
     }
-#endif
     return ZMK_EV_EVENT_BUBBLE;
 }
 

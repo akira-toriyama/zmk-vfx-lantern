@@ -128,14 +128,11 @@
 #include <zmk/split/central.h>
 #endif
 
+#include "keys.h"
 #include "node_name.h"
 #include "palette.h"
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include "send.h"
-#endif
-
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
-#include "keys.h"
 #endif
 
 LOG_MODULE_REGISTER(lantern_palette, LOG_LEVEL_INF);
@@ -207,12 +204,6 @@ static void save(struct k_work *work) {
 
 static K_WORK_DEFINE(save_work, save);
 
-static void repaint(void) {
-#if IS_ENABLED(CONFIG_LANTERN_KEYS)
-    lantern_keys_refresh();
-#endif
-}
-
 static int on_binding_pressed(struct zmk_behavior_binding *binding,
                               struct zmk_behavior_binding_event event) {
     ARG_UNUSED(event);
@@ -232,7 +223,7 @@ static int on_binding_pressed(struct zmk_behavior_binding *binding,
     }
     LOG_INF("slots %u-%u %06x %06x %s", first, first + 1, a, b, changed || new ? "stored" : "unchanged");
     if (changed || new) {
-        repaint();
+        lantern_keys_refresh();
     }
     return ZMK_BEHAVIOR_OPAQUE;
 }
