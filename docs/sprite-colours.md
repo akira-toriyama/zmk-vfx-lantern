@@ -3,10 +3,11 @@
 [zmk-vfx-beacon](https://github.com/akira-toriyama/zmk-vfx-beacon)'s Prospector
 Dongle plays a sprite, and the key LEDs can take its colours: a tool of
 zmk-vfx-beacon prints them, and this module takes them as its
-[palette](../README.md#the-palette). The commands run in a clone of this
-repository with a clone of zmk-vfx-beacon beside it.
+[palette](../README.md#the-palette).
 
 ## From a host
+
+In a clone of this repository, with a clone of zmk-vfx-beacon beside it:
 
 ```sh
 python3 tools/lantern_port.py --name Corne palette $(python3 ../zmk-vfx-beacon/tools/sprite_colours.py sprite.gif)
@@ -42,7 +43,8 @@ them in its conf instead, as `CONFIG_LANTERN_COLOUR_0` to `_5`
 keyboard whose central has no host on its port. The lines go in the conf of each
 device with a `lantern,keys` node: each half's own, or one both halves share, as
 the Corne's `corne.conf`, which ZMK merges into every `corne_*` shield's build (a
-dongle has no keys for them):
+dongle has no keys for them). In your config repository, if it is private (the
+lines are the GIF's colours), with a clone of zmk-vfx-beacon beside it:
 
 ```sh
 python3 ../zmk-vfx-beacon/tools/sprite_colours.py sprite.gif | awk '{ for (i = 1; i <= NF; i++) printf "CONFIG_LANTERN_COLOUR_%d=0x%s\n", i - 1, $i }' >> config/corne.conf
