@@ -33,8 +33,14 @@
 #                     and exit; anything else in it stays.
 #
 # Images: firmware/<shield>[-logging][-kconfig][-<tag>].uf2 (git-ignored),
-# copied once every target of the run has built. The run ends with one line per
-# image (sha256 prefix, FLASH and RAM use) and the revisions it built from.
+# copied once every target of the run has built and passed its checks. The run
+# ends with one line per image (sha256 prefix, FLASH and RAM use) and the
+# revisions it built from.
+#
+# Checks, the ones CI makes: every line of the confs took
+# (scripts/check-conf-taken.sh), and the image of a build.yaml target is the one
+# scripts/expect/ describes (scripts/check-expect.sh; not with --logging or
+# --kconfig, whose images differ from it).
 #
 # Workspace under $ZMK_WS (default ~/.cache/zmk-vfx-lantern), one for every checkout
 # and one run at a time (.lock), kept between runs so that west update runs once
@@ -165,22 +171,9 @@ for kv in ${KCONFIG[@]+"${KCONFIG[@]}"}; do
 done
 case "$TAG" in *[!A-Za-z0-9._-]*) die 2 "--tag takes letters, digits, '.', '_' and '-'" ;; esac
 
-# "board<TAB>shield" per build.yaml include: entry (board/shield in either
-# order, comment lines skipped). The same awk derives the CI matrix in
-# .github/workflows/zmk-build.yml; change both together.
-_build_pairs() {
-  awk '
-    /^[[:space:]]*#/ { next }
-    /^[[:space:]]*-[[:space:]]/ { if (b != "") print b "\t" s; b=""; s="" }
-    /^[[:space:]]*(-[[:space:]]*)?board:[[:space:]]/  { t=$0; sub(/.*board:[[:space:]]*/,  "", t); b=t }
-    /^[[:space:]]*(-[[:space:]]*)?shield:[[:space:]]/ { t=$0; sub(/.*shield:[[:space:]]*/, "", t); s=t }
-    END { if (b != "") print b "\t" s }
-  ' build.yaml
-}
-
 TARGETS=()
 if [ ${#SHIELDS[@]} -eq 0 ]; then
-  while IFS= read -r line; do TARGETS+=("$line"); done < <(_build_pairs)
+  while IFS= read -r line; do TARGETS+=("$line"); done < <(./scripts/build-targets.sh)
 else
   for arg in "${SHIELDS[@]}"; do
     if [[ "$arg" == *:* ]]; then
@@ -190,7 +183,7 @@ else
     board=""
     while IFS="$(printf '\t')" read -r b s; do
       if [ "$s" = "$arg" ]; then board="$b"; break; fi
-    done < <(_build_pairs)
+    done < <(./scripts/build-targets.sh)
     [ -n "$board" ] || die 1 "$arg is not a shield in build.yaml (pass <board>:<shield> to build it anyway)"
     TARGETS+=("$board	$arg")
   done
@@ -294,6 +287,8 @@ mkdir -p /workspace/output
 # environment (zephyr_get()).
 EXTRA=()
 if [ -n "$FRAGMENTS" ]; then EXTRA+=("-DEXTRA_CONF_FILE=$FRAGMENTS"); fi
+SCRIPTS=/workspace/module/scripts
+LISTED="$("$SCRIPTS/build-targets.sh")"
 for t in $TARGETS; do
   BOARD="${t%%:*}"; SH="${t##*:}"; DIR="build/$SH$SUFFIX"
   echo "=== BUILD $BOARD / $SH$SUFFIX ==="
@@ -304,11 +299,11 @@ for t in $TARGETS; do
   west build -p -s zmk/app -d "$DIR" -b "$BOARD" -- \
     -DSHIELD="$SH" -DZMK_CONFIG=/workspace/ws/config -DZMK_EXTRA_MODULES=/workspace/module \
     "${EXTRA[@]}" 2>&1 | tee "$DIR/build.log"
-  # A line of a conf that does not take is a Kconfig warning only: fail on
-  # it, as CI does (.github/workflows/zmk-build.yml says why).
-  if grep -E "^warning: [A-Z0-9_]+ \\(defined at [^)]*\\) was assigned the value" "$DIR/build.log"; then
-    echo "build.sh: a Kconfig line did not take in $SH$SUFFIX (the warning above)" >&2
-    exit 1
+  "$SCRIPTS/check-conf-taken.sh" "$DIR/build.log"
+  # FRAGMENTS holds what --logging and --kconfig add. A <board>:<shield> that
+  # build.yaml does not list has no expectations.
+  if [ -z "$FRAGMENTS" ] && grep -qxF "$(printf "%s\t%s" "$BOARD" "$SH")" <<<"$LISTED"; then
+    "$SCRIPTS/check-expect.sh" "$SH" "$DIR"
   fi
   cp "$DIR/zephyr/zmk.uf2" "/workspace/output/$SH$SUFFIX.uf2"
 done
