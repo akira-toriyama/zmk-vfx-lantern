@@ -194,6 +194,35 @@ static uint32_t dice(uint32_t x) {
  * by the key's third. */
 static const uint8_t primary[3] = {0, 2, 1};
 
+/* The light, of 255, on a key off away from a head or a ring, on either side
+ * of it: full on it, fading to none at reach. */
+static uint32_t falloff(int32_t off, int32_t reach) {
+    if (off < 0) {
+        off = -off;
+    }
+    return off < reach ? (uint32_t)(reach - off) * 255 / (uint32_t)reach : 0;
+}
+
+/* A star t ms after its start, on a key way along its path (0 to DEPTH_ONE):
+ * its head's light in the key's own colour, and once that has left the key,
+ * the glitter, a beat's primary by the roll of dice. Begun under the head,
+ * the glitter outshone its trailing side (Opus review, 2026-10-27). */
+static void star(uint32_t c[3], size_t own, uint32_t t, uint32_t way, uint32_t roll) {
+    uint32_t head = falloff((int32_t)(t * DEPTH_ONE / STAR_MS) - (int32_t)way, STAR_REACH);
+    uint32_t passed = way * STAR_MS / DEPTH_ONE;
+
+    c[own] += head;
+    if (head > 0 || t < passed || t - passed >= GLITTER_MS) {
+        return;
+    }
+    uint32_t age = t - passed;
+
+    roll = dice(roll ^ (age / GLITTER_BEAT_MS));
+    if ((roll & 0xFF) < GLITTER_ON) {
+        c[(roll >> 8) % 3] += GLITTER_PEAK * (GLITTER_MS - age) / GLITTER_MS;
+    }
+}
+
 /* LED i's colour t ms into the intro, before the cap: the strongest primary
  * of the light on it, c[0] red, c[1] green, c[2] blue (the header). */
 static struct led_rgb intro_led(size_t i, uint32_t t, uint32_t seed) {
@@ -203,24 +232,8 @@ static struct led_rgb intro_led(size_t i, uint32_t t, uint32_t seed) {
     size_t third = MIN((uint32_t)d * 3 / DEPTH_ONE, 2u);
 
     /* the star */
-    int32_t off = (int32_t)(t * DEPTH_ONE / STAR_MS) - d;
-    if (off < 0) {
-        off = -off;
-    }
-    if (off < STAR_REACH) {
-        c[primary[third]] += (uint32_t)(STAR_REACH - off) * 255 / STAR_REACH;
-    }
-    /* the glitter, once the head's light has left the key: begun under the
-     * head it outshone its trailing side (Opus review, 2026-10-27) */
-    uint32_t passed = (uint32_t)d * STAR_MS / DEPTH_ONE;
-    if (t >= passed && t - passed < GLITTER_MS && off >= STAR_REACH) {
-        uint32_t age = t - passed;
-        uint32_t roll = dice(seed ^ ((uint32_t)i << 8) ^ (age / GLITTER_BEAT_MS));
-
-        if ((roll & 0xFF) < GLITTER_ON) {
-            c[(roll >> 8) % 3] += GLITTER_PEAK * (GLITTER_MS - age) / GLITTER_MS;
-        }
-    }
+    uint32_t roll = seed ^ ((uint32_t)i << 8);
+    star(c, primary[third], t, (uint32_t)d, roll);
 
     /* the waves; reached counts those whose light has come to this LED */
     size_t reached = 0;
@@ -300,12 +313,9 @@ static struct led_rgb intro_led(size_t i, uint32_t t, uint32_t seed) {
         for (size_t j = 0; j < 3 && since >= j * BURST_GAP_MS; j++) {
             int32_t front =
                 DEPTH_ONE - (int32_t)((since - j * BURST_GAP_MS) * DEPTH_ONE / BURST_MS);
-            off = front > d ? front - d : d - front;
-            if (off < BURST_REACH) {
-                c[primary[j]] += (uint32_t)(BURST_REACH - off) * 255 / BURST_REACH;
-            }
+            c[primary[j]] += falloff(front - d, BURST_REACH);
         }
-        passed = 2 * BURST_GAP_MS + (uint32_t)(DEPTH_ONE - d) * BURST_MS / DEPTH_ONE;
+        uint32_t passed = 2 * BURST_GAP_MS + (uint32_t)(DEPTH_ONE - d) * BURST_MS / DEPTH_ONE;
         if (since >= passed && t < FLOW_FROM_MS) {
             c[primary[third]] += THIRDS_LEVEL;
         }
@@ -327,22 +337,10 @@ static struct led_rgb intro_led(size_t i, uint32_t t, uint32_t seed) {
             THIRDS_LEVEL - THIRDS_LEVEL * ramp * (255 - crest) / (255 * 256);
     }
 
-    /* the star out, and the glitter once its head's light has left the key */
+    /* the star out: the star from the innermost key, on dice of its own */
     if (t >= STAR_OUT_FROM_MS) {
-        off = DEPTH_ONE - (int32_t)((t - STAR_OUT_FROM_MS) * DEPTH_ONE / STAR_MS) - d;
-        if (off < 0) {
-            off = -off;
-        }
-        if (off < STAR_REACH) {
-            c[primary[third]] += (uint32_t)(STAR_REACH - off) * 255 / STAR_REACH;
-        } else if (t >= out && t - out < GLITTER_MS) {
-            uint32_t age = t - out;
-            uint32_t roll = dice(seed ^ ((uint32_t)i << 8) ^ (age / GLITTER_BEAT_MS) ^ 0x80000000u);
-
-            if ((roll & 0xFF) < GLITTER_ON) {
-                c[(roll >> 8) % 3] += GLITTER_PEAK * (GLITTER_MS - age) / GLITTER_MS;
-            }
-        }
+        star(c, primary[third], t - STAR_OUT_FROM_MS, (uint32_t)(DEPTH_ONE - d),
+             roll ^ 0x80000000u);
     }
 
     size_t top = c[1] > c[0] ? 1 : 0;
