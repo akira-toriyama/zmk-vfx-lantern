@@ -32,7 +32,8 @@ int fake_press(const char *behavior, uint32_t param1, uint32_t param2);
 /* A half: the central's invocation of behavior arrives (press only, as the
  * central sends it), then fake_run(): the handler's result. */
 int fake_receive(const char *behavior, uint32_t param1, uint32_t param2);
-/* A split central: a half's battery report (0: its disconnection). */
+/* A split central: a half's battery report (0: its disconnection, or an empty
+ * battery). */
 void fake_battery(uint8_t source, uint8_t level);
 
 /* What the split central's transport was handed, in order. */
