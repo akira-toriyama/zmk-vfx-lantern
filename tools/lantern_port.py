@@ -79,8 +79,8 @@ BAUD = termios.B115200
 POLL_S = 0.5  # --wait's poll, and the pause before asking or trying again
 QUIET_S = 0.2  # what arrived before the line is read away until this long without a byte...
 DRAIN_LIMIT_S = 3.0  # ...or this long in all (a logging image never falls silent)
-# More than src/port.c's LINE_LIMIT (167 with nine effect names: 23 + 16 a
-# name of the longest table), so a leftover of any length overflows with it.
+# More than src/port.c's LINE_LIMIT (the tests compute it from the sources), so
+# a leftover of any length overflows with it.
 PRELUDE = b" " * 1024 + b"\n"
 PORTS_WORD = "ports"
 WORDS = ("palette", "effect", "intro", "tempo")  # the port's words today, for the messages only
