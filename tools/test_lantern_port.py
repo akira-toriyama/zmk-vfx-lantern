@@ -22,6 +22,7 @@ import lantern_port  # noqa: E402
 NOT_READY = b"palette error: not ready: the settings have not loaded yet"
 SIX = b"112233 445566 778899 AABBCC DDEEFF 000000"
 WORDS = (b"palette", b"effect", b"intro", b"tempo")
+UNKNOWN = b"effect error: no such effect (the names: thin-ring disc)"
 SOURCES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
 
 
@@ -229,9 +230,8 @@ class MainTest(unittest.TestCase):
         self.assertEqual(lines, [b"intro?"])
 
     def test_an_error_reply_exits_1(self):
-        status, out, _, _ = self.main([(b"effect nosuch", b"effect error: no such effect (the names: effect?)")],
-                                      ["effect", "nosuch"])
-        self.assertEqual((status, out), (1, "effect error: no such effect (the names: effect?)\n"))
+        status, out, _, _ = self.main([(b"effect nosuch", UNKNOWN)], ["effect", "nosuch"])
+        self.assertEqual((status, out), (1, UNKNOWN.decode() + "\n"))
 
     def test_no_reply_exits_1_and_says_why(self):
         status, out, err, _ = self.main([(b"colour?", None)], ["--timeout", "0.3", "colour"])

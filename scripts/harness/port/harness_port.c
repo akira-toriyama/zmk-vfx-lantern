@@ -4,10 +4,12 @@
  * t-5tyw). Three builds (run.sh port), as the Kconfig gates leave them:
  * - a keyboard that is not a split, with key LEDs and the port: a line on the
  *   port is stored here and applied to its own LEDs (the palette's repaint,
- *   the pick's clearing of the effects), saved, asked back, refused before
- *   the settings load and for two intros or both tempo states; a key's
- *   &effect and &effect_next pick the same way, the next over what it builds
- *   (the dart to the heatmap, not to the layer keys it does not build);
+ *   the pick's clearing of the effects), saved, asked back, refused, an ask
+ *   too, before the settings load, and refused for two intros, both tempo
+ *   states, an unknown name (the reply lists the names) or a colour alone;
+ *   a key's &effect and &effect_next pick the same way, the next over what
+ *   it builds (the dart to the heatmap, not to the layer keys it does not
+ *   build);
  * - a split central without key LEDs (a dongle) and two halves: a line goes
  *   to both halves (the palette's three invocations, a pick's one) and is
  *   kept here, a half's battery report resends the palette and the stored
@@ -41,6 +43,18 @@ static int checks, fails;
               fake_reply(), want);                                                                 \
     } while (0)
 
+/* Every word's ask before the settings have loaded: not "none", which a
+ * stored value would make untrue. */
+#define NOT_READY(word)                                                                            \
+    REPLY(word "?", word " error: not ready: the settings have not loaded yet")
+#define ASKS_NOT_READY()                                                                           \
+    do {                                                                                           \
+        NOT_READY("palette");                                                                      \
+        NOT_READY("effect");                                                                       \
+        NOT_READY("intro");                                                                        \
+        NOT_READY("tempo");                                                                        \
+    } while (0)
+
 /* The value saved under key: len bytes equal to want. */
 static bool saved(const char *key, const void *want, size_t len) {
     size_t n = 0;
@@ -67,6 +81,7 @@ static void scenario(void) {
     fake_boot();
     REPLY("palette FF0000", "palette error: not ready: the settings have not loaded yet");
     REPLY("effect dart", "effect error: not ready: the settings have not loaded yet");
+    ASKS_NOT_READY();
     uint32_t p[LANTERN_PALETTE_SLOTS];
     CHECK(!lantern_palette_get(p) && fake_saves == 0, "nothing stored before the load");
 
@@ -94,6 +109,14 @@ static void scenario(void) {
     CHECK(saved("lantern/effect/mask", stain, sizeof(stain)), "the effects' pick saved");
     CHECK(fake_effect_changes > changes, "the pick cleared this keyboard's effects");
     REPLY("effect", "effect stain 00FF00");
+    int before = fake_saves;
+    REPLY("effect nosuch", "effect error: no such effect (the names: thin-ring disc stain "
+                           "cross-ring beams water dart heatmap layer-keys)");
+    REPLY("effect 2060FF", "effect error: a colour alone picks no effect: name one");
+    REPLY("intro nosuch", "intro error: no such intro (the names: bands star-waves)");
+    REPLY("tempo nosuch", "tempo error: no such state (on or off)");
+    CHECK(effect_is(LANTERN_EFFECT_STAIN, 0x00FF00) && fake_saves == before,
+          "a refused line changes nothing");
 
     uint32_t m = 0;
     REPLY("intro bands", "intro ok bands");
@@ -148,6 +171,7 @@ static bool sends(int from, int n, const char *behavior, int source) {
 
 static void scenario(void) {
     fake_boot();
+    ASKS_NOT_READY();
     fake_load();
     REPLY("palette FF0000 00FF00 0000FF", "palette ok FF0000 00FF00 0000FF 000000 000000 000000");
     CHECK(sends(0, 6, "palette", -1), "the palette: three pairs to each half, %d sent", fake_nsent);
