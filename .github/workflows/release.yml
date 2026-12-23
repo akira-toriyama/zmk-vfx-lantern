@@ -32,7 +32,20 @@ jobs:
     uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.1.1
     with:
       dry-run: ${{ github.event.inputs.dry_run == 'true' }}
+      # The footer of every release's notes. glyph copies it as written and fills
+      # in no tag, so the text sends the reader to the README at the tag in words.
+      # Delete "Upgrading from v0.1.0" once the release after v0.1.0 is published.
       install-notes: |
         ## Install
 
-        zmk-vfx-lantern is a ZMK module, so there is nothing to download. Add it to your ZMK config's `config/west.yml` with `revision:` set to this release's tag or to the commit it points at, then follow [Using it in a ZMK config](https://github.com/akira-toriyama/zmk-vfx-lantern#using-it-in-a-zmk-config).
+        zmk-vfx-lantern is a ZMK module, so there is nothing to download. It needs ZMK `main` (Zephyr 4.1).
+
+        1. Add it to your ZMK config's `config/west.yml`, with `revision:` set to this release's tag or to the commit it points at.
+        2. Open the README at the same tag, `https://github.com/akira-toriyama/zmk-vfx-lantern/tree/<tag>`, and follow its section "Using it in a ZMK config". The repository's front page shows the README of `main`, which can name nodes and options that this release does not have.
+
+        ## Upgrading from v0.1.0
+
+        - The module's name changed from `zmk-lantern` to `zmk-vfx-lantern`. In `config/west.yml`, set the project's `name` to `zmk-vfx-lantern` and its `path` to `modules/zmk-vfx-lantern`, then run `west update`.
+        - Delete `CONFIG_LANTERN_BOOT_LIGHT_MS` from your conf. The option is gone, and a conf that sets it fails the build. `CONFIG_LANTERN_INTRO_BANDS=n`, with no other intro built, drops the boot light.
+        - Replace `CONFIG_LANTERN_INTRO=y` with `CONFIG_LANTERN_INTRO_STAR_WAVES=y` to keep the show at boot, which lasts ten seconds. `CONFIG_LANTERN_INTRO` is the option that lets the host pick the intro, and it is on by default where the `lantern,behavior-intro` node exists.
+        - If you add the `intro` and `tempo` nodes to a split, raise `CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE` on the central: with the `palette`, `effect`, `intro` and `tempo` nodes it must be at least 6 for each half the central connects to, so 12 for two halves.
