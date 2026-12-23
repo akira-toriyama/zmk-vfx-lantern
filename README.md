@@ -17,12 +17,43 @@ port, the central relays the key presses, the held layer and the host's
 choices to the halves, a half gone dark for idle lights again at the other
 half's key (where ZMK's sleep is off), and a half that was away catches up
 when it is back. A keyboard whose LED supply has an enable pin can hand that
-pin to the module, which then cuts the LEDs' power whenever they are dark.
+pin to the module, which then cuts the LEDs' power whenever they are dark;
+without that, dark LEDs still draw on the battery.
 
 The module paints the strip itself: ZMK's underglow stays off on a keyboard
 that carries it. The name: a beacon shows others where you are; a lantern
 lights what is at hand. The sibling module
 [zmk-vfx-beacon](https://github.com/akira-toriyama/zmk-vfx-beacon) is the beacon.
+
+## Status
+
+The module has run on one keyboard, a Cyboard Imprint: a Bluetooth split with
+a dongle and the LED rail. These parts of this page have been built, and some
+of them run in tests on a computer, but not tried on a keyboard:
+
+- the least as it stands below: no LED rail, no `slots`, the keys' places from
+  the physical layout;
+- the conf's colours (`CONFIG_LANTERN_COLOUR_0` to `_5`);
+- the keys that pick: `&effect`, `&effect_next`, `&intro` and `&tempo`;
+- a keyboard that is not a split.
+
+ZMK's Corne and Reviung41 are built here, not flashed. If you try the module on
+another keyboard, please say in
+[an issue](https://github.com/akira-toriyama/zmk-vfx-lantern/issues) whether it
+worked.
+
+What it runs on:
+
+- **An nRF52840 board**, the only MCU it has been built for, with ZMK's
+  Bluetooth split (`CONFIG_ZMK_SPLIT_BLE`), with or without a dongle, or a
+  keyboard that is not a split.
+- **`CONFIG_USB_DEVICE_STACK` and `CONFIG_SETTINGS`**, both asserted at build
+  time. ZMK turns the settings on with Bluetooth; a board without Bluetooth
+  needs `CONFIG_SETTINGS=y` in its conf.
+- **Not a wired-only split.** Its central does not build with the palette's
+  node or a pick's, and the hit and the layer are left out. A half lights from
+  its own USB port alone, so one powered through the cable between the halves
+  goes dark after the boot light.
 
 ## Using it in a ZMK config
 
@@ -59,81 +90,300 @@ lights what is at hand. The sibling module
    `main` (a release tag names one as well; v0.1.0 predates the least on this
    page).
 
-2. The keyboard's overlay (a split: each half's, or a dtsi both include;
-   ZMK reads one config overlay a build and tries the shield's shared name
-   before the half's, `corne.overlay` before `corne_left.overlay`, so a half
-   with a line of its own, the central's port below, has an overlay of its
-   own over a dtsi both include): the strip and the key under each LED.
+2. The strip, and the key under each LED. On a split the halves share the node
+   and each has its own `positions`, so this takes three files. What both
+   halves include, `config/corne.dtsi`:
 
    ```dts
-   &led_strip {
-       chain-length = <21>;
-   };
-
    / {
        lantern_keys: lantern_keys {
            compatible = "lantern,keys";
            strip = <&led_strip>;
-           positions = < 0 1 2 3 4 5 /* ... one entry per LED, in chain order: the key position under it */ >;
        };
    };
    ```
 
-   `strip` is the board's LED strip node (the one ZMK's `zmk,underglow`
-   chosen names), with `chain-length` set to the real LED count: the driver
-   sends and buffers the whole chain at every frame, and `positions` has one
-   entry per LED (asserted). `positions` is measured on the hardware, one LED
-   at a time (light one, see which key it sits under); an LED under no key
-   takes the nearest key's position. The key positions are the keymap's,
-   global across a split, and the key count is the keymap's
-   (`ZMK_KEYMAP_LEN`: the longest physical layout's map where the keyboard
-   has layouts, else the chosen matrix transform's; a Corne that chooses
-   its 5-column layout still counts 42). The module takes each key's place
-   from the keyboard's chosen `zmk,physical-layout` (the key's centre, in
-   the layout's hundredths of a key unit), so a keyboard whose layout has
-   `keys` needs nothing more for the effects; one without writes `coords`
-   (below). The places follow the chosen layout: a layout selected at run
-   time instead (ZMK Studio) numbers the keys differently, and the LEDs and
-   the effects land a key off until the chosen one is selected again. The
-   check build of ZMK's Corne is this least plus the split's nodes, every
-   effect, both intros, the tempo and two colours:
-   [config/corne.dtsi](config/corne.dtsi), which both halves' overlays
-   include, [config/corne.conf](config/corne.conf); that of ZMK's
-   Reviung41, a keyboard that is not a split, is this least plus the
-   palette's and the picks' nodes, the port, every effect but the layer
-   keys, both intros, the tempo and two colours:
-   [config/reviung41.overlay](config/reviung41.overlay),
+   The left half, `config/corne_left.overlay`:
+
+   ```dts
+   #include "corne.dtsi"
+
+   &led_strip {
+       chain-length = <21>;
+   };
+
+   &lantern_keys {
+       positions = <
+            0  1  2  3  4  5
+           12 13 14 15 16 17
+           24 25 26 27 28 29
+                    36 37 38
+       >;
+   };
+   ```
+
+   The right half, `config/corne_right.overlay`:
+
+   ```dts
+   #include "corne.dtsi"
+
+   &led_strip {
+       chain-length = <21>;
+   };
+
+   &lantern_keys {
+       positions = <
+            6  7  8  9 10 11
+           18 19 20 21 22 23
+           30 31 32 33 34 35
+           39 40 41
+       >;
+   };
+   ```
+
+   These two lists are a stand-in: one LED under each of the half's 21 keys, in
+   key order. A real Corne has up to 27 LEDs a half, and the first six of its
+   chain sit under no key. With one colour the order does not show, so the
+   stand-in is enough for a first light; the bands and the effects need your
+   own list ([Measuring `positions`](#measuring-positions)).
+
+   `strip` is the board's LED strip node, the one ZMK's `zmk,underglow` chosen
+   names. `chain-length` is the real LED count: the driver sends and buffers
+   the whole chain at every frame. `positions` has one entry per LED, in chain
+   order (asserted): the key position of the key over it, or of the nearest key
+   for an LED under none. Key positions are the keymap's and count across the
+   whole split, so the two halves never share a list: a list that both halves
+   include builds without a warning and lights the right half as the left. The
+   key count is the keymap's (`ZMK_KEYMAP_LEN`: the longest physical layout's
+   map where the keyboard has layouts, else the chosen matrix transform's; a
+   Corne that chooses its 5-column layout still counts 42).
+
+   A keyboard that is not a split writes all of it in `config/<shield>.overlay`.
+   A split has no `config/corne.overlay` beside these files: ZMK reads one
+   config overlay a build and tries the shield's shared name before the half's.
+
+   The module takes each key's place from the keyboard's chosen
+   `zmk,physical-layout` (the key's centre, in the layout's hundredths of a key
+   unit), so a keyboard whose layout has `keys` needs nothing more for the
+   effects; one without writes `coords` (below). The places follow the chosen
+   layout: a layout selected at run time instead (ZMK Studio) numbers the keys
+   differently, and the LEDs and the effects land a key off until the chosen
+   one is selected again.
+
+   This repository's check build of ZMK's Corne is this least, the same stand-in
+   lists included, plus the split's nodes, every effect, both intros, the tempo
+   and two colours: [config/corne.dtsi](config/corne.dtsi),
+   [config/corne_left.overlay](config/corne_left.overlay),
+   [config/corne_right.overlay](config/corne_right.overlay),
+   [config/corne.conf](config/corne.conf). That of ZMK's Reviung41, a keyboard
+   that is not a split, is this least plus the palette's and the picks' nodes,
+   the port, every effect but the layer keys, both intros, the tempo and two
+   colours: [config/reviung41.overlay](config/reviung41.overlay),
    [config/reviung41.conf](config/reviung41.conf).
 
-3. The keyboard's conf:
+3. The keyboard's conf, `config/corne.conf`:
 
    ```
    CONFIG_ZMK_RGB_UNDERGLOW=n
    ```
 
    The module is the strip's one writer; ZMK's underglow would repaint it at
-   every tick (asserted at build time). Everything else is on by default
-   where its node exists: `CONFIG_LANTERN_KEYS` from the `lantern,keys` node,
+   every tick (asserted at build time). `&rgb_ug` keys do nothing with the
+   underglow off, so take them out of the keymap. The brightness is
+   `CONFIG_LANTERN_BRIGHTNESS`, and there is no on/off key. If the underglow was
+   last switched off, the LEDs may stay dark after the change: Nothing lights,
+   below, says how to clear that. With more than 50 LEDs on one USB port, start
+   below the default 16 percent: the current grows with the LED count (The
+   brightness, below).
+
+   Everything else is on by default where its node exists:
+   `CONFIG_LANTERN_KEYS` from the `lantern,keys` node,
    `CONFIG_LANTERN_ON_USB_POWER` with it (the rule: lit while USB powers the
    keyboard and it is in use, dark otherwise), `CONFIG_LANTERN_OFF_WHEN_IDLE`
    (dark after ZMK's `CONFIG_ZMK_IDLE_TIMEOUT`, the consumer's line, 30 s by
-   ZMK's default), `CONFIG_LANTERN_INTRO_BANDS` (the boot light: a second of
-   the palette's bands at boot and when a cable is plugged in). With no more
-   than this, every key is white (the colours are a conf line, below, or a
-   host's palette through the split's palette node, below), and no effect is
-   built: the effects and the other pictures are conf lines, below.
+   ZMK's default) and `CONFIG_LANTERN_INTRO_BANDS` (the boot light, a second of
+   the palette's bands). The colours, the effects and the other pictures are
+   conf lines, below.
+
+**On a keyboard with a battery, add the LED rail too** (the first item of
+[Then, as you want them](#then-as-you-want-them)) if its board has an
+`EXT_POWER` node. Without it dark is a black frame, and black LEDs stay powered:
+a half with 29 LEDs drew 10-18 mA at rest with their supply on, and 0.79 mA with
+it off. ZMK's underglow switched that supply off along with its LEDs; with the
+underglow out of the build, only the rail does. Whatever else the supply feeds,
+an OLED for one, goes off with the LEDs.
+
+#### What you should see
+
+With the least alone, every LED is white or every LED is dark:
+
+- **At boot**, on a cable or on the battery: white for a second, the boot light.
+- **On a cable**: white until 30 s after the last key, then dark until the next
+  key.
+- **When a cable is plugged in**: the white second again, and then white if the
+  keyboard was in use within those 30 s, else dark until the next key.
+- **On battery**: dark, apart from that second at boot.
+
+On a split each half follows its own cable: with one cable, one half lights. The
+central half counts the keys of both halves as use; the other half counts its
+own alone until it has the hit (The split, below).
+
+#### Nothing lights
+
+Go through these on the half that stays dark:
+
+1. **Is the cable in that half?** A half on battery is dark, whatever the other
+   half does.
+2. **Press a key on it.** It may be idle.
+3. **Did the keyboard use ZMK's underglow or `&ext_power` before?** The LEDs'
+   supply may be saved as off. ZMK's `ext_power` driver saves the state of the
+   board's `EXT_POWER` and restores it at every boot, and the underglow turns
+   that supply off along with its LEDs. An off saved before the change is
+   restored under the new firmware too, and the module then writes its frames to
+   LEDs without power. One of these clears it:
+
+   - **A key, for once.** Bind `&ext_power EP_ON` in the keymap, with this line
+     at its top:
+
+     ```dts
+     #include <dt-bindings/zmk/ext_power.h>
+     ```
+
+     Press it once and leave the keyboard powered for a minute: ZMK saves the
+     state 60 s later (`CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE`), and a reset or a
+     flash before that brings the off back. Then unplug the cable and plug it in
+     again, since the module does not repaint a still picture when the supply
+     returns. On a split, press it while the other half is connected and it
+     reaches both, if the central's board has an `EXT_POWER` node; on a central
+     without one, as most dongles, the key does nothing.
+   - **The LED rail** (below). ZMK's driver leaves the build, and the saved
+     state is not read.
+   - **ZMK's `settings_reset` shield**, flashed on every device of the keyboard
+     before the firmware
+     ([ZMK's steps](https://zmk.dev/docs/troubleshooting/connection-issues#reset-split-keyboard-procedure)).
+     It erases the Bluetooth bonds too, the hosts' and the split's.
+4. **Check the strip's node.** `strip` names the node of the LEDs under the keys,
+   and LEDs past `chain-length` stay dark. With a `lantern,rail` node, its pin and
+   polarity are those of the board's `EXT_POWER` node.
+5. **Read the log.** Build that half with `snippet: zmk-usb-logging` in
+   `build.yaml` ([ZMK's page](https://zmk.dev/docs/development/usb-logging)) and
+   open its USB serial port at 115200. Leave the half alone for 30 s, then press
+   a key: `dark: idle` and then `lit: usb powered` say that the module does its
+   part, and the fault is in the supply (3) or the wiring. `dark: on battery`
+   is an old line, from before the cable was in, and
+   `frame not written` says that the strip's driver refused the frame.
+
+The module's log lines, all at INFO but the failures (`rrggbb` a colour, `N` a
+number):
+
+| Line | Says |
+| --- | --- |
+| `start: usb powered, boot light on` | the module's start, often before a port is open: USB `powered` or `absent`, the boot light `on` or `none` |
+| `boot light: usb powered` | USB power arrived, and the boot light opens |
+| `lit: boot light N ms` | the boot light plays, for the picked intro's length |
+| `lit: usb powered` | the picture is on the LEDs |
+| `dark: on battery`, `dark: idle` | the LEDs went dark, and why |
+| `rail on failed: N`, `rail off failed: N`, `rail port not ready`, `rail pin configure failed: N` | the pin of the `lantern,rail` node could not be driven |
+| `frame not written: N` | the strip's driver refused the frame |
+| `stage N` | the countdown moved to its next picture |
+| `other half: in use`, `other half: idle` | the wake: the first relayed press since boot or since the last `idle`, and the idle timeout after the last one; `lit: usb powered` right after `in use` is a half woken |
+| `slots 0-1 rrggbb rrggbb stored` (or `unchanged`) | a pair of the palette arrived, on every device |
+| `N colour(s) from <port>`, `resent to half N` | the palette, on the central |
+| `effect: 0000000N rrggbb stored` (or `unchanged`) | a pick arrived, on every device; `intro:` and `tempo:` have no colour |
+| `effect: pick 0000000N rrggbb from <port>`, `effect: resent to half N` | a pick, on the central; the same for `intro:` and `tempo:`, without the colour |
+
+#### Measuring `positions`
+
+If the keyboard has a QMK port with per-key RGB, take the list from there: the
+`rgb_matrix.layout` of its `keyboard.json` or `info.json` names the LEDs in chain
+order, each with the matrix row and column of its key. Write the ZMK key position
+of each.
+
+Otherwise two images show which LED is under which key. The method is derived
+from the sources and has run in a test on a computer; it is not yet confirmed on
+a keyboard. It takes up to 36 LEDs a device, and no more LEDs than the keymap
+has keys. Measure each half of a split on its own, with its cable in.
+
+1. Name the LEDs after their numbers: `positions` counts up from 0 in place of
+   the key positions, on both halves alike. Give each number a colour with
+   `slots`, one entry per key of the keymap. The first image, for 21 LEDs and
+   the 42 keys of a Corne:
+
+   ```dts
+   &lantern_keys {
+       positions = <0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20>;
+       slots = <
+           0 1 2 3 4 5
+           0 1 2 3 4 5
+           0 1 2 3 4 5
+           0 1 2 3 4 5
+           0 1 2 3 4 5
+           0 1 2 3 4 5
+           0 1 2 3 4 5
+       >;
+   };
+   ```
+
+2. Six colours that are easy to tell apart, a still picture, and no effect, in
+   the conf:
+
+   ```
+   CONFIG_LANTERN_COLOUR_0=0xFF0000
+   CONFIG_LANTERN_COLOUR_1=0x00FF00
+   CONFIG_LANTERN_COLOUR_2=0x0000FF
+   CONFIG_LANTERN_COLOUR_3=0xFFFF00
+   CONFIG_LANTERN_COLOUR_4=0xFF00FF
+   CONFIG_LANTERN_COLOUR_5=0xFFFFFF
+   CONFIG_LANTERN_COUNTDOWN=n
+   ```
+
+   A palette that a host stored wins over them ([The palette](#the-palette)).
+3. Flash it, and note each key's colour as a number: red 0, green 1, blue 2,
+   yellow 3, magenta 4, white 5.
+4. The second image has other `slots`, each number's row in place of its column.
+   Note the colours again:
+
+   ```dts
+       slots = <
+           0 0 0 0 0 0
+           1 1 1 1 1 1
+           2 2 2 2 2 2
+           3 3 3 3 3 3
+           4 4 4 4 4 4
+           5 5 5 5 5 5
+           0 0 0 0 0 0
+       >;
+   ```
+
+5. The LED under a key is number 6 x the second colour + the first. Write the
+   keys' positions in the order of those numbers: that list is `positions`. Take
+   the `slots`, the colours and the countdown's line out again. A number that no
+   key showed is an LED under none: give it the nearest key's position.
+
+A board or a shield whose devicetree has no LED strip needs that node first:
+[ZMK's underglow page](https://zmk.dev/docs/development/hardware-integration/lighting/underglow)
+says how to add one.
 
 ### Then, as you want them
 
-- **The LED rail.** A keyboard whose LED supply has an enable pin (the pin
-  the board's `EXT_POWER` node drives as `control-gpios`) hands it to the
-  module with a `lantern,rail` node, and the module turns the supply off
-  whenever the LEDs are dark, so on battery they draw nothing at all. ZMK's
-  `ext_power` driver must then let go of the pin: the node stays disabled,
-  and a gpio hog holds the pin low from early boot until the module takes it
-  (the driver would turn the rail on at init and restore a stored state).
-  Without a rail node the supply stays the board's and dark is a black
-  frame.
+- **The LED rail.** A keyboard whose LED supply has an enable pin, the
+  `control-gpios` of the board's `EXT_POWER` node, hands that pin to the module
+  with a `lantern,rail` node, and the module turns the supply off whenever the
+  LEDs are dark, so on battery they draw nothing at all. Without the node the
+  supply stays the board's, and dark is a black frame, which still draws
+  (10-18 mA for 29 LEDs, above).
+
+  The pin often feeds more than the LEDs: on a nice!nano it switches the whole
+  VCC output. An OLED, a sensor or a trackball on that supply loses its power
+  with the LEDs, on battery and at every idle dark, and a display may stay blank
+  after the power is back
+  ([ZMK's displays page](https://zmk.dev/docs/features/displays),
+  [zmk#674](https://github.com/zmkfirmware/zmk/issues/674)).
+
+  The pin and the time below are the nice!nano v2's; **another board has its
+  own**, in the `EXT_POWER` node of its devicetree (the nice!nano v1 has the same
+  pin with `GPIO_ACTIVE_LOW`). The hog and the rail take the same pin with the
+  same polarity:
 
   ```dts
   #include <zephyr/dt-bindings/gpio/gpio.h>
@@ -142,10 +392,10 @@ lights what is at hand. The sibling module
       status = "disabled";
   };
 
-  &gpio1 {
+  &gpio0 {
       lantern_rail_hog {
           gpio-hog;
-          gpios = <2 GPIO_ACTIVE_HIGH>;
+          gpios = <13 GPIO_ACTIVE_HIGH>;
           output-low;
       };
   };
@@ -153,16 +403,38 @@ lights what is at hand. The sibling module
   / {
       lantern_rail: lantern_rail {
           compatible = "lantern,rail";
-          gpios = <&gpio1 2 GPIO_ACTIVE_HIGH>;
-          settle-ms = <100>;
+          gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+          settle-ms = <50>;
       };
   };
   ```
 
-  `settle-ms` is the LEDs' power-up time before the first frame, the
-  `EXT_POWER` node's `init-delay-ms`. `CONFIG_LANTERN_RAIL` is on by default
-  where the node exists. No `&ext_power` key in the keymap: the driver is
-  out of the build.
+  `settle-ms` is the LEDs' power-up time before the first frame, the `EXT_POWER`
+  node's `init-delay-ms` (100 without the line). ZMK's `ext_power` driver has to
+  let go of the pin, since it would turn the supply on at init and restore a
+  saved state: the node stays disabled, and the gpio hog holds the supply off
+  from early boot until the module takes the pin. An `&ext_power` key left in the
+  keymap does nothing but log an error, so take it out. `CONFIG_LANTERN_RAIL` is
+  on by default where the node exists.
+
+  The nice!nano's rail has been built, not tried on a keyboard. The one that has
+  run is the Cyboard assimilator-bt's, `gpio1` 2 with 100 ms:
+  [config/imprint.overlay](config/imprint.overlay).
+
+- **The brightness: `CONFIG_LANTERN_BRIGHTNESS`** (default 16, percent of full
+  scale) sets the frame's cap and, by default, the picture's brightness, which
+  `CONFIG_LANTERN_PICTURE_BRIGHTNESS` (at most it) lowers alone; the effects go
+  to full scale under the cap. The current grows with the LED count, at most
+  about
+
+  ```
+  LEDs x 60 mA x brightness, and with an effect or the star waves + 2 x 60 mA x (1 - brightness)
+  ```
+
+  an estimate from 60 mA for a white LED at full scale, not a measurement:
+  about 380 mA for 29 LEDs at 16 % with an effect, 580 mA for 50, and 930 mA for
+  29 at 50 %. A USB 2.0 port gives 500 mA. Above that the voltage can drop until
+  the keyboard restarts, or the port can cut the keyboard off.
 
 - **The bands: `slots`.** One palette slot, 0 to 5, per key position, in
   position order (the whole keymap, both halves of a split), the colour the
@@ -199,8 +471,9 @@ lights what is at hand. The sibling module
   palette, below): one line, `CONFIG_LANTERN_COLOUR_0=0x2060FF`, paints
   every key in it (a slot left 0 shows slot 0's colour), six fill the bands
   and the effects' colours (slot 0 left 0 beside a set slot paints white, as
-  a host's black slot 0 does); all six 0, every key is white. A host's palette
-  replaces them as it arrives, and across boots.
+  a host's black slot 0 does); all six 0, every key is white. A stored palette
+  wins over them, so a changed line may show nothing: The palette, below, says
+  how to clear it.
 
 - **The pictures, the effects and the intros** (what they are: What it does,
   below). The picture is one Kconfig choice, `LANTERN_PICTURE`, the bands
@@ -228,11 +501,8 @@ lights what is at hand. The sibling module
   `CONFIG_LANTERN_INTRO_STAR_WAVES=y`; which plays is the pick's, and
   without one the choice `LANTERN_INTRO_DEFAULT` (the star waves when built,
   else the bands); `CONFIG_LANTERN_INTRO_BANDS=n` with no other intro built
-  drops the boot light. `CONFIG_LANTERN_BRIGHTNESS` (default 16, percent of
-  full scale) sets the frame's cap and, by default, the picture's
-  brightness, which `CONFIG_LANTERN_PICTURE_BRIGHTNESS` (at most it) lowers
-  alone; the effects go to full scale under the cap. A missing or
-  conflicting option fails the build with a message naming it; a line
+  drops the boot light. A missing or conflicting option fails the build with a
+  message naming it; a line
   whose dependencies the keyboard does not meet (the layer keys where no
   BLE split is, the port without a CDC ACM port) is dropped, with a
   Kconfig warning that names them.
@@ -272,7 +542,8 @@ lights what is at hand. The sibling module
   keyboard that is not a split needs these four nodes and nothing of the
   split below: the crossing ring then draws the keyboard's own presses
   across it without the hit, and the layer keys, whose layer a split
-  central sends, are not built.
+  central sends, are not built. A split needs two more lines in its central's
+  conf, or the build stops: the next item has them.
 
 - **The split.** The palette and the picks travel from the central to the
   halves as ZMK behaviors, carried by the split transport under the node's
@@ -307,16 +578,29 @@ lights what is at hand. The sibling module
   layer to show, its index in the keymap, with a palette slot, 0 to 5; the
   central's node needs them (asserted) and only the central reads them, so
   a half's node may leave them out and a change of them is the central's
-  image alone. The split
-  central's conf needs `CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING=y`
-  (a half's battery report is what tells the central the half is back, and
-  the palette and the picks are resent to it then) and a run queue that
-  holds a whole palette and every pick for every half at once, six
-  invocations each with all three picks:
-  `CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE=12` for two halves, 6
-  for one peripheral (ZMK's default is 5, one short even then; both asserted
-  at build time). ZMK `main` compiles the fetching with a write it does not
-  bounds-check ([zmk#3522](https://github.com/zmkfirmware/zmk/issues/3522);
+  image alone.
+
+  The central's conf needs these lines, and the central's alone:
+
+  ```
+  # config/corne_left.conf
+  CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING=y
+  CONFIG_ZMK_SPLIT_BLE_CENTRAL_SPLIT_RUN_QUEUE_SIZE=6
+  # for the host's port, on a board without one of its own (The host, below)
+  CONFIG_SERIAL=y
+  ```
+
+  They do not go in `config/corne.conf`, which ZMK reads for both halves: the
+  right half, a peripheral, has neither split option, and Kconfig would warn that
+  the lines did not take. The first line is there because a half's battery report
+  is what tells the central that the half is back; the palette and the picks are
+  resent to it then. The second makes the central's run queue hold a whole
+  palette and every pick for every half at once, six invocations a half with all
+  three picks: 6 for one peripheral, 12 for a dongle with two halves (ZMK's
+  default is 5). Both are asserted at build time.
+
+  ZMK `main` compiles the battery fetching with a write it does not bounds-check
+  ([zmk#3522](https://github.com/zmkfirmware/zmk/issues/3522);
   the fix, [zmk#3556](https://github.com/zmkfirmware/zmk/pull/3556), is
   open): the disconnect of any Bluetooth connection that is not a half's, a
   host's, makes the central write a 0 to index 234 of an array of one byte
@@ -326,9 +610,9 @@ lights what is at hand. The sibling module
   patches ZMK can carry the fix (The one consumer, below, does), but ZMK's
   reusable workflow applies no patch, so a central it builds from ZMK `main`
   that hosts connect to over Bluetooth carries the bug until the fix merges.
-  A device without a
-  `lantern,keys` node, such as a dongle, keeps and forwards the palette and
-  the picks without painting anything. On a split
+
+  A device without a `lantern,keys` node, such as a dongle, keeps and forwards
+  the palette and the picks without painting anything. On a split
   peripheral `CONFIG_LANTERN_USB_LATENCY` is on by default with the rule:
   while USB powers the half it asks the central for peripheral latency 0, so
   what the central relays shows at once (The split link, below); `=n` leaves
@@ -488,8 +772,8 @@ workflow (Building this repository, below).
   effect the Kconfig choice `LANTERN_EFFECT_DEFAULT` names, in the pick's
   colour or the effects' own. An effect pulls an LED toward its colour at
   full brightness and never dims the picture; a frame draws at most what
-  every LED white plus two keys white at full brightness would (an estimate
-  of 280 + 100 mA for 29 LEDs at 16 %, unmeasured), so more keys lit at once
+  every LED white plus two keys white at full brightness would (the current:
+  Using it, the brightness), so more keys lit at once
   by an effect on a white picture share that and dim alike. The brightness
   must stay below 100 % with an effect (asserted). An effect lives its
   design's time after a press, or on a larger board the time its shape needs
@@ -677,6 +961,11 @@ the supervision timeout stay the central's. Zephyr holds a peripheral's
 request for the first 5 s of a connection, and the central's host accepts it
 (neither ZMK nor this module registers a callback that could refuse it).
 
+All of this is ZMK's Bluetooth split. While a split that has both transports
+runs over ZMK's wired one, the hit and the layer reach no half, and a half that
+was away gets the palette and the picks only when its battery level next
+changes.
+
 The hit (`CONFIG_LANTERN_HIT`, on wherever the `lantern,behavior-hit` node
 exists on a BLE split, named `hit` on every device like the palette's node):
 the split central sends each key press, a half's or its own, to every other
@@ -746,6 +1035,15 @@ than six colours clears the rest to `0x000000`, which the LEDs show as slot
   the keys paint from the conf's colours (`CONFIG_LANTERN_COLOUR_0` to `_5`,
   Using it: the colours), read as a palette; they are no palette set: the
   port answers `palette none` meanwhile, and nothing is resent or stored.
+- A stored palette or pick wins over the conf, across boots and flashes: once
+  there is one, a new `CONFIG_LANTERN_COLOUR_0` or `LANTERN_EFFECT_DEFAULT`
+  shows nothing. To change a colour or an effect, send the new one from the host
+  or press an `&effect` key. To return to the conf's, flash ZMK's
+  `settings_reset` shield on every device of the keyboard, then the firmware
+  ([ZMK's steps](https://zmk.dev/docs/troubleshooting/connection-issues#reset-split-keyboard-procedure)).
+  It erases the Bluetooth bonds too, the hosts' and the split's. A reset of one
+  device alone does not do it: the central resends its copy to a half that was
+  reset, and the halves keep theirs when the central was.
 
 ## The picks
 
@@ -801,6 +1099,8 @@ host, below).
   split transport carries to every half by the node's name; a key of the
   central's keymap may invoke any of them the same way (Without a host,
   below).
+- A stored pick wins over the conf's defaults, across boots and flashes, until
+  every device's settings are reset ([The palette](#the-palette)).
 - A half that was away when the host wrote gets every pick with the palette,
   a second after each of its battery reports; a half writes its flash only
   when a pick changed. A change of the effects' pick clears the effects' state
@@ -842,20 +1142,28 @@ the central builds effects (a dongle builds none: the table's first) and
 keeps `CONFIG_LANTERN_EFFECT_COLOUR` as read on the central, so a dongle's
 conf sets it to the halves' value (it cannot read theirs). Both store the
 pick as the host's line does, on the central and every half, and a stored
-pick outlives a boot; `&intro 1 0` picks the bands and `&intro 2 0` the star
+pick wins over the conf's lines from then on ([The palette](#the-palette) says
+how to clear it); `&intro 1 0` picks the bands and `&intro 2 0` the star
 waves for the next boot light the same way (the node
 `lantern,behavior-intro`, named `intro`), and `&tempo 1 0` turns the tempo
 on and `&tempo 2 0` off (the node `lantern,behavior-tempo`, named `tempo`).
-The bindings compile in this repository's check
-build ([config/pick_keys.dtsi](config/pick_keys.dtsi)) and are unverified on
-hardware: the one consumer's keymap binds none, its host picks (The one
-consumer, below).
+This repository's check build compiles the bindings:
+[config/pick_keys.dtsi](config/pick_keys.dtsi).
 
 ## The host
 
 The host is whatever writes the lines of The palette and The picks on the
-central's port; `tools/lantern_port.py` writes one and prints the
-reply (standard library Python 3.9 or later, with termios: macOS and Linux).
+central's port; [tools/lantern_port.py](tools/lantern_port.py) writes one and
+prints the reply (standard library Python 3.9 or later, with termios: macOS and
+Linux). It is one file: clone this repository, or download it, at the commit
+your `config/west.yml` pins, so that it matches the firmware:
+
+```sh
+curl -O https://raw.githubusercontent.com/akira-toriyama/zmk-vfx-lantern/<commit sha>/tools/lantern_port.py
+```
+
+It does not run on Windows; there, type the same lines in a serial terminal at
+115200. In a clone:
 
 ```sh
 python3 tools/lantern_port.py ports                                # this machine's USB serial ports, each with its product string
@@ -924,9 +1232,10 @@ python3 tools/lantern_port.py --name Corne palette $(python3 ../zmk-vfx-beacon/t
 The GIF is the one the device shows. For an image built with a sprite
 (zmk-vfx-beacon's Actions route, or its `./scripts/build.sh --sprite`) it is the
 GIF the image was built from, which zmk-vfx-beacon's `python3
-tools/sprite_fetch.py --number <n> --out <dir>` fetches as `<dir>/sprite.gif`
-(with the run's inputs as its flags where they were not the defaults); the
-image embeds the front view alone, so that GIF's colours are the screen's.
+tools/sprite_fetch.py --number <n> --lang en --out <dir>` fetches as
+`<dir>/sprite.gif` (with the run's inputs as its flags where they were not the
+defaults); the image embeds the front view alone, so that GIF's colours are the
+screen's.
 For a device whose sprite the sprite sender swaps, `sprite-sender colours
 --config <sender.json>` prints the same line for the GIF it sent last, its
 back view counted (zmk-vfx-beacon's README, The sprite sender). The colours are
@@ -943,10 +1252,8 @@ python3 ../zmk-vfx-beacon/tools/sprite_colours.py sprite.gif | awk '{ for (i = 1
 ```
 
 A slot left 0 shows slot 0's colour, so five colours give slot 5 slot 0's;
-and a host's palette, once one arrives, replaces them for good: nothing but
-a settings reset clears it. This is the one route for a keyboard whose
-central has no host on its port; the conf's colours are read from the
-sources and the check build, not tried on a keyboard.
+and a palette from a host wins over them ([The palette](#the-palette)). This is
+the one route for a keyboard whose central has no host on its port.
 
 ### Every morning
 
@@ -1011,37 +1318,23 @@ half on the module's defaults, the right half a whole consumer's half,
 every effect and both intros over the no picture, with the tempo and the
 wake: [config/imprint_right.conf](config/imprint_right.conf)) and its
 `imprint_dongle` shield, the split central with the port, and both halves of
-ZMK's Corne on the nice!nano ([config/corne.dtsi](config/corne.dtsi), both
-halves' overlays: no rail, no `slots`, no `coords`, the places from the
+ZMK's Corne on the nice!nano ([config/corne.dtsi](config/corne.dtsi), which each
+half's overlay includes: no rail, no `slots`, no `coords`, the places from the
 shield's physical layout; the left half the central with the port its board
 lacks, [config/corne_left.overlay](config/corne_left.overlay)), and ZMK's
 Reviung41 on the nice!nano, a keyboard that is not a split, with the port
 on the keyboard ([config/reviung41.overlay](config/reviung41.overlay)). A consumer's
-keymap and roles are its own, and the check builds' `positions` are the chain
-in key order, not a measurement. CI builds the same
-targets on every pull request and weekly against the moving branches,
+keymap and roles are its own, and no check build's `positions` is a
+measurement: each Corne half lists its own keys in key order, the two Imprint
+halves share one list. CI builds the same targets on every pull request and weekly against the moving branches,
 failing one where a line of its conf does not take (Kconfig only warns), and
 runs the host tool's tests, `python3 -m unittest discover tools`, on Linux
 and macOS (a pseudo-terminal stands for the port). Every
 push to `main` refreshes one rolling draft release of the notes, with nothing
 attached; publishing the draft by hand creates the tag.
 
-Log lines (a `--logging` image, through any serial reader at 115200): `start:
-usb powered, boot light on` (or `none`), `lit: boot light 10000 ms` (the
-picked intro's length), `lit: usb powered`, `boot light: usb powered` when
-power arrives, `dark: on battery`, `dark: idle`, the wake's `other half: in
-use` at the first relayed press after boot or after an `other half: idle`,
-which comes the idle timeout after the last one (a `lit: usb powered` right
-after the first is a half woken), and the countdown's `stage N` at every
-move; the palette's: `slots 0-1 RRGGBB RRGGBB stored` (or
-`unchanged`) on every device, and on the central `N colour(s) from <port>`
-and `resent to half N`; the picks': `effect: 0000000X rrggbb stored` (or
-`unchanged`) on every device, and
-on the central `effect: pick 0000000X rrggbb from <port>` and `effect: resent
-to half N` (the intro's and the tempo's without the colour: `intro: 0000000X
-stored`, `intro: pick 0000000X from <port>`, `intro: resent to half N`, and
-the same with `tempo:`); the picture logs only a frame the strip refused
-(`frame not written`).
+A `--logging` image writes the log lines of Nothing lights, above, to any serial
+reader at 115200.
 
 ## The one consumer
 
