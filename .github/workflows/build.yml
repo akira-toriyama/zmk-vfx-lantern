@@ -4,7 +4,7 @@ name: Build
 # (.github/workflows/zmk-build.yml). The caller job is named `build` so the
 # status check reads `build / Build (<board>, <shield>)`, the names the main
 # ruleset's required checks use; every target of build.yaml belongs among
-# them, a new one too. The canon job, which is not among them, builds the
+# them, a new one too. The consumer job, which is not among them, builds the
 # Imprint Dongle's image in canon's tree.
 
 on:
@@ -41,14 +41,14 @@ jobs:
   # Never a required check: a change that canon has to follow is red here until
   # canon's main has its half. For the same reason a pull request's and the
   # manual run's only: a red run on main or of the week means something else.
-  canon:
+  consumer:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The toolchain image of zmk-build.yml, and of canon's own build.
     container:
       image: zmkfirmware/zmk-build-arm:stable
-    name: Build (canon's imprint_dongle)
+    name: Build (akira-toriyama/canon, imprint_dongle)
     defaults:
       run:
         shell: bash
