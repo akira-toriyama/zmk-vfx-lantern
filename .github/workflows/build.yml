@@ -4,7 +4,8 @@ name: Build
 # (.github/workflows/zmk-build.yml). The caller job is named `build` so the
 # status check reads `build / Build (<board>, <shield>)`, the names the main
 # ruleset's required checks use; every target of build.yaml belongs among
-# them, a new one too.
+# them, a new one too. The consumer job, which is not among them, builds the
+# Imprint Dongle's image in canon's tree.
 
 on:
   # Pull requests build once (pull_request); main builds once per push. The
@@ -29,3 +30,105 @@ permissions:
 jobs:
   build:
     uses: $/.github/workflows/zmk-build.yml
+
+  # canon's imprint_dongle at canon's main, with this checkout in place of the
+  # commit that canon pins: the dongle that carries the picks, the palette, the
+  # hits and the layer to the halves, with canon's keymap and its patches on
+  # ZMK, which the check build of the same name has not. canon moves its pin by
+  # hand, so without this job a change that does not fit canon shows on the day
+  # of the bump.
+  #
+  # Never a required check: a change that canon has to follow is red here until
+  # canon's main has its half. For the same reason a pull request's and the
+  # manual run's only: a red run on main or of the week means something else.
+  consumer:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The toolchain image of zmk-build.yml, and of canon's own build.
+    container:
+      image: zmkfirmware/zmk-build-arm:stable
+    name: Build (akira-toriyama/canon, imprint_dongle)
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request's merge commit and both its parents, which
+          # build-scope.sh compares.
+          fetch-depth: 2
+          # Build-only: west and the build write locally, never push.
+          persist-credentials: false
+
+      # The rule of zmk-build.yml's matrix job, asked here a second time: to
+      # take that job's answer, this job would wait for every build job
+      # (`needs`). safe.directory: the checkout belongs to the runner's user and
+      # the container runs as another, so git refuses the repository and the
+      # script would answer `true` every time.
+      - id: scope
+        name: Decide whether to build
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory '*'
+          ./scripts/build-scope.sh
+
+      - name: Nothing to build
+        if: steps.scope.outputs.build == 'false'
+        run: echo "The pull request changes no file that the build reads (scripts/build-scope.sh), so this job builds nothing."
+
+      # canon's checkout is its west topdir. It goes where zmk-build.yml has its
+      # own, because the paths are part of what the cache is found by.
+      - name: Clone canon @ main, and ZMK @ main
+        id: zmk
+        if: steps.scope.outputs.build != 'false'
+        run: |
+          set -euo pipefail
+          ws="$RUNNER_TEMP/ws"
+          git clone --quiet --depth 1 https://github.com/akira-toriyama/canon "$ws"
+          git clone --quiet --filter=tree:0 https://github.com/zmkfirmware/zmk "$ws/zmk"
+          echo "WS=$ws" >> "$GITHUB_ENV"
+          echo "manifest=$(sha256sum "$ws/zmk/app/west.yml" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # The cache that zmk-build.yml saves on main.
+      - name: Restore Zephyr and the modules
+        id: cache
+        if: steps.scope.outputs.build != 'false'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.WS }}/zephyr
+            ${{ env.WS }}/modules
+            ${{ env.WS }}/optional
+          key: zmk-build-west-${{ steps.zmk.outputs.manifest }}
+          restore-keys: zmk-build-west-
+
+      # The cache lacks what canon's manifest adds, which the update brings.
+      - name: West init + update, and canon's patches
+        if: steps.scope.outputs.build != 'false'
+        env:
+          RESTORED: ${{ steps.cache.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          cd "$WS"
+          # As in zmk-build.yml: a restore that fails midway only warns.
+          if [ -z "$RESTORED" ]; then rm -rf zephyr modules optional; fi
+          scripts/zmk-west.sh update --fetch=smart --fetch-opt=--filter=tree:0
+          scripts/zmk-west.sh patch
+          echo "This job builds canon $(git rev-parse HEAD) and ZMK $(git -C zmk rev-parse HEAD) with zmk-vfx-lantern $(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # What canon's `build-zmk.sh imprint_dongle --module <this checkout>` runs:
+      # Zephyr keys a module by the name in zephyr/module.yml, and an extra
+      # module takes the place of the west project of that name.
+      - name: Build firmware
+        if: steps.scope.outputs.build != 'false'
+        run: |
+          set -euo pipefail
+          cd "$WS"
+          board="$(scripts/zmk-west.sh pairs | awk -F '\t' '$2 == "imprint_dongle" { print $1 }')"
+          scripts/zmk-west.sh build "$board" imprint_dongle -lantern -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE"
+          sha256sum build/imprint_dongle-lantern/zephyr/zmk.uf2
