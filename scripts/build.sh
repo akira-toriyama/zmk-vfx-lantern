@@ -396,7 +396,8 @@ echo
 echo "images:"
 for row in "${TARGETS[@]}"; do
   name="${row##*	}$SUFFIX"
-  sha="$(shasum -a 256 "$REPO/firmware/$name.uf2" | cut -c1-12)"
+  # shasum comes with a full perl, which a Linux may lack.
+  sha="$({ shasum -a 256 2>/dev/null || sha256sum; } <"$REPO/firmware/$name.uf2" | cut -c1-12)"
   mem="$(awk '
     $1 == "FLASH:" { f = "FLASH " $2 " " $3 " / " $4 " " $5 " " $6 }
     $1 == "RAM:"   { r = "RAM " $2 " " $3 " / " $4 " " $5 " " $6 }
