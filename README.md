@@ -1254,13 +1254,13 @@ Dongle plays, once or every morning:
 ./scripts/build.sh corne_left   # one
 ./scripts/build.sh --logging    # with USB logging; the module's lines are INFO
 ./scripts/build.sh --help       # every option
-./scripts/harness/run.sh        # src/ compiled for the Mac, its frames and messages checked
+./scripts/harness/run.sh        # src/ compiled for this machine, its frames and messages checked
 ```
 
 `build.sh` needs Docker and rsync, on macOS or Linux. It keeps a west workspace
 under `~/.cache/zmk-vfx-lantern`, which one run at a time uses, and puts the
-images in `firmware/`. The harness needs clang on macOS and no Docker; a change
-under `src/` has to pass it.
+images in `firmware/`. The harness needs clang, on macOS or Linux, and no
+Docker; a change under `src/` has to pass it.
 
 The images are build checks, not a keyboard's firmware: both halves of the
 Cyboard Imprint (Cyboard's stock config plus the consumer-side lines of

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# The host harness: the module's real sources compiled with clang for the
-# Mac over stubbed Zephyr and ZMK, under AddressSanitizer and
-# UndefinedBehaviorSanitizer, each program checking what it draws or sends and
-# ending in a summary line ("fails 0", "0 failure(s)"). The stubs: stubs.h for
-# the engine, central/cstub_central.h for src/layer.c and link/lstub_link.h for
-# the hit, the relay and the latency, both over stubs_split.h, port/pstub_port.h
-# for the palette, the picks and the port, and policy.c's own; what they all
-# share is zephyr_util.h, and stubinc/ holds empty stand-ins for the headers
-# the sources name. CI runs every step but equiv
+# The host harness: the module's real sources compiled with clang for this
+# machine, macOS or Linux, over stubbed Zephyr and ZMK, under AddressSanitizer
+# and UndefinedBehaviorSanitizer, each program checking what it draws or sends
+# and ending in a summary line ("fails 0", "0 failure(s)"). The stubs: stubs.h
+# for the engine, central/cstub_central.h for src/layer.c and link/lstub_link.h
+# for the hit, the relay and the latency, both over stubs_split.h,
+# port/pstub_port.h for the palette, the picks and the port, and policy.c's own;
+# what they all share is zephyr_util.h, and stubinc/ holds empty stand-ins for
+# the headers the sources name. CI runs every step but equiv
 # (.github/workflows/harness.yml); CLAUDE.md says when to run it by hand.
 #
 #   ./scripts/harness/run.sh                # every step below but equiv
@@ -108,7 +108,9 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO="$(cd "$HERE/../.." && pwd -P)"
 SRC="$REPO/src"
-OUT="${LANTERN_HARNESS_OUT:-$HOME/.cache/zmk-vfx-lantern/harness/$(basename "$REPO")-$(printf '%s' "$REPO" | shasum | cut -c1-8)}"
+# shasum comes with a full perl, which a Linux may lack; sha1sum gives the same hash.
+OUT="${LANTERN_HARNESS_OUT:-$HOME/.cache/zmk-vfx-lantern/harness/$(basename "$REPO")-$(printf '%s' "$REPO" |
+  { shasum 2>/dev/null || sha1sum; } | cut -c1-8)}"
 CC="${CC:-clang}"
 CFLAGS=(-std=gnu11 -O1 -g -Wall -Wextra "-fsanitize=address,undefined" -fno-sanitize-recover=all)
 FAILED=()
@@ -602,12 +604,24 @@ if ! mkdir -p "$OUT" 2>/dev/null || ! exec 9>>"$OUT/.lock"; then
   exit 2
 fi
 # One run at a time on these outputs: two would overwrite each other's
-# programs and CSVs. lockf locks the descriptor, so the lock is held while
-# the run or any program it started is alive; 75 is EX_TEMPFAIL, held.
-lockf -s -t 0 9
+# programs and CSVs. The lock is on the descriptor, so it is held while the
+# run or any program it started is alive. macOS has lockf, Linux flock, each
+# with its own exit status for a lock that is held.
+if command -v lockf >/dev/null; then
+  held=75
+  lockf -s -t 0 9
+else
+  held=1
+  flock -n 9
+fi
 case $? in
   0) ;;
-  75) echo "run.sh: another run uses $OUT (pids $(lsof -t "$OUT/.lock" 2>/dev/null | tr '\n' ' '))" >&2; exit 2 ;;
+  "$held")
+    exec 9>&- # this run has the file open too, and lsof would list it
+    pids=$(lsof -t "$OUT/.lock" 2>/dev/null | tr '\n' ' ')
+    echo "run.sh: another run uses $OUT${pids:+ (pids ${pids% })}" >&2
+    exit 2
+    ;;
   *) echo "run.sh: cannot lock $OUT/.lock" >&2; exit 2 ;;
 esac
 
