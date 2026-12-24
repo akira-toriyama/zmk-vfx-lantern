@@ -36,14 +36,15 @@
 # nothing about whether they built. The run of the push that last changed them
 # says that, and no later push cancels it: build.yml has no concurrency group.
 #
-# The list holds only what no step of the build job reads. Measured on
+# The list holds only what no step of those jobs reads. Measured on
 # 2026-12-24 (t-g55r, run 51544116381): with the 102 of 194 tracked files that
 # `unread` passes deleted after the checkout, each of the six images had the
 # sha256 it has with them in place, at the same commits of ZMK, Zephyr and
-# zmk-keyboards and the same digest of the Docker image. A new entry takes
-# the same measurement: on a throwaway branch, put
+# zmk-keyboards and the same digest of the Docker image. The consumer job's
+# image had too (runs 51599079329 and 51599306559). A new entry takes the same
+# measurement: on a throwaway branch, put
 #   git ls-files -z | scripts/build-scope.sh unread | xargs -0 rm -f --
-# after the build job's checkout, build with and without that step through
+# after the checkout of each job, build with and without that step through
 # workflow_dispatch, and compare the images' sha256.
 set -uo pipefail
 
