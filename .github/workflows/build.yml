@@ -11,7 +11,8 @@ on:
   # push arm is limited to main so a PR branch is not built twice. A pull
   # request to main or a push to main that changes no file the build reads
   # runs the jobs without building (scripts/build-scope.sh); the manual and
-  # the weekly run always build.
+  # the weekly run always build. No concurrency group: a push that skips does
+  # not ask how the run before it ended, so a push that builds must keep its run.
   push:
     branches: [main]
   pull_request:

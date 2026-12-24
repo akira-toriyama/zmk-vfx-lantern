@@ -33,7 +33,8 @@
 # built.
 #
 # A push that skips says that the images are those of the commit before it, and
-# nothing about whether that commit built.
+# nothing about whether they built. The run of the push that last changed them
+# says that, and no later push cancels it: build.yml has no concurrency group.
 #
 # The list holds only what no step of the build job reads. Measured on
 # 2026-12-24 (t-g55r, run 51544116381): with the 102 of 194 tracked files that
