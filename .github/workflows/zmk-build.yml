@@ -77,6 +77,16 @@ jobs:
           west update --fetch-opt=--filter=tree:0
           west zephyr-export
 
+      - name: "Measure: the workspace"
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ws"
+          echo "ZMK $(git -C zmk rev-parse HEAD)"
+          echo "zephyr describe $(git -C zephyr describe --abbrev=12 --always)"
+          # shellcheck disable=SC2016
+          west forall -c 'echo "PROJ $WEST_PROJECT_NAME want=$WEST_PROJECT_REVISION head=$(git rev-parse HEAD) changed=$(git status --porcelain -uno | wc -l) untracked=$(git status --porcelain | grep -c "^??" || true)"' | grep '^PROJ' || true
+          du -sm zephyr modules optional zmk zmk-keyboards | sed 's/^/DU /'
+
       - name: Build firmware
         env:
           BOARD: ${{ matrix.board }}
@@ -102,3 +112,8 @@ jobs:
             echo "::error::the image is not the one scripts/expect/$SHIELD.txt describes (above)"
             exit 1
           }
+
+      - name: "Measure: the image"
+        env:
+          SHIELD: ${{ matrix.shield }}
+        run: echo "IMAGE $SHIELD $(sha256sum < "$RUNNER_TEMP/ws/build/zephyr/zmk.uf2")"
