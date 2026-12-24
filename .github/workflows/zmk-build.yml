@@ -65,7 +65,10 @@ jobs:
           # Build-only: west and the build write locally, never push.
           persist-credentials: false
 
-      - name: West init + update (ZMK @ main)
+      # ZMK first and alone: its manifest names Zephyr and the modules, and so
+      # the cache.
+      - name: West init, and ZMK @ main
+        id: zmk
         run: |
           set -euo pipefail
           git config --global --add safe.directory '*'
@@ -74,8 +77,46 @@ jobs:
           cp -R config "$ws/config"
           cd "$ws"
           west init -l config
-          west update --fetch-opt=--filter=tree:0
+          git clone --quiet --filter=tree:0 https://github.com/zmkfirmware/zmk zmk
+          # Not runner.temp in the paths below: it is the host's path in a
+          # container job.
+          echo "WS=$ws" >> "$GITHUB_ENV"
+          echo "manifest=$(sha256sum zmk/app/west.yml | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # For speed alone: west update brings any older workspace, or none, to the
+      # manifest's commits.
+      - name: Restore Zephyr and the modules
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: &cached |
+            ${{ env.WS }}/zephyr
+            ${{ env.WS }}/modules
+            ${{ env.WS }}/optional
+          key: &key zmk-build-west-${{ steps.zmk.outputs.manifest }}
+          restore-keys: zmk-build-west-
+
+      - name: West update
+        env:
+          RESTORED: ${{ steps.cache.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          cd "$WS"
+          # A restore that fails midway only warns, and west does not put back
+          # the files missing from a project already at its commit.
+          if [ -z "$RESTORED" ]; then rm -rf zephyr modules optional; fi
+          # smart: no fetch for a commit that the cache already has.
+          west update --fetch=smart --fetch-opt=--filter=tree:0
           west zephyr-export
+
+      # Before the build can touch the tree. From main alone: every pull request
+      # can restore main's cache, and no other run that of a pull request.
+      - name: Save Zephyr and the modules
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: *cached
+          key: *key
 
       - name: Build firmware
         env:
@@ -83,10 +124,10 @@ jobs:
           SHIELD: ${{ matrix.shield }}
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/ws"
+          cd "$WS"
           west build -p -s zmk/app -b "$BOARD" -- \
             -DSHIELD="$SHIELD" \
-            -DZMK_CONFIG="$RUNNER_TEMP/ws/config" \
+            -DZMK_CONFIG="$WS/config" \
             -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" 2>&1 | tee build.log
           "$GITHUB_WORKSPACE/scripts/check-conf-taken.sh" build.log config/*.conf || {
             echo "::error::a line of config/ did not take, or a file is unreadable (above)"
@@ -98,7 +139,7 @@ jobs:
           SHIELD: ${{ matrix.shield }}
         run: |
           set -euo pipefail
-          "$GITHUB_WORKSPACE/scripts/check-expect.sh" "$SHIELD" "$RUNNER_TEMP/ws/build" || {
+          "$GITHUB_WORKSPACE/scripts/check-expect.sh" "$SHIELD" "$WS/build" || {
             echo "::error::the image is not the one scripts/expect/$SHIELD.txt describes (above)"
             exit 1
           }
