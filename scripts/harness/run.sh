@@ -617,6 +617,7 @@ fi
 case $? in
   0) ;;
   "$held")
+    exec 9>&- # this run has the file open too, and lsof would list it
     pids=$(lsof -t "$OUT/.lock" 2>/dev/null | tr '\n' ' ')
     echo "run.sh: another run uses $OUT${pids:+ (pids ${pids% })}" >&2
     exit 2

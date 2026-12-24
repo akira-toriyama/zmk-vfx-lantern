@@ -4,7 +4,7 @@ name: Harness
 # check that runs what src/ draws and sends; the build checks compile it. On
 # the Ubuntu runner, not the macOS one: GitHub runs a few macOS jobs at a time
 # for the whole account, and a run waited there for many times its own length.
-# A warning only Apple's clang gives shows in a run on a Mac alone. One job,
+# A warning only Apple's clang gives shows only in a run on a Mac. One job,
 # not one a step: all the steps together take under a minute. Not among the
 # main ruleset's required checks: a pull request outside these paths starts no
 # run, and a required check that never reports blocks the merge.
