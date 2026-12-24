@@ -93,8 +93,8 @@ jobs:
             ${{ env.WS }}/zephyr
             ${{ env.WS }}/modules
             ${{ env.WS }}/optional
-          key: &key zmk-build-west-${{ steps.zmk.outputs.manifest }}
-          restore-keys: zmk-build-west-
+          key: &key stale1-west-${{ steps.zmk.outputs.manifest }}
+          restore-keys: stale1-west-
 
       - name: West update
         env:
@@ -159,55 +159,4 @@ jobs:
           SHIELD: ${{ matrix.shield }}
         run: echo "IMAGE $SHIELD $(sha256sum < "$RUNNER_TEMP/ws/build/zephyr/zmk.uf2")"
 
-  seed:
-    runs-on: ubuntu-latest
-    container:
-      image: zmkfirmware/zmk-build-arm:stable
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - seed: stale1
-            zmk: abb64ba316c29caddc49727ca2cac2f0ed5970c7
-          - seed: stale2
-            zmk: main
-            zephyr: 58a5874a446ace2893a196848282d271a551e512
-    name: Seed ${{ matrix.seed }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - id: zmk
-        env:
-          ZMK: ${{ matrix.zmk }}
-          ZEPHYR: ${{ matrix.zephyr }}
-        run: |
-          set -euo pipefail
-          git config --global --add safe.directory '*'
-          ws="$RUNNER_TEMP/ws"
-          mkdir -p "$ws"
-          cp -R config "$ws/config"
-          sed -i "s/^      revision: main$/      revision: $ZMK/" "$ws/config/west.yml"
-          grep -n revision "$ws/config/west.yml"
-          cd "$ws"
-          west init -l config
-          west update --fetch-opt=--filter=tree:0
-          if [ -n "$ZEPHYR" ]; then
-            git -C zephyr fetch --depth 1 --filter=tree:0 https://github.com/zmkfirmware/zephyr "$ZEPHYR"
-            git -C zephyr checkout -q --detach "$ZEPHYR"
-            git -C zephyr update-ref refs/heads/manifest-rev "$ZEPHYR"
-          fi
-          # shellcheck disable=SC2016
-          west forall -c 'echo "SEED $WEST_PROJECT_NAME head=$(git rev-parse HEAD)"' | grep '^SEED' || true
-          echo "WS=$ws" >> "$GITHUB_ENV"
-          echo "manifest=$(sha256sum zmk/app/west.yml | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/save@v6
-        with:
-          path: |
-            ${{ env.WS }}/zephyr
-            ${{ env.WS }}/modules
-            ${{ env.WS }}/optional
-          key: ${{ matrix.seed }}-west-${{ steps.zmk.outputs.manifest }}
+# stale1
