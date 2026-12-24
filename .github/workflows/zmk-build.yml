@@ -54,7 +54,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.matrix.outputs.include) }}
+        include:
+          - board: nice_nano/nrf52840/zmk
+            shield: corne_left
     name: Build (${{ matrix.board }}, ${{ matrix.shield }})
     defaults:
       run:
@@ -83,6 +85,14 @@ jobs:
           echo "WS=$ws" >> "$GITHUB_ENV"
           echo "manifest=$(sha256sum zmk/app/west.yml | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
+      - name: "Measure: break the restore"
+        run: |
+          mkdir "$RUNNER_TEMP/shim"
+          printf '#!/bin/sh\n%s "$@"\nrm -rf "%s"/zephyr/kernel "%s"/modules/hal/nordic/.git/objects\nexit 2\n' "$(command -v tar)" "$WS" "$WS" > "$RUNNER_TEMP/shim/tar"
+          chmod +x "$RUNNER_TEMP/shim/tar"
+          cat "$RUNNER_TEMP/shim/tar"
+          echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+
       # For speed alone: west update brings any older workspace, or none, to the
       # manifest's commits.
       - name: Restore Zephyr and the modules
@@ -95,6 +105,9 @@ jobs:
             ${{ env.WS }}/optional
           key: &key zmk-build-west-${{ steps.zmk.outputs.manifest }}
           restore-keys: zmk-build-west-
+
+      - name: "Measure: what the restore left"
+        run: ls "$WS" "$WS/zephyr"; rm "$RUNNER_TEMP/shim/tar"
 
       - name: West update
         env:
@@ -159,4 +172,4 @@ jobs:
           SHIELD: ${{ matrix.shield }}
         run: echo "IMAGE $SHIELD $(sha256sum < "$RUNNER_TEMP/ws/build/zephyr/zmk.uf2")"
 
-# hit
+# broken
