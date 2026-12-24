@@ -29,3 +29,4 @@ include:
     shield: corne_right
   - board: nice_nano/nrf52840/zmk
     shield: reviung41
+# Throwaway line: measures the build rule on a pull request.
