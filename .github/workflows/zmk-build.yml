@@ -93,8 +93,8 @@ jobs:
             ${{ env.WS }}/zephyr
             ${{ env.WS }}/modules
             ${{ env.WS }}/optional
-          key: &key stale1-west-${{ steps.zmk.outputs.manifest }}
-          restore-keys: stale1-west-
+          key: &key stale2-west-${{ steps.zmk.outputs.manifest }}
+          restore-keys: stale2-west-
 
       - name: West update
         env:
@@ -159,4 +159,4 @@ jobs:
           SHIELD: ${{ matrix.shield }}
         run: echo "IMAGE $SHIELD $(sha256sum < "$RUNNER_TEMP/ws/build/zephyr/zmk.uf2")"
 
-# stale1
+# stale2
