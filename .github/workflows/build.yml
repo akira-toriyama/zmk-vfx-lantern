@@ -8,7 +8,10 @@ name: Build
 
 on:
   # Pull requests build once (pull_request); main builds once per push. The
-  # push arm is limited to main so a PR branch is not built twice.
+  # push arm is limited to main so a PR branch is not built twice. A pull
+  # request to main or a push to main that changes no file the build reads
+  # runs the jobs without building (scripts/build-scope.sh); the manual and
+  # the weekly run always build.
   push:
     branches: [main]
   pull_request:
