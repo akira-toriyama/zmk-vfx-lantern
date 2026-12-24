@@ -1279,7 +1279,9 @@ roles are its own, and no check build's `positions` is a measurement: each Corne
 half lists its own keys in key order, the two Imprint halves share one list. CI
 builds the same targets on every pull request and weekly against the moving
 branches, failing one where a line of its conf does not take (Kconfig only
-warns). It runs the harness where a pull request changes `src/`, and the host
+warns). On a pull request, the summary of each build job says how the image
+compares with the base branch's: byte-identical, or the change in FLASH and RAM.
+CI runs the harness where a pull request changes `src/`, and the host
 tool's tests, `python3 -m unittest discover tools`, on Linux and macOS (a
 pseudo-terminal stands for the port). Every push to `main` refreshes one rolling
 draft release of the notes, with nothing attached; publishing the draft by hand

@@ -65,6 +65,7 @@ unread() {
     zephyr/* | CMakeLists.txt | Kconfig | src/* | dts/*) return 1 ;;
     scripts/build-targets.sh | scripts/check-conf-taken.sh) return 1 ;;
     scripts/check-expect.sh | scripts/expect/* | scripts/build-scope.sh) return 1 ;;
+    scripts/image_diff.py) return 1 ;;
     .github/workflows/build.yml | .github/workflows/zmk-build.yml) return 1 ;;
 
     # Documents.
