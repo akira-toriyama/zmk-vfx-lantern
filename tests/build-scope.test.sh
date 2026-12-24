@@ -54,7 +54,7 @@ for f in build.yaml config/west.yml config/imprint.conf config/imprint.overlay \
   zephyr/module.yml CMakeLists.txt Kconfig \
   src/keys.c src/effects/disc.c dts/bindings/lantern,keys.yaml \
   scripts/build-targets.sh scripts/check-conf-taken.sh scripts/check-expect.sh \
-  scripts/expect/imprint_left.txt scripts/build-scope.sh \
+  scripts/expect/imprint_left.txt scripts/image_diff.py scripts/build-scope.sh \
   scripts/build.sh scripts/harness/run.sh scripts/harness/policy.c \
   tools/lantern_port.py tools/test_lantern_port.py \
   .github/workflows/build.yml .github/workflows/zmk-build.yml \
@@ -160,6 +160,7 @@ pr "the rule's table test skips" false "$none" tests/build-scope.test.sh
 pr "build-targets.sh builds" true "scripts/build-targets.sh $reads" scripts/build-targets.sh
 pr "check-conf-taken.sh builds" true "scripts/check-conf-taken.sh $reads" scripts/check-conf-taken.sh
 pr "check-expect.sh builds" true "scripts/check-expect.sh $reads" scripts/check-expect.sh
+pr "image_diff.py builds" true "scripts/image_diff.py $reads" scripts/image_diff.py
 pr "an expectation builds" true "scripts/expect/imprint_left.txt $reads" scripts/expect/imprint_left.txt
 pr "a new target's expectation builds" true "scripts/expect/new.txt $reads" scripts/expect/new.txt
 pr "the local build skips" false "$none" scripts/build.sh
