@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # Decide whether a pull request or a push can change a check build's image, so
-# that the build jobs of .github/workflows/zmk-build.yml build only when it
-# can. Writes `build=true` or `build=false` to $GITHUB_OUTPUT, with the reason
-# in the log and the job summary.
+# that the build jobs of .github/workflows/zmk-build.yml and the canon job of
+# build.yml build only when it can. Writes `build=true` or `build=false` to
+# $GITHUB_OUTPUT, with the reason in the log and the job summary.
 #
 #   build-scope.sh              decide, from the environment:
 #                                 EVENT_NAME  github.event_name
