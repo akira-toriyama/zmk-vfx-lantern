@@ -27,6 +27,7 @@ CONFIG_LANTERN_TEMPO_PICK=y
 !CONFIG_LANTERN_DART
 !CONFIG_LANTERN_HEATMAP
 !CONFIG_LANTERN_PINWHEEL
+!CONFIG_LANTERN_BARS
 !CONFIG_LANTERN_LAYER_KEYS
 CONFIG_LANTERN_HIT=y
 CONFIG_LANTERN_LAYER=y
@@ -50,6 +51,7 @@ CONFIG_ZMK_SPLIT=y
 !obj dart.c.obj
 !obj heatmap.c.obj
 !obj pinwheel.c.obj
+!obj bars.c.obj
 !obj layer_keys.c.obj
 !obj on_usb_power.c.obj
 obj palette.c.obj

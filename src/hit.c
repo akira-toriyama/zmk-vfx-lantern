@@ -5,11 +5,11 @@
  *
  * The hit: a key press carried from the device that pressed it to the other
  * halves through the split central, so that an effect can spread from the other
- * half's key too (the crossing ring, the beams, the thin ring, the disc, the
- * water, the dart and the pinwheel, src/effects/), the tempo counts it
- * (src/hits.c) and the wake lights a half dark for idle at it (below). ZMK's halves know nothing of
- * each other's keys: a half sends its key positions to the central, where the
- * keymap runs, and nothing comes back to a half but what a behavior sends it.
+ * half's key too (src/effects/: the crossing ring, the beams and the rest that
+ * take a hit), the tempo counts it (src/hits.c) and the wake lights a half dark
+ * for idle at it (below). ZMK's halves know nothing of each other's keys: a half
+ * sends its key positions to the central, where the keymap runs, and nothing
+ * comes back to a half but what a behavior sends it.
  *
  * - One behavior, lantern,behavior-hit, the node named hit on every device of
  *   the split (the consumer's keymap or an overlay, as the palette's node):

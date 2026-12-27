@@ -31,6 +31,7 @@ CONFIG_LANTERN_WATER=y
 CONFIG_LANTERN_DART=y
 CONFIG_LANTERN_HEATMAP=y
 CONFIG_LANTERN_PINWHEEL=y
+CONFIG_LANTERN_BARS=y
 !CONFIG_LANTERN_LAYER_KEYS
 !CONFIG_LANTERN_HIT
 !CONFIG_LANTERN_LAYER
@@ -55,6 +56,7 @@ obj water.c.obj
 obj dart.c.obj
 obj heatmap.c.obj
 obj pinwheel.c.obj
+obj bars.c.obj
 !obj layer_keys.c.obj
 obj on_usb_power.c.obj
 obj palette.c.obj

@@ -55,6 +55,7 @@
     X(DART, 6, "dart", dart)                                                                       \
     X(HEATMAP, 10, "heatmap", heatmap)                                                             \
     X(PINWHEEL, 11, "pinwheel", pinwheel)                                                          \
+    X(BARS, 12, "bars", bars)                                                                      \
     X(LAYER_KEYS, 8, "layer-keys", layer_keys)
 
 /* Each effect's bit in a pick: LANTERN_EFFECT_THIN_RING and so on. */

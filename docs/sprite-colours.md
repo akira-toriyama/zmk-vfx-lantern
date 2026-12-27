@@ -74,7 +74,7 @@ colours=$("$sender" colours --config "$config")
 # shellcheck disable=SC2086
 port palette ${colours:?}
 # the effect of the day: the built ones in turn, by the day (UTC)
-set -- thin-ring disc stain cross-ring beams water dart heatmap pinwheel
+set -- thin-ring disc stain cross-ring beams water dart heatmap pinwheel bars
 shift $(( $(date +%s) / 86400 % $# ))
 port effect "$1"
 ```
