@@ -22,6 +22,7 @@ static const struct {
     {"water", LANTERN_EFFECT_WATER, WATER_MS},
     {"dart", LANTERN_EFFECT_DART, DART_MS},
     {"heatmap", LANTERN_EFFECT_HEATMAP, HEATMAP_MS},
+    {"pinwheel", LANTERN_EFFECT_PINWHEEL, PINWHEEL_MS},
 };
 
 /* A press from base: the frames through its life and at its end. The dye is

@@ -112,7 +112,7 @@ static void scenario(void) {
     REPLY("effect", "effect stain 00FF00");
     int before = fake_saves;
     REPLY("effect nosuch", "effect error: no such effect (the names: thin-ring disc stain "
-                           "cross-ring beams water dart heatmap layer-keys)");
+                           "cross-ring beams water dart heatmap pinwheel layer-keys)");
     REPLY("effect 2060FF", "effect error: a colour alone picks no effect: name one");
     REPLY("intro nosuch", "intro error: no such intro (the names: bands star-waves)");
     REPLY("tempo nosuch", "tempo error: no such state (on or off)");
@@ -141,8 +141,10 @@ static void scenario(void) {
     CHECK(effect_is(LANTERN_EFFECT_HEATMAP, 0),
           "&effect_next: the dart to the heatmap, past the layer keys, which are not built");
     fake_press("effect_next", 0, 0);
+    CHECK(effect_is(LANTERN_EFFECT_PINWHEEL, 0), "&effect_next: the heatmap to the pinwheel");
+    fake_press("effect_next", 0, 0);
     CHECK(effect_is(LANTERN_EFFECT_THIN_RING, 0),
-          "&effect_next: the heatmap round to the thin ring");
+          "&effect_next: the pinwheel round to the thin ring");
     fake_press("effect", LANTERN_EFFECT_DART, 0xFF0000);
     CHECK(effect_is(LANTERN_EFFECT_DART, 0xFF0000), "&effect: the dart in red");
     REPLY("effect", "effect dart FF0000");

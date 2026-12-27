@@ -451,8 +451,8 @@ config LANTERN_EFFECTS
       each lives its design's time after a press, or on a larger board the
       time its shape needs to cross it, measured from the keys' places,
       the lantern,keys node's coords or the physical layout's; the beams
-      keep the design's fade, the heatmap its cooling) and the pick of
-      which of them draw (LANTERN_EFFECT,
+      keep the design's fade, the heatmap its cooling, the pinwheel its
+      turn) and the pick of which of them draw (LANTERN_EFFECT,
       the choice LANTERN_EFFECT_DEFAULT). Each effect selects it; nothing
       to set.
 
@@ -547,6 +547,10 @@ config LANTERN_EFFECT_DEFAULT_HEATMAP
     bool "The heatmap"
     depends on LANTERN_HEATMAP
 
+config LANTERN_EFFECT_DEFAULT_PINWHEEL
+    bool "The pinwheel"
+    depends on LANTERN_PINWHEEL
+
 config LANTERN_EFFECT_DEFAULT_LAYER_KEYS
     bool "The layer keys"
     depends on LANTERN_LAYER_KEYS
@@ -566,8 +570,9 @@ config LANTERN_EFFECT_COLOUR
       from the palette: the thin ring and the stain the next colour a press,
       the disc all of them in turn, the crossing ring and the beams the
       pressed key's band, the water and the dart the first to the last,
-      the heatmap the last colour cold to the first hot, the layer keys the
-      slot of the layer's colour. A
+      the heatmap the last colour cold to the first hot, the pinwheel the
+      first to the right of the key to the last to its left, the layer keys
+      the slot of the layer's colour. A
       pick from the host or a key carries its own colour (0 for the
       palette's) and this is not read again, except by LANTERN_EFFECT_NEXT's
       first press with no pick stored, which keeps it: on a split central
@@ -604,8 +609,8 @@ config LANTERN_TEMPO
     depends on LANTERN_EFFECTS
     help
       The tempo (src/hits.c): the thin ring, the disc, the stain's ring, the
-      crossing ring, the beams and the dart run faster the faster you type,
-      up to twice their speed at eight presses a second over the last two
+      crossing ring, the beams, the dart and the pinwheel run faster the
+      faster you type, up to twice their speed at eight presses a second over the last two
       seconds, counting both halves' presses where the hit carries them
       (LANTERN_HIT), eased with a time constant of about a quarter second so
       that no ring changes speed by a step; the water, the heatmap and the
@@ -854,6 +859,29 @@ config LANTERN_HEATMAP
       Needs the keys' places, as the thin ring does. Default n, as the thin
       ring.
 
+config LANTERN_PINWHEEL
+    bool "Build the pinwheel: round each pressed key, two opposite arms turning once, in a wheel of the palette's colours"
+    depends on LANTERN_KEYS
+    select LANTERN_EFFECTS
+    select LANTERN_GEOMETRY
+    help
+      The effect pinwheel (src/effect.h), built into the image and drawn
+      when the pick names it (LANTERN_EFFECT, LANTERN_EFFECT_DEFAULT): while
+      the key LEDs are lit, two opposite arms start along each pressed key's
+      row and turn once round the key in a second, fading out as they turn,
+      clockwise round a key left of the board's middle, the other way round
+      one right of it. An arm is full on its line and gone an eighth of a
+      turn from it, and four and a half key units long, fading over the last
+      one and a half. Its colour is the way from the pressed key: the
+      palette's first colour to the right, the last to the left and the
+      others between, above and below alike, so the arms uncover a wheel of
+      the colours and both halves draw one press in the same ones, at full
+      brightness within the frame's cap. Where the hit node exists
+      (LANTERN_HIT), the arms of a key within their length of the other half
+      turn over that half's keys too, as a thumb's do. A key under the arms
+      of two presses shows the stronger one's colour. Needs the keys' places,
+      as the thin ring does. Default n, as the thin ring.
+
 config LANTERN_LAYER_KEYS
     bool "Build the layer keys: while a layer is held, the keys it binds light in its colour"
     depends on LANTERN_KEYS
@@ -894,11 +922,12 @@ config LANTERN_HIT
       hit on every device (src/hit.c, the binding), param1 the key position.
       A half notes a relayed press as a hit for its effects while its LEDs
       are lit, as one of its own keys: the crossing ring draws it from the
-      other half's key, the beams, the thin ring, the disc, the water and
-      the dart do too, in their own colours (the beams' row comes in across
-      the split, the disc then lives long enough to cross the board, the
-      water's waves come in low, from a thumb higher, the dart's bar on its
-      way; the heatmap warms nothing from it), the
+      other half's key, the beams, the thin ring, the disc, the water, the
+      dart and the pinwheel do too, in their own colours (the beams' row
+      comes in across the split, the disc then lives long enough to cross the
+      board, the water's waves come in low, from a thumb higher, the dart's
+      bar on its way, the pinwheel's arms from a key near the split; the
+      heatmap warms nothing from it), the
       stain dyes with it, and it counts in the press count the thin ring's
       colours follow, whichever of them the pick draws, and in the tempo's
       count (LANTERN_TEMPO); its countdown's clock ignores it, and a half

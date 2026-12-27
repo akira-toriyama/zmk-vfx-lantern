@@ -40,10 +40,11 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     - no picture: effect の下で、どのキーも黒い。boot light は変わらず intro になる
       （`CONFIG_LANTERN_NO_PICTURE`）。
   - effect: 打鍵の後に picture を動かす thin ring、disc、stain、crossing ring、beams、water、dart、
-    heatmap と、押さえている layer に従う layer keys。
+    heatmap、pinwheel と、押さえている layer に従う layer keys。
     - symbol は `CONFIG_LANTERN_THIN_RING`、`CONFIG_LANTERN_DISC`、`CONFIG_LANTERN_STAIN`、
       `CONFIG_LANTERN_CROSS_RING`、`CONFIG_LANTERN_BEAMS`、`CONFIG_LANTERN_WATER`、
-      `CONFIG_LANTERN_DART`、`CONFIG_LANTERN_HEATMAP`、`CONFIG_LANTERN_LAYER_KEYS`。
+      `CONFIG_LANTERN_DART`、`CONFIG_LANTERN_HEATMAP`、`CONFIG_LANTERN_PINWHEEL`、
+      `CONFIG_LANTERN_LAYER_KEYS`。
       どれも consumer の conf が image に入れるもので、既定は off。
     - src/effects/ の下に effect ごとに 1 ファイルあり、src/keys.c の engine の上で動く。
       描く元になる打鍵は [src/hits.c](src/hits.c) から、表と node の `coords` は src/frame.h と
@@ -74,8 +75,8 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     で、boot をまたいで残る。pick が無ければ、Kconfig の choice `LANTERN_INTRO_DEFAULT` に従う
     （`CONFIG_LANTERN_INTRO`。[src/intro.c](src/intro.c)、binding は `lantern,behavior-intro`。
     canon t-qvgv）。
-  - tempo: 打鍵からの時間とともに広がる effect を、直近 2 秒の打鍵が毎秒 8 回になるところで最大の
-    2 倍まで速める。water だけは、広がるが速めない（理由は [src/effects/water.c](src/effects/water.c)）。
+  - tempo: 打鍵からの時間とともに広がる effect と、回る pinwheel を、直近 2 秒の打鍵が毎秒 8 回に
+    なるところで最大の 2 倍まで速める。water だけは、広がるが速めない（理由は [src/effects/water.c](src/effects/water.c)）。
     動かすかどうかの pick は、host かキー（`&tempo <mask> 0`）が選ぶ。
     symbol は `CONFIG_LANTERN_TEMPO`、`CONFIG_LANTERN_TEMPO_PICK`、`CONFIG_LANTERN_TEMPO_DEFAULT`
     （数えるのは src/hits.c、pick は [src/tempo.c](src/tempo.c)、binding は `lantern,behavior-tempo`。
@@ -599,7 +600,7 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     `src/hits.c` の ring は compare-and-set で進むので、ZMK の cooperative な thread ならどれが
     記録してもよい（`keys.h` は、hit を呼び出し元の 1 つに挙げている）。その打鍵で countdown の時計を
     動かすことは決して無い。
-  - hit を build すると、beams、thin ring、disc、water、dart は、もう一方の half の打鍵も描く。
+  - hit を build すると、beams、thin ring、disc、water、dart、pinwheel は、もう一方の half の打鍵も描く。
     disc の寿命は、half ではなく盤面全体に届く長さになる（`disc_life()`）。
 - **palette の変更は、central でも、すべて behavior を通る**: port は parse と返事だけをし
   （`lantern_palette_send()`。渡されなかった slot は消す）、central は、half が動かすのと同じ handler で
@@ -695,9 +696,9 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
 - **新しい effect の手順は `src/effect.h` の header に、その項目の契約は `src/frame.h` の
   header にある**: 行の bit と名前は決して変えず、effect のために `src/keys.c` を変えることも決して
   無い。新しい effect は、README の effect の表（`#the-effects-table`）にも自分の行を足す。
-  README で effect の名前と mask を並べているのは、この表だけである。beams と heatmap は、
+  README で effect の名前と mask を並べているのは、この表だけである。beams、heatmap、pinwheel は、
   寿命に盤面の項が無い: beams が消えるまでの時間は half の間の隙間に合わせてあり、
-  heatmap の寿命は、最も熱いキーが冷めるまでである。
+  heatmap の寿命は最も熱いキーが冷めるまで、pinwheel の寿命は羽根が 1 回転するまでである。
 - **新しい intro の手順は `src/intro.h` の header に、その項目の契約は `src/frame.h` の header にある**:
   intro のために `src/keys.c` も `src/on_usb_power.c` も変えない。intro を 1 つも build しなければ
   （`CONFIG_LANTERN_INTRO_BANDS=n` で、ほかも無い）、boot light は無い。
@@ -894,7 +895,8 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
   - 実機で動かしていないもの。README の Status もそう書いている: キーの binding の `&effect`、
     `&effect_next`、`&intro`、`&tempo`。System OFF での、soft off の後の rail（zmk-vfx-lantern#95。
     ZMK のソースから読み、harness の policy の step で確かめた。2026-12-24 のセッションでは外した）。
-    USB 越しの ZMK Studio がある central の port（build しただけ）。
+    USB 越しの ZMK Studio がある central の port（build しただけ）。pinwheel（harness と check build
+    だけ。2026-12-27）。
   - 手元にそのキーボードが無いもの（canon t-41g7、t-5tyw）:
     - rail の無いときの規則（rail の無い policy の step の build、Corne の check build）。
     - slot の既定と、physical layout から取る位置（harness の 10 キーのキーボード、
