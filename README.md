@@ -97,8 +97,9 @@ What it runs on:
      `nice_nano/nrf52840/zmk` for a nice!nano
      ([ZMK's Zephyr 4.1 post](https://zmk.dev/blog/2025/12/09/zephyr-4-1)).
      `main` has no `nice_nano_v2`. A plain `nice_nano`, as in the template's
-     example, fails too: ZMK's workflow stops it (`Missing ZMK Compat`), and with
-     the LED rail, below, the build already does, at a missing `/EXT_POWER`.
+     example, stops the build at what only the variant has (for this Corne
+     `undefined node label 'led_strip'`; with the LED rail, below, a missing
+     `/EXT_POWER`), and ZMK's workflow adds the error `Missing ZMK Compat`.
 
    The module's `revision` is a commit of this repository's `main` (a release
    tag names one as well; v0.1.0 predates the least on this page).
