@@ -33,8 +33,9 @@ of them run in tests on a computer, but not tried on a keyboard:
 
 - the least as it stands below: no LED rail, no `slots`, the keys' places from
   the physical layout;
-- the conf's colours (`CONFIG_LANTERN_COLOUR_0` to `_5`);
+- the LED rail on a nice!nano, and on any board the rail's drop at a soft off;
 - the keys that pick: `&effect`, `&effect_next`, `&intro` and `&tempo`;
+- the host's port beside ZMK Studio's;
 - a keyboard that is not a split.
 
 ZMK's Corne and Reviung41 are built here, not flashed. If you try the module on
@@ -82,13 +83,31 @@ What it runs on:
        path: config
    ```
 
-   The module needs ZMK `main` (Zephyr 4.1): it is built against `main` only,
-   and ZMK's config template pins the `v0.3` release (Zephyr 3.5), where it is
-   untried, so a config made from the template moves `defaults: revision:
-   v0.3` to `main` as above and calls ZMK's workflow at `main` too (Building
-   it with ZMK's CI, below). `revision` is a commit of this repository's
-   `main` (a release tag names one as well; v0.1.0 predates the least on this
-   page).
+   The module needs ZMK `main` (Zephyr 4.1): it is built against `main` only.
+   [ZMK's config template](https://github.com/zmkfirmware/unified-zmk-config-template)
+   pins the `v0.3` release (Zephyr 3.5), where the module is untried, so a
+   config made from the template takes three edits:
+
+   - `config/west.yml`: `revision: main` on the `zmk` project, as above, in
+     place of the template's `defaults:`, whose `revision: v0.3` holds for
+     every project that names none.
+   - `.github/workflows/build.yml`: ZMK's workflow at `main` too (Building it
+     with ZMK's CI, below).
+   - `build.yaml`: each board by its name on `main`, with its `zmk` variant:
+     `nice_nano/nrf52840/zmk` for a nice!nano
+     ([ZMK's Zephyr 4.1 post](https://zmk.dev/blog/2025/12/09/zephyr-4-1)).
+     `main` has no `nice_nano_v2`, and with `nice_nano` alone the LED rail,
+     below, stops the build at a missing `/EXT_POWER`.
+
+   The module's `revision` is a commit of this repository's `main` (a release
+   tag names one as well; v0.1.0 predates the least on this page).
+
+   ZMK `main` moves under a config, and a change there can break a build that
+   passed. Pin the ZMK commit of your last green run then: in the log of its
+   build job, the line `HEAD is now at …` under `=== updating zmk (zmk):` has
+   its short hash, and `https://github.com/zmkfirmware/zmk/commit/<short hash>`
+   shows the full one. The full hash goes in place of `main` on the `zmk`
+   project and in the workflow's `@main`.
 
 2. The strip, and the key under each LED. On a split the halves share the node
    and each has its own `positions`, so this takes three files. What both
@@ -299,10 +318,10 @@ If the keyboard has a QMK port with per-key RGB, take the list from there: the
 order, each with the matrix row and column of its key. Write the ZMK key position
 of each.
 
-Otherwise two images show which LED is under which key. The method is derived
-from the sources and has run in a test on a computer; it is not yet confirmed on
-a keyboard. It takes up to 36 LEDs a device, and no more LEDs than the keymap
-has keys. Measure each half of a split on its own, with its cable in.
+Otherwise two images show which LED is under which key. The method has run in a
+test on a computer and on one keyboard, where the six keys that were compared
+came out right. It takes up to 36 LEDs a device, and no more LEDs than the
+keymap has keys. Measure each half of a split on its own, with its cable in.
 
 1. Name the LEDs after their numbers: `positions` counts up from 0 in place of
    the key positions, on both halves alike. Give each number a colour with
@@ -335,9 +354,11 @@ has keys. Measure each half of a split on its own, with its cable in.
    CONFIG_LANTERN_COLOUR_4=0xFF00FF
    CONFIG_LANTERN_COLOUR_5=0xFFFFFF
    CONFIG_LANTERN_COUNTDOWN=n
+   CONFIG_LANTERN_PALETTE=n
    ```
 
-   A palette that a host stored wins over them ([The palette](#the-palette)).
+   Without the last line, a palette that a host stored wins over the six colours
+   ([The palette](#the-palette)).
 3. Flash it, and note each key's colour as a number: red 0, green 1, blue 2,
    yellow 3, magenta 4, white 5.
 4. The second image has other `slots`, each number's row in place of its column.
@@ -357,8 +378,8 @@ has keys. Measure each half of a split on its own, with its cable in.
 
 5. The LED under a key is number 6 x the second colour + the first. Write the
    keys' positions in the order of those numbers: that list is `positions`. Take
-   the `slots`, the colours and the countdown's line out again. A number that no
-   key showed is an LED under none: give it the nearest key's position.
+   the `slots` and the lines of step 2 out again. A number that no key showed is
+   an LED under none: give it the nearest key's position.
 
 A board or a shield whose devicetree has no LED strip needs that node first:
 [ZMK's underglow page](https://zmk.dev/docs/development/hardware-integration/lighting/underglow)
@@ -383,7 +404,9 @@ says how to add one.
   The pin and the time below are the nice!nano v2's; **another board has its
   own**, in the `EXT_POWER` node of its devicetree (the nice!nano v1 has the same
   pin with `GPIO_ACTIVE_LOW`). The hog and the rail take the same pin with the
-  same polarity:
+  same polarity. On a split both halves need these lines, so they go into the
+  file that both include, `config/corne.dtsi` in The least; on a keyboard that
+  is not a split, into `config/<shield>.overlay`:
 
   ```dts
   #include <zephyr/dt-bindings/gpio/gpio.h>
@@ -678,9 +701,10 @@ says how to add one.
 
 A config repository made from
 [ZMK's template](https://github.com/zmkfirmware/unified-zmk-config-template)
-builds with ZMK's reusable workflow, the module included, once its
-`config/west.yml` is the one above and its `.github/workflows/build.yml`
-calls the workflow at `main`, as the manifest tracks ZMK `main`:
+builds with ZMK's reusable workflow, the module included, once it has the three
+edits of [The least](#the-least)'s step 1. The one in
+`.github/workflows/build.yml` calls the workflow at `main`, as the manifest
+tracks ZMK `main`:
 
 ```yaml
 jobs:
@@ -688,8 +712,9 @@ jobs:
     uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@main
 ```
 
-`build.yaml` lists the targets (`board: nice_nano/nrf52840/zmk` with
-`shield: corne_left` and `corne_right`, say). West fetches the module as a
+`build.yaml` lists the targets, each board by its name on `main`
+(`board: nice_nano/nrf52840/zmk` with `shield: corne_left` and `corne_right`,
+say). West fetches the module as a
 project of the manifest and Zephyr finds it by its `zephyr/module.yml`;
 nothing of ZMK is patched.
 [zmk-config-lantern-check](https://github.com/akira-toriyama/zmk-config-lantern-check)
