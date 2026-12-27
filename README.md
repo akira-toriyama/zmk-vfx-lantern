@@ -642,8 +642,8 @@ says how to add one.
   default is 5). Both are asserted at build time.
 
   ZMK `main` compiles the battery fetching with a write it does not bounds-check
-  ([zmk#3522](https://github.com/zmkfirmware/zmk/issues/3522);
-  the fix, [zmk#3556](https://github.com/zmkfirmware/zmk/pull/3556), is
+  ([zmk#3522](https://github.com/zmkfirmware/zmk/issues/3522); its fixes,
+  [zmk#3556](https://github.com/zmkfirmware/zmk/pull/3556) among them, are
   open). The disconnect of any Bluetooth connection that is not a half's, a
   host's, makes the central write a 0 to index 234 of an array of one byte
   per peripheral (a single byte on a keyboard whose central is a half). On the
@@ -651,7 +651,7 @@ says how to add one.
   (late radio events, then a fatal controller assert). A config repository that
   patches ZMK can carry the fix (The one consumer, below, does). ZMK's
   reusable workflow applies no patch, so a central it builds from ZMK `main`
-  that hosts connect to over Bluetooth carries the bug until the fix merges.
+  that hosts connect to over Bluetooth carries the bug until a fix merges.
 
   A device without a `lantern,keys` node, such as a dongle, keeps and forwards
   the palette and the picks without painting anything. On a split
