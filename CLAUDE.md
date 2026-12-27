@@ -894,11 +894,13 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     canon の `positions` と同じ LED の番号が得られた。ほかの 23 キーは、1 つずつは比べていない。
   - 03a2daf の pin の image（2026-12-24、Imprint Dongle と両 half、canon t-514n）:
     `dongle.py check` は 3 つとも `current` と答え、ユーザーは、キーも光も問題ないと確かめた。
+  - pinwheel、bars、water（2026-12-27、Imprint Dongle と両 half に、canon の pin の image（2df7502）、
+    pick は 1 つずつ、`tempo none`、canon t-514n）: 速く打っても water は点滅しなかった。どれも、
+    ユーザーが見て OK とした。
   - 実機で動かしていないもの。README の Status もそう書いている: キーの binding の `&effect`、
     `&effect_next`、`&intro`、`&tempo`。System OFF での、soft off の後の rail（zmk-vfx-lantern#95。
     ZMK のソースから読み、harness の policy の step で確かめた。2026-12-24 のセッションでは外した）。
-    USB 越しの ZMK Studio がある central の port（build しただけ）。pinwheel と bars（harness と
-    check build だけ。2026-12-27）。
+    USB 越しの ZMK Studio がある central の port（build しただけ）。
   - 手元にそのキーボードが無いもの（canon t-41g7、t-5tyw）:
     - rail の無いときの規則（rail の無い policy の step の build、Corne の check build）。
     - slot の既定と、physical layout から取る位置（harness の 10 キーのキーボード、
