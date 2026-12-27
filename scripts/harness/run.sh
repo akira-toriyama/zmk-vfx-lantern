@@ -79,7 +79,7 @@
 # lists here (EFFECTS_ALL; HALVES and the combos' `both` for an intro) with a
 # combo line of its own; a program checks what it looks like, built and run in
 # a step. An effect also joins harness_engine.c's table, with one line, and,
-# when it grows with a press's age, harness_tempo.c's picks[], and
+# when it runs on the tempo, harness_tempo.c's picks[], and
 # harness_effect.c takes the new count; harness_colour.c and harness_dump.c
 # read the effects from src/effect.h. An intro joins harness_intro.c's picks and
 # its length check, and gets a build of its own in step_intro when it can be the

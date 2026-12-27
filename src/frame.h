@@ -296,7 +296,8 @@ struct lantern_effect_entry {
     /* Its hits' ages run on the tempo (CONFIG_LANTERN_TEMPO, the header): the
      * engine hands it each hit's age as the tempo's clock counts it, faster
      * the faster the user types, as an effect whose shape grows with the age
-     * wants; false for one that keeps a clock of its own (the heatmap) or
+     * wants; false for one the frames could not follow at twice its speed (the
+     * water), one that keeps a clock of its own (the heatmap) and one that
      * draws no press (the layer keys), which read the age as it is. */
     bool tempo;
     /* Its lasting state into the picture px, before any effect draws; NULL for

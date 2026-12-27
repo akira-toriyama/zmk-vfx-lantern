@@ -30,6 +30,12 @@
  * thumb to the other half's thumb at three fifths (1.5 units). The sine is a
  * quarter-wave table of 65 entries folded (sine()); the distance and its square
  * root are the geometry's, as the thin ring's.
+ *
+ * The water grows with a press's age and still stays off the tempo
+ * (src/frame.h). An LED's brightness is the height's size, which rises and
+ * falls twice a wavelength: every 125 ms, about four of the engine's frames
+ * (FRAME_MS). At the tempo's top it would be two frames, bright and dark in
+ * turn, and the LEDs would blink where the waves should travel.
  */
 
 #include <stddef.h>
@@ -125,6 +131,5 @@ static void water_draw(struct led_rgb px[], const struct shades *sh, const struc
 
 const struct lantern_effect_entry lantern_effect_water = {
     .life = water_life,
-    .tempo = true,
     .draw = water_draw,
 };

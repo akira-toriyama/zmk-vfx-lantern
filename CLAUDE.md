@@ -75,7 +75,8 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     （`CONFIG_LANTERN_INTRO`。[src/intro.c](src/intro.c)、binding は `lantern,behavior-intro`。
     canon t-qvgv）。
   - tempo: 打鍵からの時間とともに広がる effect を、直近 2 秒の打鍵が毎秒 8 回になるところで最大の
-    2 倍まで速める。動かすかどうかの pick は、host かキー（`&tempo <mask> 0`）が選ぶ。
+    2 倍まで速める。water だけは、広がるが速めない（理由は [src/effects/water.c](src/effects/water.c)）。
+    動かすかどうかの pick は、host かキー（`&tempo <mask> 0`）が選ぶ。
     symbol は `CONFIG_LANTERN_TEMPO`、`CONFIG_LANTERN_TEMPO_PICK`、`CONFIG_LANTERN_TEMPO_DEFAULT`
     （数えるのは src/hits.c、pick は [src/tempo.c](src/tempo.c)、binding は `lantern,behavior-tempo`。
     canon t-6ttk）。
@@ -330,14 +331,17 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     hit の時刻の wrap）は、`harness_engine.c` が effect の表の上で確かめる。
     新しい effect の行がその表に入るまで、`effects` の step は落ちる。
   - flag は書き並べてあるので、Kconfig の gate を見る step は無い。それは check build が見る。
-  - 2026-11-09 に、port の step のソースに入れた 13 の mutant は、どれもこの step を落とした。
-    送信を split central だけのもののままにする、event の source に守りが無い、settings の gate が無い、
-    描き直さない、effect を消さない、すぐに、または 0 の報告で再送する、変わっていない palette を
-    保存する。effect-next のキーが色を捨てる、effect を build するキーボードで effect-next のキーが
-    表全体を回る（最初の検査には見えず、Opus の review が見つけた）、intro を 2 つ受け付ける、
-    組の詰め方が違う。
-  - zmk-vfx-lantern#101 からは、0 の報告も再送を求める。0 で送らない mutant は、
-    この step を落とす（2026-12-24）。
+  - port の step のソースに 1 つずつ入れた次の 12 の mutant は、どれもこの step を落とした（2026-12-27）。
+    - 送信: split central だけのもののままにする、event の source に守りが無い、組の詰め方が違う、
+      intro を 2 つ受け付ける。
+    - port: settings の gate が無い。
+    - 受け取った側: 描き直さない、effect を消さない、変わっていない palette を保存する。
+    - 再送: 1 秒待たずに送る、0 の報告では送らない。
+    - effect-next のキー: 色を捨てる、effect を build するキーボードで表全体を回る（2026-11-09 の
+      最初の検査には見えず、Opus の review が見つけた）。
+  - `src/pick.c` か `src/palette.c` の送信から settings の gate を外した mutant は、この step を落とさない。
+    port の gate（`src/port.c` の `ready()`）が先に断るからである（2026-12-27）。
+    port を通らない `&effect_next` のキーは、`src/pick.c` の gate だけが断る。それを確かめる step は無い。
 - CI は、`build.yml` → この repo の reusable `zmk-build.yml`（ZMK のものを使わない理由はその
   中にある）。job の id `build` と job の名前を変えない。required check の
   `build / Build (<board>, <shield>)` が、それでできているからである。
@@ -381,8 +385,9 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     `gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true` で有効にした。
   - その pin は、README の最小の構成が変わったときに手で上げ、ここでの merge のたびには決して上げない
     （その build は、手順どおりに build できることの証明で、gate ではない）。
-  - README の zmk#3522 の注意書きは、直しの zmk#3556 が open だと言う。2026-11-08 の
-    時点でそのとおりである。merge されたら、注意書きを消し、「The one consumer」
+  - README の zmk#3522 の注意書きは、直しがどれも open だと言う。2026-12-27 の時点でそのとおりで、
+    直しは 3 つある: 書き込む側で範囲を確かめる zmk#3556 と、half でない接続の切断を知らせない
+    zmk#3589、zmk#3594。どれかが merge されたら、注意書きを消し、「The one consumer」
     にある canon の patch についての句と、canon の patch も一緒に消す（canon の
     `patches/zmk/README.md`）。
 

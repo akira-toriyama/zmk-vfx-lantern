@@ -642,8 +642,8 @@ says how to add one.
   default is 5). Both are asserted at build time.
 
   ZMK `main` compiles the battery fetching with a write it does not bounds-check
-  ([zmk#3522](https://github.com/zmkfirmware/zmk/issues/3522);
-  the fix, [zmk#3556](https://github.com/zmkfirmware/zmk/pull/3556), is
+  ([zmk#3522](https://github.com/zmkfirmware/zmk/issues/3522); its fixes,
+  [zmk#3556](https://github.com/zmkfirmware/zmk/pull/3556) among them, are
   open). The disconnect of any Bluetooth connection that is not a half's, a
   host's, makes the central write a 0 to index 234 of an array of one byte
   per peripheral (a single byte on a keyboard whose central is a half). On the
@@ -651,7 +651,7 @@ says how to add one.
   (late radio events, then a fatal controller assert). A config repository that
   patches ZMK can carry the fix (The one consumer, below, does). ZMK's
   reusable workflow applies no patch, so a central it builds from ZMK `main`
-  that hosts connect to over Bluetooth carries the bug until the fix merges.
+  that hosts connect to over Bluetooth carries the bug until a fix merges.
 
   A device without a `lantern,keys` node, such as a dongle, keeps and forwards
   the palette and the picks without painting anything. On a split
@@ -844,7 +844,9 @@ workflow (Building this repository, below).
   units a second and fades out over a second, so it has crossed the half when
   it is gone; each press takes the palette's next colour, at full brightness
   within the frame's cap (above), and a key under two rings shows the
-  stronger one's colour.
+  stronger one's colour. Each half counts the presses for itself, so a ring in
+  from the other half takes this half's next colour, which need not be the
+  colour it has there.
 - The disc (`CONFIG_LANTERN_DISC`; the pick's `disc`): from each key this
   half presses (and, with the hit below, from the other half's keys too, the
   disc then living long enough to cross the whole board) a rim spreads at
@@ -860,7 +862,8 @@ workflow (Building this repository, below).
   ring's colour at the picture's brightness from the moment the crest reaches
   it (where two rings have passed, the newer press's colour). So the half is
   painted over in the palette's colours as you type, each press in the next
-  colour (a ring in from the other half dyes the keys within its reach too).
+  colour (a ring in from the other half dyes the keys within its reach too, in
+  this half's next colour, as the thin ring's).
   The dye goes when the countdown changes the picture (the next key brings
   the picture back and its ring dyes it afresh), when the pick changes and
   whenever the LEDs light; without the countdown it stays until the LEDs go
@@ -950,19 +953,19 @@ workflow (Building this repository, below).
   in place of its own source above (the stain dyes in it too); the picture
   keeps the palette's colours.
 - The tempo (`CONFIG_LANTERN_TEMPO`; the pick's `tempo on` and `tempo off`):
-  the effects whose shape grows with a press's age (the thin ring, the disc,
-  the stain's ring, the crossing ring, the beams, the water, the dart) run
-  faster the faster you type, up to twice their speed at eight presses a
-  second over the last two seconds, both halves' presses where the hit
-  carries them, and back to their own speed within a couple of seconds of
+  the thin ring, the disc, the stain's ring, the crossing ring, the beams and
+  the dart run faster the faster you type, up to twice their speed at eight
+  presses a second over the last two seconds, both halves' presses where the
+  hit carries them, and back to their own speed within a couple of seconds of
   the typing slowing. The speed changes smoothly (a time constant of about a
   quarter second), never by a step, and a ring in flight bends its speed
-  without jumping. The heatmap and the layer keys keep their own time, and
-  an effect's life is unchanged, so a ring has left the board before its
-  press goes. Whether it runs is the pick of the tempo (The picks, below),
-  and without one `CONFIG_LANTERN_TEMPO_DEFAULT` (y: it runs). About 270
-  bytes of RAM. rgblight's Velocikey (QMK) and zmk-advanced-underglow-effects-vfx's
-  opacity source, from their idea (nothing copied).
+  without jumping. The water, the heatmap and the layer keys keep their own
+  time (the water would blink at twice its speed). An effect's life is
+  unchanged, so a ring has left the board before its press goes. Whether it
+  runs is the pick of the tempo (The picks, below), and without one
+  `CONFIG_LANTERN_TEMPO_DEFAULT` (y: it runs). About 270 bytes of RAM.
+  rgblight's Velocikey (QMK) and zmk-advanced-underglow-effects-vfx's opacity
+  source, from their idea (nothing copied).
 - The intros: what the boot light plays, the two below. The conf builds the
   ones it wants into the image (`CONFIG_LANTERN_INTRO_BANDS`, on by default;
   `CONFIG_LANTERN_INTRO_STAR_WAVES`), and the pick says which plays (The
