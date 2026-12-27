@@ -266,8 +266,8 @@ how to build. Usage: [README.md](README.md). English only.
     is not a split (canon t-5tyw, 2026-11-09) the five other targets' images
     and `.config`.
   - The wake is off under `CONFIG_ZMK_SLEEP=y`, which Cyboard's shield sets, so
-    the Imprint's right half turns it off (`config/imprint_right.conf`), as
-    canon's halves do.
+    the Imprint's right half turns the sleep off (`config/imprint_right.conf`),
+    as canon's halves do.
   - `CONFIG_PM_DEVICE=y`, from that same `CONFIG_ZMK_SLEEP=y`, is the Imprint's
     left half's alone. Its zmk.map has `.text.rail_pm_action`.
   - The port needs a CDC ACM node on the device that runs the keymap. The
@@ -282,11 +282,12 @@ how to build. Usage: [README.md](README.md). English only.
     compile as a consumer's keymap would write them.
 - What a `--kconfig` line adds, on a target without it (the Imprint's left half
   builds no effect):
-  - An effect's line adds `CONFIG_LANTERN_EFFECTS=y`, `CONFIG_LANTERN_FRAMES=y`
-    and its file in zmk.map, `CONFIG_LANTERN_GEOMETRY=y` for every effect but
-    the layer keys, and `CONFIG_LANTERN_EFFECT_DEFAULT_<the first built
-    effect>=y` unless a line names another. Without the effect-next driver it
-    adds `CONFIG_LANTERN_EFFECT_COLOUR=0` too.
+  - An effect's line adds `CONFIG_LANTERN_EFFECTS=y`, `CONFIG_LANTERN_FRAMES=y`,
+    `CONFIG_LANTERN_GEOMETRY=y` for every effect but the layer keys, and
+    `CONFIG_LANTERN_EFFECT_DEFAULT_<the first built effect>=y` unless a line
+    names another. Without the effect-next driver it adds
+    `CONFIG_LANTERN_EFFECT_COLOUR=0` too. In zmk.map it adds the effect's file
+    and `hits.c.obj`, the presses that the effects draw.
   - `CONFIG_LANTERN_STAIN=y` adds `CONFIG_LANTERN_THIN_RING=y`, whose file is
     the stain's too, and is the default effect where built.
   - `CONFIG_LANTERN_CROSS_RING=y` on a BLE split asserts `CONFIG_LANTERN_HIT=y`,
@@ -350,8 +351,8 @@ how to build. Usage: [README.md](README.md). English only.
     before the Docker check builds (exit 0: every step passed). Every `.c` file
     under `src/` is compiled by a step.
   - `.github/workflows/harness.yml` runs every step but `equiv` on a pull
-    request that changes either, and on main. It is no required check, because a
-    pull request outside those paths starts no run.
+    request or a push to main that changes either. It is no required check,
+    because a pull request outside those paths starts no run.
   - A change to the engine, an effect or an intro that must not move a pixel
     also runs `run.sh equiv [REF]`: REF's `src/` (default: the merge base with
     `origin/main`) and this tree's under one program, their frames compared to
@@ -375,9 +376,9 @@ how to build. Usage: [README.md](README.md). English only.
   - On 2026-11-09 each of 13 mutants of the port step's sources failed it: a
     send left to the split central, the event's source unguarded, no settings
     gate, no repaint, no clearing of the effects, a resend at once or at a report
-    of 0, an unchanged palette saved, the next key's colour dropped, the next key over the whole
-    table where the keyboard builds effects, which an Opus review found its
-    first checks blind to, two intros taken, the pairs' packing. Since
+    of 0, an unchanged palette saved, the next key's colour dropped, the next key
+    over the whole table where the keyboard builds effects, which an Opus review
+    found its first checks blind to, two intros taken, the pairs' packing. Since
     zmk-vfx-lantern#101 a report of 0 asks for a resend, and a mutant that sends
     none at 0 fails the step (2026-12-24).
 - CI: `build.yml` → the local reusable `zmk-build.yml` (it says why not ZMK's).
@@ -501,10 +502,10 @@ how to build. Usage: [README.md](README.md). English only.
     as well and leaves them out.
   - A light does not restart that clock: a cable plugged into a half that typed a
     while ago lights the stage its keys say (Opus review 2026-10-20). Past the
-    idle timeout it does, the sign that something else woke ZMK: a sensor or
-    pointing input or, on a split central, the other half's key. Such input
-    moves ZMK's idle and not this clock (canon t-gsm2: the Imprint's trackballs
-    are unused).
+    idle timeout it does, the sign that something this clock does not count lit
+    the half: a sensor or pointing input (canon t-gsm2: the Imprint's trackballs
+    are unused), or the other half's key, through ZMK's activity on a split
+    central and through the wake on a peripheral.
   - Up to 750f413 a stage was the timeout over the colour count, and the last
     colour held until the dark; the user chose the ten-second cycle on hardware
     (t-x82q).

@@ -96,8 +96,9 @@ What it runs on:
    - `build.yaml`: each board by its name on `main`, with its `zmk` variant:
      `nice_nano/nrf52840/zmk` for a nice!nano
      ([ZMK's Zephyr 4.1 post](https://zmk.dev/blog/2025/12/09/zephyr-4-1)).
-     `main` has no `nice_nano_v2`, and with `nice_nano` alone the LED rail,
-     below, stops the build at a missing `/EXT_POWER`.
+     `main` has no `nice_nano_v2`. A plain `nice_nano`, as in the template's
+     example, fails too: ZMK's workflow stops it (`Missing ZMK Compat`), and with
+     the LED rail, below, the build already does, at a missing `/EXT_POWER`.
 
    The module's `revision` is a commit of this repository's `main` (a release
    tag names one as well; v0.1.0 predates the least on this page).
@@ -1302,10 +1303,11 @@ the nice!nano, a keyboard that is not a split, with the port on the keyboard
 ([config/reviung41.overlay](config/reviung41.overlay)). A consumer's keymap and
 roles are its own, and no check build's `positions` is a measurement: each Corne
 half lists its own keys in key order, the two Imprint halves share one list. CI
-builds the same targets on every pull request and weekly against the moving
-branches, failing one where a line of its conf does not take (Kconfig only
-warns). On a pull request, the summary of each build job says how the image
-compares with the base branch's: byte-identical, or the change in FLASH and RAM.
+builds the same targets where a pull request or a push to `main` changes a file
+that the build reads, and weekly against the moving branches, failing one where
+a line of its conf does not take (Kconfig only warns). On a pull request, the
+summary of each build job says how the image compares with the base branch's:
+byte-identical, or the change in FLASH and RAM.
 CI runs the harness where a pull request changes `src/`, and the host
 tool's tests, `python3 -m unittest discover tools`, on Linux and macOS (a
 pseudo-terminal stands for the port). Every push to `main` refreshes one rolling
