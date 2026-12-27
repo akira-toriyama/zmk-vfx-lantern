@@ -1149,8 +1149,7 @@ its central's keymap picks (Without a host, below).
   - `effect` or `effect?`, `intro` or `intro?`, `tempo` or `tempo?` are answered
     with the names (and the colour), or `effect none` / `intro none` /
     `tempo none` before any.
-
-  A name not in the word's table gets an error with the names that are
+- A name not in the word's table gets an error with the names that are
   (`effect error: no such effect (the names: thin-ring disc ...)`, the intro's
   the same way, `tempo error: no such state (on or off)`), a colour without a
   name gets `effect error: a colour alone picks no effect: name one`, and
@@ -1306,8 +1305,7 @@ it.
 
 One build runs at a time on a machine: a second one says which run it waits for
 and starts when that one ends. The `build.sh` of zmk-vfx-beacon and the
-`build-zmk.sh` of [akira-toriyama/canon](https://github.com/akira-toriyama/canon)
-wait in the same line.
+`build-zmk.sh` of the one consumer, below, wait in the same line.
 
 The images are build checks, not a keyboard's firmware:
 
