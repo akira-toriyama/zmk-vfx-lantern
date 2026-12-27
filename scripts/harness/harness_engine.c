@@ -1,10 +1,10 @@
 /* What the engine (src/keys.c) does for every effect that a press starts,
  * checked over a table of them: a press draws and moves for the effect's life
  * and is gone at it; no frame passes the cap; with the crossing ring both
- * draw and the frame moves until the longer life ends; a change of the pick
- * and a blank drop the presses; and a spent press stays gone when the ring's
- * 18-bit time comes round to it again. What an effect looks like is its own
- * program's to check. */
+ * draw, each to its own life, and the frame moves until the longer ends; a
+ * change of the pick and a blank drop the presses; and a spent press stays gone
+ * when the ring's 18-bit time comes round to it again. What an effect looks like
+ * is its own program's to check. */
 #include "engine.h"
 
 /* One line an effect, its life the design's: on canon's board no effect's
@@ -23,6 +23,7 @@ static const struct {
     {"dart", LANTERN_EFFECT_DART, DART_MS},
     {"heatmap", LANTERN_EFFECT_HEATMAP, HEATMAP_MS},
     {"pinwheel", LANTERN_EFFECT_PINWHEEL, PINWHEEL_MS},
+    {"bars", LANTERN_EFFECT_BARS, BARS_MS},
 };
 
 /* A press from base: the frames through its life and at its end. The dye is
@@ -85,8 +86,12 @@ static void with_cross(const char *name, uint32_t key, uint32_t bit, uint32_t ms
           "%s: moving %d at 100 ms with the crossing ring, or nothing but the ring", name, m);
     CHECK(bit == LANTERN_EFFECT_CROSS_RING || memcmp(alone, strip_out, sizeof(alone)) != 0,
           "%s: the crossing ring beside it not drawn", name);
-    frame(base + longer - 10, &m, NULL);
+    /* the ring has left the half by then, so a shorter life than its shows here:
+     * the press is still live, and the effect past its life draws nothing of it */
+    size_t lit_n = frame(base + longer - 10, &m, NULL);
     CHECK(m, "%s: not moving with the crossing ring at %u ms", name, longer - 10);
+    CHECK(ms >= longer - 10 || lit_n == (size_t)dyed(), "%s: %zu lit past its life, the press live for the crossing ring",
+          name, lit_n);
     frame(base + longer, &m, NULL);
     CHECK(!m, "%s: moving with the crossing ring at %u ms", name, longer);
 }

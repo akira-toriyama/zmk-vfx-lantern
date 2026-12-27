@@ -40,6 +40,9 @@
 #if IS_ENABLED(CONFIG_LANTERN_PINWHEEL)
 #include "effects/pinwheel.c"
 #endif
+#if IS_ENABLED(CONFIG_LANTERN_BARS)
+#include "effects/bars.c"
+#endif
 #if IS_ENABLED(CONFIG_LANTERN_LAYER_KEYS)
 #include "effects/layer_keys.c"
 #endif

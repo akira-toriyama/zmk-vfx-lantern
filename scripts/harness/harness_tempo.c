@@ -9,8 +9,8 @@
  * (a beat keeps the whole clock), a press noted while the beats are counted
  * never cleared as stale, the beams, the dart, the stain's ring, the disc and
  * the pinwheel under the tempo within the cap, a press that a combo raises twice
- * counted once, in the hits, their numbers and the beats, and the water drawing
- * the same frames with the tempo picked on and off. */
+ * counted once, in the hits, their numbers and the beats, and the water and the
+ * bars drawing the same frames with the tempo picked on and off. */
 #include <math.h>
 
 #include "engine.h"
@@ -67,17 +67,17 @@ static bool check_ring_at_tempo(uint32_t key, const char *what) {
 static uint32_t race_t;
 static void race_hook(void) { press(K2); }
 
-/* The water from a dark start at t: sixteen presses 50 ms apart, a frame after
- * each, then a frame every 30 ms until it is still. Each frame's LEDs into
+/* The effect picked from a dark start at t: sixteen presses 50 ms apart, a frame
+ * after each, then a frame every 30 ms until it is still. Each frame's LEDs into
  * out, at most BURST_FRAMES; returns how many, and the tempo after the last
  * press in top. */
 #define BURST_FRAMES 100
-static size_t water_burst(uint32_t t, struct led_rgb out[BURST_FRAMES][LED_COUNT], uint32_t *top) {
+static size_t burst(uint32_t effect, uint32_t t, struct led_rgb out[BURST_FRAMES][LED_COUNT], uint32_t *top) {
     lantern_keys_blank();
     paint(NULL);
     lantern_keys_light();
     fake_now = t;
-    pick(true, LANTERN_EFFECT_WATER);
+    pick(true, effect);
     size_t n = 0;
     bool moving = true;
     for (uint32_t p = 0; p < 16; p++) {
@@ -91,7 +91,7 @@ static size_t water_burst(uint32_t t, struct led_rgb out[BURST_FRAMES][LED_COUNT
         frame(t + 780 + 30 * k, &moving, NULL);
         memcpy(out[n++], strip_out, sizeof(strip_out));
     }
-    CHECK(!moving, "11: the water still moves after %zu frames", n);
+    CHECK(!moving, "11: pick %x still moves after %zu frames", effect, n);
     return n;
 }
 
@@ -422,27 +422,31 @@ int main(void) {
     CHECK(live_hits() == 3 && live_beats() == 3, "10: the other half's key: %d hits, %d beats", live_hits(),
           live_beats());
 
-    /* 11. the water keeps its own time: a burst that takes the tempo near its
-     * top draws the frames it draws with the tempo picked off. */
-    static struct led_rgb water_off[BURST_FRAMES][LED_COUNT], water_on[BURST_FRAMES][LED_COUNT];
-    uint32_t top;
-    fake_tempo_have = true;
-    fake_tempo = LANTERN_TEMPO_OFF;
-    size_t n_off = water_burst(700000, water_off, &top);
-    fake_tempo = LANTERN_TEMPO_ON;
-    size_t n_on = water_burst(720000, water_on, &top);
-    fake_tempo_have = false;
-    CHECK(top >= 400, "11: the tempo after the burst %u, not near the top", top);
-    CHECK(n_on == n_off, "11: %zu frames with the tempo on, %zu off", n_on, n_off);
-    size_t lit = 0, differ = 0;
-    for (size_t f = 0; f < MIN(n_on, n_off); f++) {
-        for (size_t i = 0; i < LED_COUNT; i++) {
-            lit += !black(water_off[f][i]);
+    /* 11. the water and the bars keep their own time: a burst that takes the
+     * tempo near its top draws the frames it draws with the tempo picked off. */
+    static struct led_rgb burst_off[BURST_FRAMES][LED_COUNT], burst_on[BURST_FRAMES][LED_COUNT];
+    const uint32_t own_time[] = {LANTERN_EFFECT_WATER, LANTERN_EFFECT_BARS};
+    for (size_t q = 0; q < ARRAY_SIZE(own_time); q++) {
+        uint32_t top;
+        t = 700000 + 40000 * (uint32_t)q;
+        fake_tempo_have = true;
+        fake_tempo = LANTERN_TEMPO_OFF;
+        size_t n_off = burst(own_time[q], t, burst_off, &top);
+        fake_tempo = LANTERN_TEMPO_ON;
+        size_t n_on = burst(own_time[q], t + 20000, burst_on, &top);
+        fake_tempo_have = false;
+        CHECK(top >= 400, "11: pick %x: the tempo after the burst %u, not near the top", own_time[q], top);
+        CHECK(n_on == n_off, "11: pick %x: %zu frames with the tempo on, %zu off", own_time[q], n_on, n_off);
+        size_t lit = 0, differ = 0;
+        for (size_t f = 0; f < MIN(n_on, n_off); f++) {
+            for (size_t i = 0; i < LED_COUNT; i++) {
+                lit += !black(burst_off[f][i]);
+            }
+            differ += memcmp(burst_on[f], burst_off[f], sizeof(burst_on[f])) != 0;
         }
-        differ += memcmp(water_on[f], water_off[f], sizeof(water_on[f])) != 0;
+        CHECK(lit > 0, "11: pick %x lit nothing", own_time[q]);
+        CHECK(differ == 0, "11: pick %x: %zu of %zu frames differ with the tempo on", own_time[q], differ, n_off);
     }
-    CHECK(lit > 0, "11: the water lit nothing");
-    CHECK(differ == 0, "11: %zu of %zu frames differ with the tempo on", differ, n_off);
 
     printf("tempo fails %d\n", fails);
     return fails == 0 ? 0 : 1;

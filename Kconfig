@@ -452,9 +452,9 @@ config LANTERN_EFFECTS
       time its shape needs to cross it, measured from the keys' places,
       the lantern,keys node's coords or the physical layout's; the beams
       keep the design's fade, the heatmap its cooling, the pinwheel its
-      turn) and the pick of which of them draw (LANTERN_EFFECT,
-      the choice LANTERN_EFFECT_DEFAULT). Each effect selects it; nothing
-      to set.
+      turn, the bars their fall) and the pick of which of them draw
+      (LANTERN_EFFECT, the choice LANTERN_EFFECT_DEFAULT). Each effect
+      selects it; nothing to set.
 
 config LANTERN_PICK
     bool
@@ -551,6 +551,10 @@ config LANTERN_EFFECT_DEFAULT_PINWHEEL
     bool "The pinwheel"
     depends on LANTERN_PINWHEEL
 
+config LANTERN_EFFECT_DEFAULT_BARS
+    bool "The bars"
+    depends on LANTERN_BARS
+
 config LANTERN_EFFECT_DEFAULT_LAYER_KEYS
     bool "The layer keys"
     depends on LANTERN_LAYER_KEYS
@@ -571,13 +575,14 @@ config LANTERN_EFFECT_COLOUR
       the disc all of them in turn, the crossing ring and the beams the
       pressed key's band, the water and the dart the first to the last,
       the heatmap the last colour cold to the first hot, the pinwheel the
-      first to the right of the key to the last to its left, the layer keys
-      the slot of the layer's colour. A
-      pick from the host or a key carries its own colour (0 for the
-      palette's) and this is not read again, except by LANTERN_EFFECT_NEXT's
-      first press with no pick stored, which keeps it: on a split central
-      that builds no effects (a dongle) set it to the halves' value, since
-      the central cannot read theirs.
+      first to the right of the key to the last to its left, the bars the
+      first at a column's foot to the last three key units up, the layer
+      keys the slot of the layer's colour. A pick from the host or a key
+      carries its own colour (0 for the palette's) and this is not read
+      again, except by LANTERN_EFFECT_NEXT's first press with no pick
+      stored, which keeps it: on a split central that builds no effects (a
+      dongle) set it to the halves' value, since the central cannot read
+      theirs.
 
 config LANTERN_EFFECT_NEXT
     bool "Cycle the effects' pick from a key of the keymap: the lantern,behavior-effect-next node"
@@ -610,12 +615,13 @@ config LANTERN_TEMPO
     help
       The tempo (src/hits.c): the thin ring, the disc, the stain's ring, the
       crossing ring, the beams, the dart and the pinwheel run faster the
-      faster you type, up to twice their speed at eight presses a second over the last two
-      seconds, counting both halves' presses where the hit carries them
-      (LANTERN_HIT), eased with a time constant of about a quarter second so
-      that no ring changes speed by a step; the water, the heatmap and the
-      layer keys keep their own time (the water would blink at twice its
-      speed, src/effects/water.c). An effect's life is unchanged, so a ring
+      faster you type, up to twice their speed at eight presses a second over
+      the last two seconds, counting both halves' presses where the hit
+      carries them (LANTERN_HIT), eased with a time constant of about a quarter second so
+      that no ring changes speed by a step; the water, the heatmap, the bars
+      and the layer keys keep their own time (at twice their speed the water
+      would blink, src/effects/water.c, and the bars would stand about half
+      as high, src/effects/bars.c). An effect's life is unchanged, so a ring
       on the tempo has left the board before its hit goes. Whether it runs is
       the pick of the tempo (LANTERN_TEMPO_PICK, on or off from the host), and
       without a pick LANTERN_TEMPO_DEFAULT. About 270 bytes of RAM. Default n,
@@ -882,6 +888,28 @@ config LANTERN_PINWHEEL
       of two presses shows the stronger one's colour. Needs the keys' places,
       as the thin ring does. Default n, as the thin ring.
 
+config LANTERN_BARS
+    bool "Build the bars: each pressed key's column stands up from its lowest key and falls, higher the faster you type, like a level meter"
+    depends on LANTERN_KEYS
+    select LANTERN_EFFECTS
+    select LANTERN_GEOMETRY
+    help
+      The effect bars (src/effect.h), built into the image and drawn when
+      the pick names it (LANTERN_EFFECT, LANTERN_EFFECT_DEFAULT): while the
+      key LEDs are lit, each press stands a bar in its key's column (the
+      keys less than half a key unit apart in x), from the bottom of the
+      column's lowest key up to 2.7 key units in 60 ms, and down to nothing
+      0.9 s after the press. The bars of a column add up, so the columns
+      stand higher the faster you type, and a press lifts the columns beside
+      its own too: half as high at one key unit, not at all from two on. A
+      key lights as far as the bar covers it, in the colour of its height
+      above the column's lowest key: the palette's first colour there, the
+      last three key units up and higher, at full brightness within the
+      frame's cap, so both halves draw one press in the same colours. Where
+      the hit node exists (LANTERN_HIT), a key within two units of the other
+      half's columns lifts those too, as a thumb does. Needs the keys'
+      places, as the thin ring does. Default n, as the thin ring.
+
 config LANTERN_LAYER_KEYS
     bool "Build the layer keys: while a layer is held, the keys it binds light in its colour"
     depends on LANTERN_KEYS
@@ -923,12 +951,12 @@ config LANTERN_HIT
       A half notes a relayed press as a hit for its effects while its LEDs
       are lit, as one of its own keys: the crossing ring draws it from the
       other half's key, the beams, the thin ring, the disc, the water, the
-      dart and the pinwheel do too, in their own colours (the beams' row
-      comes in across the split, the disc then lives long enough to cross the
-      board, the water's waves come in low, from a thumb higher, the dart's
-      bar on its way, the pinwheel's arms from a key near the split; the
-      heatmap warms nothing from it), the
-      stain dyes with it, and it counts in the press count the thin ring's
+      dart, the pinwheel and the bars do too, in their own colours (the
+      beams' row comes in across the split, the disc then lives long enough to
+      cross the board, the water's waves come in low, from a thumb higher, the
+      dart's bar on its way, the pinwheel's arms and the bars' columns from a
+      key near the split; the heatmap warms nothing from it), the stain
+      dyes with it, and it counts in the press count the thin ring's
       colours follow, whichever of them the pick draws, and in the tempo's
       count (LANTERN_TEMPO); its countdown's clock ignores it, and a half
       dark for idle lights at it

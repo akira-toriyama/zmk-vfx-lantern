@@ -176,8 +176,8 @@ static inline struct led_rgb shade_hi(const struct shades *sh, size_t r) {
     return scale(sh->rgb[r], HI_LEVEL);
 }
 
-/* The blend at HI_LEVEL (the water, the dart, the pinwheel): p, 0..256, is how far from
- * shade 0 at 0 to the last shade at 256. */
+/* The blend at HI_LEVEL, for an effect whose colour runs along the palette: p,
+ * 0..256, is how far from shade 0 at 0 to the last shade at 256. */
 static inline struct led_rgb span(const struct shades *sh, unsigned int p) {
     return blend(sh, p * (sh->n - 1), HI_LEVEL);
 }
@@ -222,13 +222,13 @@ static inline uint32_t distance(uint8_t a, uint8_t b) { return isqrt(distance2(a
  * the other, the farthest two of its keys apart (span) and the farthest two
  * of this half's keys, those under its LEDs (half_span; a key of this half
  * without an LED counts as the other half's). What an effect's life follows
- * from, under the design's own value (lantern_life()), but for the three
+ * from, under the design's own value (lantern_life()), but for the four
  * lives without a board term: the beams' fade, which answers to the gap
  * between the halves, not the board (src/effects/beams.c says), the
- * heatmap's, its hottest key's cooling, and the pinwheel's, its one turn.
- * Measured from the keys' places
- * (the coords, or the physical layout's), at boot on the main thread
- * (src/board.c: board_init()), and read on the frame's. */
+ * heatmap's, its hottest key's cooling, the pinwheel's, its one turn, and
+ * the bars', their fall. Measured from the keys' places (the coords, or the
+ * physical layout's), at boot on the main thread (src/board.c: board_init()),
+ * and read on the frame's. */
 struct lantern_board {
     uint16_t left, right, bottom;
     uint32_t width;
@@ -277,7 +277,7 @@ struct hit {
 #define LANTERN_EFFECT_LIFE_MAX_MS 10000
 
 /* An effect's life: the design's, or the board's when that is longer (a ring
- * until it has left the board, a bar until it has run the board's width),
+ * until it has left the board, the dart until it has run the board's width),
  * and never past LANTERN_EFFECT_LIFE_MAX_MS. */
 static inline uint32_t lantern_life(uint32_t design_ms, uint32_t board_ms) {
     return MIN(MAX(design_ms, board_ms), LANTERN_EFFECT_LIFE_MAX_MS);
@@ -297,9 +297,10 @@ struct lantern_effect_entry {
     /* Its hits' ages run on the tempo (CONFIG_LANTERN_TEMPO, the header): the
      * engine hands it each hit's age as the tempo's clock counts it, faster
      * the faster the user types, as an effect whose shape grows or turns with
-     * the age wants; false for one the frames could not follow at twice its speed (the
-     * water), one that keeps a clock of its own (the heatmap) and one that
-     * draws no press (the layer keys), which read the age as it is. */
+     * the age wants; false for one the frames could not follow at twice its
+     * speed (the water), one whose height counts the presses still in it (the
+     * bars), one that keeps a clock of its own (the heatmap) and one that draws
+     * no press (the layer keys), which read the age as it is. */
     bool tempo;
     /* Its lasting state into the picture px, before any effect draws; NULL for
      * none. */
