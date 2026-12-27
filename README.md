@@ -2,14 +2,15 @@
 
 A [ZMK](https://zmk.dev) module for a keyboard's per-key LEDs. It lights them
 while USB powers the keyboard and the keyboard is in use, keeps them dark on
-battery and after the idle timeout, plays an intro at boot and whenever a
-cable is plugged in, paints the keys from a palette of six colours the host
+battery and after the idle timeout, and plays an intro at boot and whenever a
+cable is plugged in. It paints the keys from a palette of six colours the host
 hands the keyboard over USB (or the conf's colours until it does), and draws
-an effect from every key you press: a
-ring, a disc, a stain, a ring crossing both halves, beams, water, a dart or
-a heatmap, in the palette's colours or in one colour of the host's choosing,
-faster the faster you type when the host says so; or, while
-you hold a layer, lights the keys that layer gives a meaning, in its colour.
+an effect from every key you press: a ring, a disc, a stain, a ring crossing
+both halves, beams, water, a dart or a heatmap. The effect draws in the
+palette's colours or in one colour of the host's choosing, and runs faster the
+faster you type when the host says so. Or, while you hold a layer, the module
+lights the keys that layer gives a meaning, in its colour.
+
 The host's channel is a USB port of the central, the device that runs the
 keymap: a split's central (a half or a dongle), or the keyboard itself when
 it is not a split. On a split keyboard each half lights from its own USB
@@ -643,12 +644,12 @@ says how to add one.
   ZMK `main` compiles the battery fetching with a write it does not bounds-check
   ([zmk#3522](https://github.com/zmkfirmware/zmk/issues/3522);
   the fix, [zmk#3556](https://github.com/zmkfirmware/zmk/pull/3556), is
-  open): the disconnect of any Bluetooth connection that is not a half's, a
+  open). The disconnect of any Bluetooth connection that is not a half's, a
   host's, makes the central write a 0 to index 234 of an array of one byte
-  per peripheral (a single byte on a keyboard whose central is a half), which
-  on the issue's keyboard zeroed a variable of the Bluetooth controller (late
-  radio events, then a fatal controller assert); a config repository that
-  patches ZMK can carry the fix (The one consumer, below, does), but ZMK's
+  per peripheral (a single byte on a keyboard whose central is a half). On the
+  issue's keyboard that write zeroed a variable of the Bluetooth controller
+  (late radio events, then a fatal controller assert). A config repository that
+  patches ZMK can carry the fix (The one consumer, below, does). ZMK's
   reusable workflow applies no patch, so a central it builds from ZMK `main`
   that hosts connect to over Bluetooth carries the bug until the fix merges.
 
@@ -804,17 +805,17 @@ workflow (Building this repository, below).
 - The countdown (`CONFIG_LANTERN_COUNTDOWN`, on by default with the idle
   rule): from the half's last key, the picture changes every
   `CONFIG_LANTERN_COUNTDOWN_STAGE_MS` (default 10000): the bands, then the
-  whole half in each colour of the palette after the first, so as many
-  pictures as colours (the first colour has no stage of its own: it shows
-  where the bands put it; a slot the host left black is slot 0's colour;
-  colours that paint alike at the picture's brightness count once), then
-  the bands again, until the idle rule blanks
-  the LEDs (ZMK's idle, or the wake's end), on whichever picture the cycle
-  is at then. A key brings the bands back and restarts the clock; a cable
-  plugged into a half that typed a while ago lights the stage its keys say.
-  The clock is the half's own keys: a sensor or pointing input counts for
-  ZMK's idle, not for the stages. The colours are the palette's, the host's
-  or the conf's. One colour, or none: the bands until the dark.
+  whole half in each colour of the palette after the first, then the bands
+  again, until the idle rule blanks the LEDs (ZMK's idle, or the wake's end),
+  on whichever picture the cycle is at then. That makes as many pictures as
+  colours: the first colour has no stage of its own (it shows where the bands
+  put it), a slot the host left black is slot 0's colour, and colours that
+  paint alike at the picture's brightness count once. A key brings the bands
+  back and restarts the clock; a cable plugged into a half that typed a while
+  ago lights the stage its keys say. The clock is the half's own keys: a
+  sensor or pointing input counts for ZMK's idle, not for the stages. The
+  colours are the palette's, the host's or the conf's. One colour, or none:
+  the bands until the dark.
 - The effects: a picture that moves after a key, the eight below, and the layer
   keys, which follow the held layer instead (below the heatmap). The conf builds
   the ones it wants into the image, and the pick says which of them draw (The
@@ -847,17 +848,17 @@ workflow (Building this repository, below).
 - The disc (`CONFIG_LANTERN_DISC`; the pick's `disc`): from each key this
   half presses (and, with the hit below, from the other half's keys too, the
   disc then living long enough to cross the whole board) a rim spreads at
-  twelve key units a second, and a key it has passed lights at full
-  brightness within the frame's cap (above), which holds a disc harder than a
-  ring, and fades back to the picture over half a second, its colour running
-  once through the palette's colours in order as it fades: brightest at the
-  rim, dark behind it, the palette's colours passing inside. A key under two
-  discs shows the stronger one's colour.
+  twelve key units a second. A key it has passed lights at full brightness
+  within the frame's cap (above), which holds a disc harder than a ring, and
+  fades back to the picture over half a second, its colour running once
+  through the palette's colours in order as it fades: brightest at the rim,
+  dark behind it, the palette's colours passing inside. A key under two discs
+  shows the stronger one's colour.
 - The stain (`CONFIG_LANTERN_STAIN`; the pick's `stain`, the thin ring that
   dyes, and it brings the thin ring): a key within about 4.8 key units of the
   press, where the ring's crest still has 0.6 of its full strength, keeps the
   ring's colour at the picture's brightness from the moment the crest reaches
-  it (where two rings have passed, the newer press's colour), so the half is
+  it (where two rings have passed, the newer press's colour). So the half is
   painted over in the palette's colours as you type, each press in the next
   colour (a ring in from the other half dyes the keys within its reach too).
   The dye goes when the countdown changes the picture (the next key brings
@@ -902,13 +903,13 @@ workflow (Building this repository, below).
 - The dart (`CONFIG_LANTERN_DART`; the pick's `dart`): from each pressed key
   a bar runs across the rows toward the far side of the board, at sixteen
   key units a second (a key left of the board's middle sends it right, one
-  right of it left), full at its head and gone four fifths of a unit from
-  it, full on the pressed key's row and two fifths as strong on the other
-  rows, fading out over 1.2 s, in the palette's first colour at the key and
-  sliding along the colours as it runs, the last colour a board's width
-  away, at full brightness within the frame's cap (with the hit the bar runs
-  on through the other half, and a press of the other half brings it in
-  across the split); a key under two darts shows the stronger one's colour.
+  right of it left). The bar is full at its head and gone four fifths of a
+  unit from it, full on the pressed key's row and two fifths as strong on the
+  other rows, and fades out over 1.2 s. It is in the palette's first colour at
+  the key and slides along the colours as it runs, the last colour a board's
+  width away, at full brightness within the frame's cap. With the hit the bar
+  runs on through the other half, and a press of the other half brings it in
+  across the split. A key under two darts shows the stronger one's colour.
 - The heatmap (`CONFIG_LANTERN_HEATMAP`; the pick's `heatmap`): each key
   holds a heat, which a press of it raises by an eighth of the scale and a
   press within 2.9 key units of it by up to six hundredths, less the farther,
@@ -954,7 +955,7 @@ workflow (Building this repository, below).
   faster the faster you type, up to twice their speed at eight presses a
   second over the last two seconds, both halves' presses where the hit
   carries them, and back to their own speed within a couple of seconds of
-  the typing slowing; the speed changes smoothly (a time constant of about a
+  the typing slowing. The speed changes smoothly (a time constant of about a
   quarter second), never by a step, and a ring in flight bends its speed
   without jumping. The heatmap and the layer keys keep their own time, and
   an effect's life is unchanged, so a ring has left the board before its
@@ -979,14 +980,14 @@ workflow (Building this repository, below).
   `star-waves`): a ten-second show in red, blue and green up to full
   brightness within the frame's cap, not the palette's colours. Each half
   plays it alone, mirrored, from its outermost key to its innermost thumb and
-  back: a star crosses the half, red over the outer third of the depths, blue
+  back. A star crosses the half, red over the outer third of the depths, blue
   over the middle and green over the inner (the thirds the burst ends in),
-  and leaves the keys glittering in random primaries; a red, a blue and a
+  and leaves the keys glittering in random primaries. A red, a blue and a
   green wave follow it in; the thumb cluster, its inner keys brightest,
   takes each wave's colour as it arrives, red, then blue, then green, and
-  pulses in the three by turns; a red, a blue and a green ring burst back
+  pulses in the three by turns. A red, a blue and a green ring burst back
   out, and the last leaves every key in its third of the half by depth, the
-  outer red, the middle blue and the inner green, which hold a moment; the
+  outer red, the middle blue and the inner green, which hold a moment. The
   three bands then deepen into crests and flow outward at the waves' pace
   for three seconds, each key dark between one colour and the next, and
   stand again, until a star runs back out from the thumbs over them, the
@@ -1100,49 +1101,59 @@ than six colours clears the rest to `0x000000`, which the LEDs show as slot
 
 ## The picks
 
-Three values the host chooses (or a key of the central's keymap: Without a
-host, below), which the central and every half keep in their settings and
-the central resends to a half that is back, one mechanism
-([src/pick.c](src/pick.c)) with an instance each: the pick of the effects,
-which of the effects built into a half's image draw and in which colour
-(`lantern/effect/mask`: the mask, then the colour; [src/effect.c](src/effect.c)),
-so that the effect changes without a flash; the pick of the intro, which
-of the intros built in the boot light plays (`lantern/intro/mask`,
-[src/intro.c](src/intro.c)); and the pick of the tempo, whether the effects
-run faster the faster you type (`lantern/tempo/mask`, on or off;
-[src/tempo.c](src/tempo.c)). The image carries every effect and intro the
-conf builds, and the tempo when it does; a half draws the picked effects it has, every one of them over
-the last when the pick names several, and with no pick stored, or none of its
-effects built, the one the Kconfig choice `LANTERN_EFFECT_DEFAULT` names
-(`CONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING` and so on, one member per built
-effect; without a line the stain when it is built, else the first built
-effect); it plays the picked intro when it has it, else the one
-`LANTERN_INTRO_DEFAULT` names (`CONFIG_LANTERN_INTRO_DEFAULT_BANDS`,
-`CONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES`; without a line the star waves when
-built, else the bands); it runs the tempo as picked, and with no pick
-stored as `CONFIG_LANTERN_TEMPO_DEFAULT` says (y): the only picks a keyboard
-without a host has, unless a key of its central's keymap picks (Without a
-host, below).
+The picks are three values the host chooses (or a key of the central's keymap:
+Without a host, below), which the central and every half keep in their settings
+and the central resends to a half that is back. One mechanism
+([src/pick.c](src/pick.c)) has an instance for each:
 
-- The host writes a text line on the central's USB CDC ACM port: `effect
-  <name> [<name> ...] [RRGGBB]` picks these effects on every half and the
-  central, in the one colour when one is given (every picked effect then
-  draws in it, the stain dyes in it, and the picture keeps the palette's
-  colours; `000000` is none) or in the effects' own colours from the palette
-  without, answered with `effect ok`, the pick's names in the table's order
-  and the colour when set; `intro <name>` picks the intro the same way, one
-  name (two get `intro error: one intro at a time`), answered with `intro
-  ok` and the name; `tempo on` or `tempo off` picks the tempo (both at once
-  get `tempo error: on or off, not both`), answered with `tempo ok` and the
-  state; `effect` or `effect?`, `intro` or `intro?`, `tempo` or `tempo?`
-  are answered with the names (and the colour), or `effect none` / `intro
-  none` / `tempo none` before any. A name not in the word's table gets an
-  error with the names that are (`effect error: no such effect (the names:
-  thin-ring disc ...)`, the intro's the same way, `tempo error: no such state
-  (on or off)`), a colour without a name gets `effect error: a colour alone
-  picks no effect: name one`, and neither changes anything.
+- the pick of the effects, which of the effects built into a half's image draw
+  and in which colour (`lantern/effect/mask`: the mask, then the colour;
+  [src/effect.c](src/effect.c)), so that the effect changes without a flash;
+- the pick of the intro, which of the intros built in the boot light plays
+  (`lantern/intro/mask`, [src/intro.c](src/intro.c));
+- the pick of the tempo, whether the effects run faster the faster you type
+  (`lantern/tempo/mask`, on or off; [src/tempo.c](src/tempo.c)).
+
+The image carries every effect and intro the conf builds, and the tempo when it
+does. With a pick, and without one, a half does this:
+
+- **Effects.** It draws the picked effects it has, every one of them over the
+  last when the pick names several. With no pick stored, or none of its effects
+  built, it draws the one the Kconfig choice `LANTERN_EFFECT_DEFAULT` names
+  (`CONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING` and so on, one member per built
+  effect; without a line the stain when it is built, else the first built
+  effect).
+- **Intro.** It plays the picked intro when it has it, else the one
+  `LANTERN_INTRO_DEFAULT` names (`CONFIG_LANTERN_INTRO_DEFAULT_BANDS`,
+  `CONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES`; without a line the star waves when
+  built, else the bands).
+- **Tempo.** It runs the tempo as picked, and with no pick stored as
+  `CONFIG_LANTERN_TEMPO_DEFAULT` says (y).
+
+These defaults are the only picks a keyboard without a host has, unless a key of
+its central's keymap picks (Without a host, below).
+
+- The host writes a text line on the central's USB CDC ACM port
   ([src/port.c](src/port.c) is the grammar; `tools/lantern_port.py` writes the
-  line and prints the reply, The host, below.)
+  line and prints the reply, The host, below):
+  - `effect <name> [<name> ...] [RRGGBB]` picks these effects on every half and
+    the central, answered with `effect ok`, the pick's names in the table's
+    order and the colour when set. With a colour every picked effect draws in
+    it, the stain dyes in it, and the picture keeps the palette's colours
+    (`000000` is none). Without one the effects draw in their own colours from
+    the palette.
+  - `intro <name>` picks the intro the same way, one name (two get
+    `intro error: one intro at a time`), answered with `intro ok` and the name.
+  - `tempo on` or `tempo off` picks the tempo (both at once get
+    `tempo error: on or off, not both`), answered with `tempo ok` and the state.
+  - `effect` or `effect?`, `intro` or `intro?`, `tempo` or `tempo?` are answered
+    with the names (and the colour), or `effect none` / `intro none` /
+    `tempo none` before any.
+- A name not in the word's table gets an error with the names that are
+  (`effect error: no such effect (the names: thin-ring disc ...)`, the intro's
+  the same way, `tempo error: no such state (on or off)`), a colour without a
+  name gets `effect error: a colour alone picks no effect: name one`, and
+  neither changes anything.
 - `ok` says that the central stored the pick, not that a half draws it: a half
   whose image has none of the picked effects draws its default effect.
 - The names, and the bit each carries on the wire: the effects' are in
@@ -1238,36 +1249,39 @@ instead. The tool passes the word and its arguments through as they are and
 knows no name and no colour: the firmware refuses what it does not know and
 says why (an argument shaped like a reply, `effect none`, is refused here,
 since the firmware would ignore the line: there is no none, a pick names one
-or more of the firmware's names). Exit 0 for `ok` or an ask's answer, 1 for an
-error reply, no reply (an image without `CONFIG_LANTERN_PORT`, or another
-program reading the port, which takes the reply) or no device, 2 for bad
-usage. `--wait S` first polls up to S seconds for the device (plugged in,
-rebooting, hidden by a KVM switch), tries again within the same S when it
-goes away meanwhile, and asks again while the central answers `not ready`
-(its USB up before its settings loaded), but not a port that cannot be
-opened for another reason (no permission, another program holding it);
-`--timeout S` (3) bounds the write and then the reply, after up to three
-seconds of reading away what arrived earlier. On Linux the port needs the
-permission to open it (the `dialout` group, or a udev rule).
+or more of the firmware's names). Exit 0 for `ok` or the answer to an ask, 1
+for an error reply, no reply (an image without `CONFIG_LANTERN_PORT`, or
+another program reading the port, which takes the reply) or no device, 2 for
+bad usage. `--wait S` first polls up to S seconds for the device (plugged in,
+rebooting, hidden by a KVM switch), tries again within the same S when it goes
+away meanwhile, and asks again while the central answers `not ready` (its USB
+up before its settings loaded), but not a port that cannot be opened for
+another reason (no permission, another program holding it); `--timeout S` (3)
+bounds the write and then the reply, after up to three seconds of reading away
+what arrived earlier. On Linux the port needs the permission to open it (the
+`dialout` group, or a udev rule).
 
 A host of your own writes the same lines and keeps to what the tool does:
-the port opened raw, 8N1 at 115200, DTR and RTS raised, and 115200 the only
-rate it ever sets (1200 baud is zmk-vfx-beacon's bootloader entry on a central
-that builds it, 2400 its screen dump); before the line, more spaces than
-the central's line buffer holds (the tool sends 1024) and a newline, so
-that whatever a lost connection left in the buffer overflows with them and
-is dropped at the newline without a reply, where a bare newline would
-complete the leftover, run it when it is a command (a set typed in a
-terminal and never sent) and answer it, the answer passing for the line's;
-then one line at a time, its reply awaited (the central keeps two lines
-waiting and drops a third); the reply read at the start of a line by its
-word, since a logging image's log lines pass by and one may be finished
-after it; `ok` read as stored on the central and queued for the halves, a
-half that is away getting it a second after its next battery report;
-nothing shaped like a reply ever written (`<word> ok ...`, `<word> none`,
-`<word> error: ...`: the central ignores such a line, so an echoing terminal
-cannot start a loop, but a host that answered replies would); and one
-reader of the port at a time.
+
+- It opens the port raw, 8N1 at 115200, with DTR and RTS raised, and 115200 is
+  the only rate it ever sets (1200 baud is zmk-vfx-beacon's bootloader entry on
+  a central that builds it, 2400 its screen dump).
+- Before the line it writes more spaces than the central's line buffer holds
+  (the tool sends 1024) and a newline. Whatever a lost connection left in the
+  buffer overflows with them and is dropped at the newline without a reply. A
+  bare newline would complete the leftover, run it when it is a command (a set
+  typed in a terminal and never sent) and answer it, the answer passing for the
+  line's.
+- It writes one line at a time and awaits its reply (the central keeps two lines
+  waiting and drops a third).
+- It reads the reply at the start of a line by its word, since a logging image's
+  log lines pass by and one may be finished after it.
+- It reads `ok` as stored on the central and queued for the halves. A half that
+  is away gets it a second after its next battery report.
+- It never writes anything shaped like a reply (`<word> ok ...`, `<word> none`,
+  `<word> error: ...`). The central ignores such a line, so an echoing terminal
+  cannot start a loop, but a host that answered replies would.
+- Only one program reads the port at a time.
 
 The keys can also take the colours of the sprite that
 [zmk-vfx-beacon](https://github.com/akira-toriyama/zmk-vfx-beacon)'s Prospector
@@ -1285,32 +1299,39 @@ Dongle plays, once or every morning:
 ```
 
 `build.sh` needs Docker and rsync, on macOS or Linux. It keeps a west workspace
-under `~/.cache/zmk-vfx-lantern`, which one run at a time uses, and puts the
-images in `firmware/`. The harness needs clang, on macOS or Linux, and no
-Docker; a change under `src/` has to pass it.
+under `~/.cache/zmk-vfx-lantern` and puts the images in `firmware/`. The harness
+needs clang, on macOS or Linux, and no Docker; a change under `src/` has to pass
+it.
 
-The images are build checks, not a keyboard's firmware: both halves of the
-Cyboard Imprint (Cyboard's stock config plus the consumer-side lines of
-[config/imprint.overlay](config/imprint.overlay), with the rail; the left half
-on the module's defaults, the right half a whole consumer's half, every effect
-and both intros over the no picture, with the tempo and the wake:
-[config/imprint_right.conf](config/imprint_right.conf)) and its `imprint_dongle`
-shield, the split central with the port, and both halves of ZMK's Corne on the
-nice!nano ([config/corne.dtsi](config/corne.dtsi), which each half's overlay
-includes: no rail, no `slots`, no `coords`, the places from the shield's
-physical layout; the left half the central with the port its board lacks,
-[config/corne_left.overlay](config/corne_left.overlay)), and ZMK's Reviung41 on
-the nice!nano, a keyboard that is not a split, with the port on the keyboard
-([config/reviung41.overlay](config/reviung41.overlay)). A consumer's keymap and
-roles are its own, and no check build's `positions` is a measurement: each Corne
-half lists its own keys in key order, the two Imprint halves share one list. CI
-builds the same targets where a pull request or a push to `main` changes a file
-that the build reads, and weekly against the moving branches, failing one where
-a line of its conf does not take (Kconfig only warns). On a pull request, the
-summary of each build job says how the image compares with the base branch's:
-byte-identical, or the change in FLASH and RAM.
-CI runs the harness where a pull request changes `src/`, and the host
-tool's tests, `python3 -m unittest discover tools`, on Linux and macOS (a
+One build runs at a time on a machine: a second one says which run it waits for
+and starts when that one ends. The `build.sh` of zmk-vfx-beacon and the
+`build-zmk.sh` of the one consumer, below, wait in the same line.
+
+The images are build checks, not a keyboard's firmware:
+
+- Both halves of the Cyboard Imprint: Cyboard's stock config plus the
+  consumer-side lines of [config/imprint.overlay](config/imprint.overlay), with
+  the rail. The left half is on the module's defaults. The right half is a whole
+  consumer's half, every effect and both intros over the no picture, with the
+  tempo and the wake ([config/imprint_right.conf](config/imprint_right.conf)).
+- The Imprint's `imprint_dongle` shield, the split central with the port.
+- Both halves of ZMK's Corne on the nice!nano
+  ([config/corne.dtsi](config/corne.dtsi), which each half's overlay includes):
+  no rail, no `slots`, no `coords`, the places from the shield's physical
+  layout. The left half is the central, with the port its board lacks
+  ([config/corne_left.overlay](config/corne_left.overlay)).
+- ZMK's Reviung41 on the nice!nano, a keyboard that is not a split, with the
+  port on the keyboard ([config/reviung41.overlay](config/reviung41.overlay)).
+
+A consumer's keymap and roles are its own, and no check build's `positions` is a
+measurement: each Corne half lists its own keys in key order, the two Imprint
+halves share one list. CI builds the same targets where a pull request or a push
+to `main` changes a file that the build reads, and weekly against the moving
+branches, failing one where a line of its conf does not take (Kconfig only
+warns). On a pull request, the summary of each build job says how the image
+compares with the base branch's: byte-identical, or the change in FLASH and RAM.
+CI runs the harness where a pull request changes `src/`, and the host tool's
+tests, `python3 -m unittest discover tools`, on Linux and macOS (a
 pseudo-terminal stands for the port). Every push to `main` refreshes one rolling
 draft release of the notes, with nothing attached; publishing the draft by hand
 creates the tag.
