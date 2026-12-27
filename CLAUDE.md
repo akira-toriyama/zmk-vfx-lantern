@@ -406,8 +406,8 @@ how to build. Usage: [README.md](README.md). English only.
     no summary: `gh run view <run> --log | grep '\*\*'` prints the lines. The
     step never turns the job red.
   - The job `Build (akira-toriyama/canon, imprint_dongle)` builds canon's main
-    with this checkout in place of its pin, on a pull request and a manual run.
-    It is no required check: a change that canon has to follow stays red until
+    with this checkout in place of its pin, on a pull request that changes a
+    file the build reads and on a manual run. It is no required check: a change that canon has to follow stays red until
     canon's main has its half.
   - `shellcheck.yml`; the fleet gates. `release.yml` keeps a rolling draft
     release of the notes alone (glyph's reusable, verdict-only: the module ships
