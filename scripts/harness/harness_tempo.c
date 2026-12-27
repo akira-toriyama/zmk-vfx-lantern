@@ -7,10 +7,10 @@
  * heatmap untouched (its heat on the real clock), the blank dropping the beats,
  * stale beats cleared, and none coming back when the hits' 18-bit clock wraps
  * (a beat keeps the whole clock), a press noted while the beats are counted
- * never cleared as stale, the beams, the dart, the stain's ring and the disc
- * under the tempo within the cap, a press that a combo raises twice counted
- * once, in the hits, their numbers and the beats, and the water drawing the same
- * frames with the tempo picked on and off. */
+ * never cleared as stale, the beams, the dart, the stain's ring, the disc and
+ * the pinwheel under the tempo within the cap, a press that a combo raises twice
+ * counted once, in the hits, their numbers and the beats, and the water drawing
+ * the same frames with the tempo picked on and off. */
 #include <math.h>
 
 #include "engine.h"
@@ -303,10 +303,12 @@ int main(void) {
     CHECK(tempo_f >= 272, "7: tempo %u", tempo_f);
 
     /* 8. the effects on the tempo but the crossing ring (above): a burst,
-     * frames to the end, every frame within the cap (each skips a hit at or
-     * past its life before any fade). */
+     * frames to the end, every frame within the cap, and dark but for the dye
+     * once the tempo has taken every live hit past the effect's life (each skips
+     * such a hit before any fade). */
     const uint32_t picks[] = {LANTERN_EFFECT_BEAMS, LANTERN_EFFECT_DART,
-                              LANTERN_EFFECT_THIN_RING | LANTERN_EFFECT_STAIN, LANTERN_EFFECT_DISC};
+                              LANTERN_EFFECT_THIN_RING | LANTERN_EFFECT_STAIN, LANTERN_EFFECT_DISC,
+                              LANTERN_EFFECT_PINWHEEL};
     for (size_t q = 0; q < ARRAY_SIZE(picks); q++) {
         t = 300000 + 20000 * (uint32_t)q;
         fake_now = t;
@@ -319,15 +321,24 @@ int main(void) {
             CHECK(sum <= CAP, "8: pick %x sum %u > CAP at press %u", picks[q], sum, p);
         }
         CHECK(tempo_f >= 400, "8: pick %x tempo %u", picks[q], tempo_f);
+        told = 0;
         for (uint32_t k = 1; k <= 400; k++) {
-            uint32_t sum;
-            frame(t + 800 + 30 * k, &moving, &sum);
+            uint32_t sum, youngest = UINT32_MAX;
+            size_t lit_n = frame(t + 800 + 30 * k, &moving, &sum);
             CHECK(sum <= CAP, "8: pick %x sum %u > CAP at frame %u", picks[q], sum, k);
+            for (int h = 0; h < live_hits(); h++) {
+                youngest = MIN(youngest, tempo_ages[h]);
+            }
+            if (moving && youngest >= effects_life(picks[q])) {
+                CHECK(lit_n == (size_t)dyed(), "8: pick %x: %zu lit at frame %u, past the life", picks[q], lit_n, k);
+                told++;
+            }
             if (!moving) {
                 break;
             }
         }
         CHECK(!moving, "8: pick %x still moving", picks[q]);
+        CHECK(told > 0, "8: pick %x: no frame with every hit past the life", picks[q]);
     }
 
     /* 9. the pick: off hands every entry the real ages and rests the tempo,

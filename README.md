@@ -6,10 +6,10 @@ battery and after the idle timeout, and plays an intro at boot and whenever a
 cable is plugged in. It paints the keys from a palette of six colours the host
 hands the keyboard over USB (or the conf's colours until it does), and draws
 an effect from every key you press: a ring, a disc, a stain, a ring crossing
-both halves, beams, water, a dart or a heatmap. The effect draws in the
-palette's colours or in one colour of the host's choosing, and runs faster the
-faster you type when the host says so. Or, while you hold a layer, the module
-lights the keys that layer gives a meaning, in its colour.
+both halves, beams, water, a dart, a heatmap or a pinwheel. The effect draws in
+the palette's colours or in one colour of the host's choosing, and runs faster
+the faster you type when the host says so. Or, while you hold a layer, the
+module lights the keys that layer gives a meaning, in its colour.
 
 The host's channel is a USB port of the central, the device that runs the
 keymap: a split's central (a half or a dongle), or the keyboard itself when
@@ -36,6 +36,7 @@ of them run in tests on a computer, but not tried on a keyboard:
   the physical layout;
 - the LED rail on a nice!nano, and on any board the rail's drop at a soft off;
 - the keys that pick: `&effect`, `&effect_next`, `&intro` and `&tempo`;
+- the pinwheel;
 - the host's port beside ZMK Studio's;
 - a keyboard that is not a split.
 
@@ -524,6 +525,7 @@ says how to add one.
   | The water: waves spread from the key and add up where they meet | `CONFIG_LANTERN_WATER=y` | `water` | 32 | places |
   | The dart: a bar runs from the key across the rows to the far side of the board | `CONFIG_LANTERN_DART=y` | `dart` | 64 | places |
   | The heatmap: the keys you type most glow, and cool when you stop | `CONFIG_LANTERN_HEATMAP=y` | `heatmap` | 1024 | places |
+  | The pinwheel: two arms turn once round the key, in a wheel of the palette's colours | `CONFIG_LANTERN_PINWHEEL=y` | `pinwheel` | 2048 | places |
   | The layer keys: while you hold a layer, the keys it binds light in its colour | `CONFIG_LANTERN_LAYER_KEYS=y` | `layer-keys` | 256 | a BLE split, the `layer` node |
 
   The port's name is the host's word for the effect ([The picks](#the-picks)),
@@ -816,8 +818,8 @@ workflow (Building this repository, below).
   sensor or pointing input counts for ZMK's idle, not for the stages. The
   colours are the palette's, the host's or the conf's. One colour, or none:
   the bands until the dark.
-- The effects: a picture that moves after a key, the eight below, and the layer
-  keys, which follow the held layer instead (below the heatmap). The conf builds
+- The effects: a picture that moves after a key, the nine below, and the layer
+  keys, which follow the held layer instead (below the pinwheel). The conf builds
   the ones it wants into the image, and the pick says which of them draw (The
   picks, below): the host's, kept across boots, or without one the effect the
   Kconfig choice `LANTERN_EFFECT_DEFAULT` names, in the pick's colour or the
@@ -832,12 +834,13 @@ workflow (Building this repository, below).
   the board, the thin ring its half, a bar until it has run the board's width;
   measured from the keys' places at boot), so a wider board keeps it in sight;
   the beams keep the design's fade, which answers to the gap between the halves,
-  and the heatmap the 6.7 s its hottest key takes to cool (a life of seven). A
-  frame keeps moving while a press is within the picked effects' life. The
-  presses an effect still draws sit in a ring of sixteen, both halves together
-  (the heatmap keeps its heat past it): more presses than that within the
-  longest picked life (ten a second on a 29-LED half with the crossing ring,
-  fewer on a larger board) drop the oldest press's effect in one frame.
+  the heatmap the 6.7 s its hottest key takes to cool (a life of seven), and the
+  pinwheel the second its arms take to turn. A frame keeps moving while a press
+  is within the picked effects' life. The presses an effect still draws sit in a
+  ring of sixteen, both halves together (the heatmap keeps its heat past it):
+  more presses than that within the longest picked life (ten a second on a
+  29-LED half with the crossing ring, fewer on a larger board) drop the oldest
+  press's effect in one frame.
 - The thin ring (`CONFIG_LANTERN_THIN_RING`; the pick's `thin-ring`): from
   each key this half presses (and, with the hit below, from the other half's
   keys too, in across the split) a ring one key wide spreads at twelve key
@@ -928,6 +931,18 @@ workflow (Building this repository, below).
   heat itself, so a burst of typing past the engine's ring of sixteen
   presses cools every key to its end; more than sixteen presses of both
   halves within one frame, and the oldest never count.
+- The pinwheel (`CONFIG_LANTERN_PINWHEEL`; the pick's `pinwheel`): two opposite
+  arms start along each pressed key's row and turn once round the key in a
+  second, fading out as they turn (clockwise round a key left of the board's
+  middle, the other way round one right of it). An arm is full on its line and
+  gone an eighth of a turn from it, and four and a half key units long, fading
+  over the last one and a half. Its colour is the way from the pressed key: the
+  palette's first colour to the right, the last to the left and the others
+  between, above and below alike, at full brightness within the frame's cap. So
+  the arms uncover a wheel of the colours, and both halves draw one press in the
+  same ones. With the hit, the arms of a key within their length of the other
+  half turn over that half's keys too, as a thumb's do. A key under the arms of
+  two presses shows the stronger one's colour.
 - The layer keys (`CONFIG_LANTERN_LAYER_KEYS`; the pick's `layer-keys`; a BLE
   split's alone, since the split central sends the layer: it needs the layer
   node on this half and on the central, below): while you hold a layer that the
@@ -953,9 +968,9 @@ workflow (Building this repository, below).
   in place of its own source above (the stain dyes in it too); the picture
   keeps the palette's colours.
 - The tempo (`CONFIG_LANTERN_TEMPO`; the pick's `tempo on` and `tempo off`):
-  the thin ring, the disc, the stain's ring, the crossing ring, the beams and
-  the dart run faster the faster you type, up to twice their speed at eight
-  presses a second over the last two seconds, both halves' presses where the
+  the thin ring, the disc, the stain's ring, the crossing ring, the beams, the
+  dart and the pinwheel run faster the faster you type, up to twice their speed
+  at eight presses a second over the last two seconds, both halves' presses where the
   hit carries them, and back to their own speed within a couple of seconds of
   the typing slowing. The speed changes smoothly (a time constant of about a
   quarter second), never by a step, and a ring in flight bends its speed
@@ -1032,9 +1047,10 @@ countdown's clock ignores it, and dark for idle it lights at it, the wake
 needs none, counting the other half's keys through its own listener, as
 ZMK's idle does there). The crossing
 ring draws it from the other half's key; the beams, the thin ring, the
-disc, the water and the dart do too, in their own colours (the beams' row
-comes in across the split, the water's waves low, the dart's bar on its
-way; the heatmap warms nothing from it), the stain dyes with it, and it
+disc, the water, the dart and the pinwheel do too, in their own colours (the
+beams' row comes in across the split, the water's waves low, the dart's bar on
+its way, the pinwheel's arms from a key near the split; the heatmap warms
+nothing from it), the stain dyes with it, and it
 counts in the press count the thin ring's colours follow. Delivery is not
 confirmed, as the palette's, and the
 hits share the central's run queue with the palette (the source says what a

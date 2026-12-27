@@ -20,9 +20,9 @@
 # Steps (the programs, both halves where a half matters; the flags are each
 # program's Kconfig combination, written out here):
 #   effects  harness_engine (what the engine does for every effect a press
-#            starts), _effect, _dart, _water, _beams, _heatmap and
-#            _star_waves: canon's halves' effects and intros without the
-#            tempo, the layer keys only in the heatmap's program
+#            starts), _effect, _dart, _water, _beams, _pinwheel, _heatmap
+#            and _star_waves: canon's halves' effects and intros without
+#            the tempo, the layer keys only in the heatmap's program
 #   colour   harness_colour (the pick's colour) over the bands and the no
 #            picture, and harness_next (the effect-next cycle)
 #   colours  harness_colours: the conf's colours (CONFIG_LANTERN_COLOUR_0 to _5)
@@ -148,7 +148,7 @@ KEYS=("${ENGINE[@]}" "${COLOURS_0[@]}")
 # The table's effects but the layer keys, whose symbol the steps add.
 EFFECTS_ALL=(-DCONFIG_LANTERN_THIN_RING=1 -DCONFIG_LANTERN_DISC=1 -DCONFIG_LANTERN_STAIN=1
   -DCONFIG_LANTERN_CROSS_RING=1 -DCONFIG_LANTERN_BEAMS=1 -DCONFIG_LANTERN_WATER=1 -DCONFIG_LANTERN_DART=1
-  -DCONFIG_LANTERN_HEATMAP=1)
+  -DCONFIG_LANTERN_HEATMAP=1 -DCONFIG_LANTERN_PINWHEEL=1)
 STARS=-DCONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=1
 # canon's halves but the effects, the picture and the defaults a step sets.
 HALVES=(-DCONFIG_LANTERN_INTRO=1 -DCONFIG_LANTERN_INTROS=1 -DCONFIG_LANTERN_INTRO_BANDS=1
@@ -215,7 +215,7 @@ step_effects() {
   local fl=("${KEYS[@]}" "${HALVES[@]}" "$STARS" "${EFFECTS_ALL[@]}" -DCONFIG_LANTERN_NO_PICTURE=1
     -DCONFIG_LANTERN_EFFECT_COLOUR=0x0)
   local prog half
-  for prog in engine effect dart water beams; do
+  for prog in engine effect dart water beams pinwheel; do
     for half in LEFT RIGHT; do
       build "h_${prog}_$half" stubs.h "harness_$prog.c" "-DHALF_$half" "${fl[@]}" && run "h_${prog}_$half"
     done
@@ -419,6 +419,8 @@ step_combos() {
     -DCONFIG_LANTERN_EFFECT_DEFAULT_DART=1
   combo heatmap "${bands[@]}" -DCONFIG_LANTERN_BANDS=1 "${eff[@]}" -DCONFIG_LANTERN_HEATMAP=1 \
     -DCONFIG_LANTERN_EFFECT_DEFAULT_HEATMAP=1
+  combo pinwheel "${bands[@]}" -DCONFIG_LANTERN_BANDS=1 "${eff[@]}" -DCONFIG_LANTERN_PINWHEEL=1 \
+    -DCONFIG_LANTERN_EFFECT_DEFAULT_PINWHEEL=1
   combo heatmap-nopic-noboot -DCONFIG_LANTERN_NO_PICTURE=1 "${eff[@]}" -DCONFIG_LANTERN_HEATMAP=1 \
     -DCONFIG_LANTERN_EFFECT_DEFAULT_HEATMAP=1
   combo ring-noboot -DCONFIG_LANTERN_BANDS=1 "${eff[@]}" -DCONFIG_LANTERN_THIN_RING=1 \
