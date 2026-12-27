@@ -36,7 +36,6 @@ of them run in tests on a computer, but not tried on a keyboard:
   the physical layout;
 - the LED rail on a nice!nano, and on any board the rail's drop at a soft off;
 - the keys that pick: `&effect`, `&effect_next`, `&intro` and `&tempo`;
-- the pinwheel and the bars;
 - the host's port beside ZMK Studio's;
 - a keyboard that is not a split.
 
