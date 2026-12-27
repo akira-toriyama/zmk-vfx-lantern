@@ -277,7 +277,7 @@ struct hit {
 #define LANTERN_EFFECT_LIFE_MAX_MS 10000
 
 /* An effect's life: the design's, or the board's when that is longer (a ring
- * until it has left the board, a bar until it has run the board's width),
+ * until it has left the board, the dart until it has run the board's width),
  * and never past LANTERN_EFFECT_LIFE_MAX_MS. */
 static inline uint32_t lantern_life(uint32_t design_ms, uint32_t board_ms) {
     return MIN(MAX(design_ms, board_ms), LANTERN_EFFECT_LIFE_MAX_MS);

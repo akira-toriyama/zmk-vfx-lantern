@@ -832,7 +832,7 @@ workflow (Building this repository, below).
   (`CONFIG_LANTERN_PICTURE_BRIGHTNESS`) must stay below 100 %, except with the
   no picture (asserted). An effect lives its design's time after a press, or on
   a larger board the time its shape needs to cross it (a ring until it has left
-  the board, the thin ring its half, a bar until it has run the board's width;
+  the board, the thin ring its half, the dart until it has run the board's width;
   measured from the keys' places at boot), so a wider board keeps it in sight;
   the beams keep the design's fade, which answers to the gap between the halves,
   the heatmap the 6.7 s its hottest key takes to cool (a life of seven), the

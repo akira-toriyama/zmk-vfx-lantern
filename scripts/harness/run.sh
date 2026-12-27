@@ -80,7 +80,8 @@
 # combo line of its own; a program checks what it looks like, built and run in
 # a step. An effect also joins harness_engine.c's table, with one line, and
 # harness_tempo.c's picks[] when it runs on the tempo, or own_time[] when it
-# draws a press by its age and does not, and harness_effect.c takes the new count; harness_colour.c and harness_dump.c
+# draws a press by its age and does not, and harness_effect.c takes the new
+# count; harness_colour.c and harness_dump.c
 # read the effects from src/effect.h. An intro joins harness_intro.c's picks and
 # its length check, and gets a build of its own in step_intro when it can be the
 # default.
