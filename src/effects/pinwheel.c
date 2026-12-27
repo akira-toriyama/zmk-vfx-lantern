@@ -30,7 +30,7 @@
  *   a thumb's arms sweep the other half's thumbs too. Neither it nor the turn
  *   follows the board's size, so the life has no board term.
  * - The direction is an octant and a ratio in it, integers as src/frame.h asks:
- *   at most four degrees off, which the arm's width hides.
+ *   at most five and a half degrees off, which the arm's width hides.
  */
 
 #include <stdbool.h>
