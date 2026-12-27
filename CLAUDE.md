@@ -39,7 +39,7 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
       10 秒ごとに撒き直す（`CONFIG_LANTERN_SCATTER`、`CONFIG_LANTERN_SCATTER_MS`）。
     - no picture: effect の下で、どのキーも黒い。boot light は変わらず intro になる
       （`CONFIG_LANTERN_NO_PICTURE`）。
-  - effect: キーの後に picture を動かす thin ring、disc、stain、crossing ring、beams、water、dart、
+  - effect: 打鍵の後に picture を動かす thin ring、disc、stain、crossing ring、beams、water、dart、
     heatmap と、押さえている layer に従う layer keys。
     - symbol は `CONFIG_LANTERN_THIN_RING`、`CONFIG_LANTERN_DISC`、`CONFIG_LANTERN_STAIN`、
       `CONFIG_LANTERN_CROSS_RING`、`CONFIG_LANTERN_BEAMS`、`CONFIG_LANTERN_WATER`、
@@ -182,8 +182,8 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     の節の「consumer 向けの文章がここに残すもの」の項目にある。
   - README が link する `config/` のファイルのコメントは、canon の名前を、1 ファイルに多くても 1 度、
     アドレスを付けて出す。task の id は書かない。
-  - 実機の事実とその日付は、「不変条件」の節の最後の項目「実機の記録」に書く。README の Status は、
-    まだキーボードで動かしていないものを挙げる。この 2 つは一緒に変える。
+  - 実機の事実とその日付は、「不変条件」の節の最後の項目「実機の記録（hardware record）」に書く。
+    README の Status は、まだキーボードで動かしていないものを挙げる。この 2 つは一緒に変える。
 - `src/` と `scripts/harness/` のコメントは、今効いている理由を持ち、task の id も経緯も持たない
   （zmk-vfx-lantern#104）。1 つの理由は 1 か所にだけ、それに従って動くファイルの header に置く。
 
@@ -373,9 +373,10 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
   （canon t-c95r、2026-11-08）。ZMK の `unified-zmk-config-template` の fork で、
   README の manifest（ZMK の `main`、この module は commit で pin）、README の snippet から書いた
   Corne の overlay と conf、`build-user-config.yml@main` に向けた template の `build.yml` を持つ。
-  - fork なのは意図したものである。fleet の fleet-sync と repo-settings-sync は、
-    所有者の fork でない repository すべてに配るので、ふつうのユーザーのものに見えるべき repository に
-    fleet の gate（`@main` の reusable を落とす、zizmor の hash-pinning）を置くことになる。
+  - fork なのは意図したものである。fleet の fleet-sync と repo-settings-sync は、所有者の
+    repository のうち、fork でないものすべてに配る。fork でなければ、ふつうのユーザーのものに
+    見えるべきこの repository にも、fleet の gate（`@main` の reusable を落とす、zizmor の
+    hash-pinning）が置かれる。
   - fork の Actions は有効にするまで off なので、
     `gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true` で有効にした。
   - その pin は、README の最小の構成が変わったときに手で上げ、ここでの merge のたびには決して上げない
@@ -403,7 +404,7 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     settle は 0 ms。canon t-41g7）。電源は board のもので、ZMK の `ext_power` driver が動かすか、
     常に on である。消灯は黒い frame になり、電源を切れない LED では節約が無くなる。
     電源が `ext_power` driver のものなら、driver が保存した off は boot で戻り、
-    その後 module は電源の無い LED に描く。症状と直し方は README の「Nothing lights」にある。
+    そうなると module は電源の無い LED に描く。症状と直し方は README の「Nothing lights」にある。
 - **half では ZMK の underglow を off のままにする（`CONFIG_ZMK_RGB_UNDERGLOW=n`、
   `src/keys.c` で assert する）。strip に書くのは module だけである。** `rgb_underglow.c` は、
   on の間は 50 ms の tick ごとに、すべての LED を自分の 1 色と effect で描き直す。on と色の状態も、
@@ -424,7 +425,7 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     望む状態は atomic、2 回の submit は 1 回にまとまる）。`led_strip_update_rgb()` は SPI の転送の間
     block するので、ZMK がキーの event を処理する system work queue にも、half が palette の behavior を
     動かす Bluetooth の receive queue にも置かない。
-  - 呼ぶ側が伝えるのは、点灯、消灯、変わったこと、そして boot light をいつまで続けるかで、
+  - 呼ぶ側が伝えるのは、点灯、消灯、変わったこと、そして boot light の始まりと終わりで、
     pixel には決して触らない。`lantern_keys_boot_light()` は intro が build するもので
     （`CONFIG_LANTERN_INTROS`）、on と言われると、pick を決め、intro を始め、その長さを返す。
   - boot light は、boot のときと USB の給電が始まったときに始まり（`src/on_usb_power.c` の listener。
@@ -441,9 +442,9 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     ごとに picture を変える。ZMK が最後の入力の時刻を外に出さないからである。この時計は、
     消灯中も含めて、その half 自身のキーを数える。split central にはもう一方の half の position の
     event も届くが、数えない。
-  - 点灯は、この時計を最初からにはしない。しばらく前に打った half にケーブルを挿すと、
+  - 点灯しても、この時計は最初に戻らない。しばらく前に打った half にケーブルを挿すと、
     そのキーの時刻が示す stage で点灯する（Opus の review、2026-10-20）。ただし idle の timeout を
-    過ぎていれば、最初からにする。この時計が数えないものが half を点灯させたしるしだからである。
+    過ぎていれば、最初に戻る。この時計が数えないものが half を点灯させたしるしだからである。
     それは sensor か pointing の入力（canon t-gsm2: Imprint の trackball は使っていない）か、
     もう一方の half のキーで、後者は split central では ZMK の activity を、
     peripheral では wake を通して届く。
@@ -561,8 +562,8 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     `src/intro.h`、`src/tempo.h` の bit の mask。param2 = effect では色、intro と tempo では 0。
     release は、キーのものも含めて何もしない）。
     - **`LANTERN_EFFECT_LIST`、`LANTERN_INTRO_LIST`、`LANTERN_TEMPO_LIST` の bit と名前も
-      同じである**（settings の値、port の word、canon の `dongle.py effect`、`intro`、`tempo`）。
-      行の番号も名前も、決して変えない。新しい intro は、末尾に足す 1 行になる。新しい effect は、
+      wire format である**（settings の値、port の word、canon の `dongle.py effect`、`intro`、
+      `tempo`）。行の番号も名前も、決して変えない。新しい intro は、末尾に足す 1 行になる。新しい effect は、
       次に空いている bit（7 と 9 は決して使わない。下を見る）を取る 1 行で、layer keys の上に入る。
       layer keys は表の最後の行のままにする（`src/effect.h`）。
     - effect の param2 は色で（`0xRRGGBB`、0 は palette の色）、`lantern/effect/mask` の下に mask の
@@ -582,8 +583,9 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     supervision timeout の間は link が残り、その間に中継したものが queue を埋めることがある
     （`src/hit.c` の header）。
   - link の slot は、ZMK の `peripheral_slot_index_for_conn()` から取る。ZMK に header が無いので、
-    `src/relay.c` で宣言している。ZMK がこれを改名するか static にすれば、link が失敗して分かる。
-    signature だけが変わったときは、何も知らせずに通る（C は名前で link する）。
+    `src/relay.c` で宣言している。ZMK がこれを改名するか static にすれば、build の linker が
+    失敗して分かる。signature だけが変わったときは、何も知らせずに通る（C の linker は名前だけを
+    照合する）。
   - `LANTERN_EFFECT_LIST` の bit 7 と 9 は、どの effect のものでもなく、これからも決してどの
     行のものにもしない。7 は、main に届かなかった canon t-6ttk の試用の effect が使い（2026-10-27）、
     9 は、main に届いた日に heatmap に替えてやめた footprints が使った（2026-11-02）。
@@ -689,8 +691,8 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
   header にある**: 行の bit と名前は決して変えず、effect のために `src/keys.c` を変えることも決して
   無い。新しい effect は、README の effect の表（`#the-effects-table`）にも自分の行を足す。
   README で effect の名前と mask を並べているのは、この表だけである。beams と heatmap は、
-  寿命に盤面の項が無い: beams が消えていく速さは half の間の隙間に応じ、heatmap の寿命は、
-  最も熱いキーが冷めるまでである。
+  寿命に盤面の項が無い: beams が消えるまでの時間は half の間の隙間に合わせてあり、
+  heatmap の寿命は、最も熱いキーが冷めるまでである。
 - **新しい intro の手順は `src/intro.h` の header に、その項目の契約は `src/frame.h` の header にある**:
   intro のために `src/keys.c` も `src/on_usb_power.c` も変えない。intro を 1 つも build しなければ
   （`CONFIG_LANTERN_INTRO_BANDS=n` で、ほかも無い）、boot light は無い。
@@ -816,9 +818,9 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     - dongle の palette はその朝のものだったので、set は 1 つも送っていない。
   - 実機についての主張は、ここでも task の本文でも日付を持つ。README のものは日付を持たない（README は
     consumer のもの）。
-- **実機の記録**。この module が動いたただ 1 台のキーボード、canon の Cyboard Imprint のもの。
-  両 half の build は、ZMK の `main` と Cyboard の `zephyr-4.1` に対して通っている（CI と、
-  patch を当てた canon 自身の tree、2026-10-19）。
+- **実機の記録（hardware record）**。この module が動いたただ 1 台のキーボード、
+  canon の Cyboard Imprint のもの。両 half の build は、ZMK の `main` と Cyboard の `zephyr-4.1` に
+  対して通っている（CI と、patch を当てた canon 自身の tree、2026-10-19）。
   - USB の規則と boot light、両 half（canon #263、2026-10-19）: 電池では boot light の後に消灯。
     挿すと点灯、抜くと消灯し、half ごとに独立。ケーブルにつないだままの boot では、点灯したまま。
   - idle の規則（`CONFIG_LANTERN_OFF_WHEN_IDLE`）、右 half、2026-10-19: `CONFIG_ZMK_IDLE_TIMEOUT` を
@@ -893,8 +895,8 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     - slot の既定と、physical layout から取る位置（harness の 10 キーのキーボード、
       Corne の check build）。
     - README が書くとおりの nice!nano の rail（build しただけ）。
-    - split でないキーボード、その port、その送信、hit の無い crossing ring（Reviung41 の check build、
-      port の step。ring は combos の step だけ）。
+    - split でないキーボード、その port、その送信、hit の無い crossing ring。確かめたのは
+      Reviung41 の check build と port の step だけで、ring は combos の step でも確かめた。
 
 ## commit、pull request、fleet のファイル
 
