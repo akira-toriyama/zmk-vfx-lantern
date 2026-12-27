@@ -832,11 +832,11 @@ workflow (Building this repository, below).
   no picture (asserted). An effect lives its design's time after a press, or on
   a larger board the time its shape needs to cross it (a ring until it has left
   the board, the thin ring its half, the dart until it has run the board's width;
-  measured from the keys' places at boot), so a wider board keeps it in sight;
-  the beams keep the design's fade, which answers to the gap between the halves,
-  the heatmap the 6.7 s its hottest key takes to cool (a life of seven), the
-  pinwheel the second its arms take to turn, and the bars the 0.9 s they take to
-  rise and fall. A frame keeps moving while a press is within the picked effects'
+  measured from the keys' places at boot), so a wider board keeps it in sight.
+  Four effects have a fixed life: the beams a second, set for the gap between the
+  halves, the heatmap the 6.7 s its hottest key takes to cool (a life of seven),
+  the pinwheel the second its arms take to turn, and the bars the 0.9 s they take
+  to rise and fall. A frame keeps moving while a press is within the picked effects'
   life. The presses an effect still draws sit in a ring of sixteen, both halves
   together (the heatmap keeps its heat past it): more presses than that within
   the longest picked life (ten a second on a 29-LED half with the crossing ring,
