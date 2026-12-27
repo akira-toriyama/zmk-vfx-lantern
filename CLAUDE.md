@@ -341,6 +341,7 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
       最初の検査には見えず、Opus の review が見つけた）。
   - `src/pick.c` か `src/palette.c` の送信から settings の gate を外した mutant は、この step を落とさない。
     port の gate（`src/port.c` の `ready()`）が先に断るからである（2026-12-27）。
+    port を通らない `&effect_next` のキーは、`src/pick.c` の gate だけが断る。それを確かめる step は無い。
 - CI は、`build.yml` → この repo の reusable `zmk-build.yml`（ZMK のものを使わない理由はその
   中にある）。job の id `build` と job の名前を変えない。required check の
   `build / Build (<board>, <shield>)` が、それでできているからである。
