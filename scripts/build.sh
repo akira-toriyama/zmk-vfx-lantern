@@ -44,7 +44,7 @@
 # --kconfig, whose images differ from it).
 #
 # Turns: one local build at a time on this host, zmk-vfx-beacon's build.sh and
-# canon's build-zmk.sh included and whatever their ZMK_WS
+# akira-toriyama/canon's build-zmk.sh included and whatever their ZMK_WS
 # (~/.cache/zmk-docker-build.lock). A run that finds another one building says
 # which on stderr, waits for it to end and then reads its inputs anew.
 #
@@ -182,10 +182,11 @@ clean_workspace() {
 }
 
 # One local build at a time on this host: zmk-vfx-beacon's build.sh and
-# build-zmk.sh of canon, a keyboard configuration that uses both modules, lock
-# the same file, so its path changes in the three together. The lock is on the
-# descriptor: a killed run gives up its turn by itself, once its docker client
-# has ended too. A host where the file cannot be locked builds without turns.
+# build-zmk.sh of akira-toriyama/canon, a keyboard configuration that uses both
+# modules, lock the same file, so its path changes in the three together. The
+# lock is on the descriptor: a killed run gives up its turn by itself, once its
+# docker client has ended too. A host where the file cannot be locked builds
+# without turns.
 TURN="${HOME:-}/.cache/zmk-docker-build.lock"
 take_turn() {
   local rc ahead shown="" waited=0
