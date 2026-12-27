@@ -194,8 +194,13 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
   workspace は `$ZMK_WS`（既定は `~/.cache/zmk-vfx-lantern`）、image は
   `firmware/<shield>[-logging][-kconfig][-<tag>].uf2`。最後に要約を出す（sha256 の先頭、FLASH、RAM、
   revision）。
-  - 1 つの workspace を使うのは同時に 1 run だけである（`$ZMK_WS/.lock`）。2 つ目の run や `--clean` は、
-    すぐに exit 1 で止まる。
+  - 手元の build は、この Mac で同時に 1 本。zmk-vfx-beacon の `build.sh` と canon の `build-zmk.sh` も
+    同じ順番に並び、`ZMK_WS` を分けても並ぶ（`~/.cache/zmk-docker-build.lock`）。
+    後の run は待っている相手を stderr に出し、空いたら入力を読み直して進むので、
+    始める前に `docker ps` を見なくてよい。
+  - `--clean` は順番に並ばず、workspace の lock（`$ZMK_WS/.lock`）だけを取る。
+    その workspace で build が動いていれば、すぐに exit 1 で止まる。`--clean` が使っている
+    workspace での build も、同じく exit 1 で止まる。
   - `--clean` が消すのは `ws/`、`module/`、`kconfig/`、`output/` だけで、同じ既定の directory にある
     harness の出力は残る。4 つのどれかがあるのに `ws/` と `module/` の両方が揃っていない directory は、
     run が exit 2 で断る。
