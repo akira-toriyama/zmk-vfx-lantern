@@ -678,10 +678,13 @@ config LANTERN_THIN_RING
       second and fades out over a
       second, so it has crossed the half when it is gone; each press takes
       the palette's next colour, at full brightness, and a key under two
-      rings shows the stronger one's colour. Needs the keys' places
-      (LANTERN_GEOMETRY: the lantern,keys node's coords, or the physical
-      layout's, asserted): src/effects/thin_ring.c measures the ring on the
-      board. Default n: a consumer builds the effects it wants to pick from.
+      rings shows the stronger one's colour. Each half counts the presses
+      for itself, so a ring in from the other half takes this half's next
+      colour, which need not be the colour it has there. Needs the keys'
+      places (LANTERN_GEOMETRY: the lantern,keys node's coords, or the
+      physical layout's, asserted): src/effects/thin_ring.c measures the ring
+      on the board. Default n: a consumer builds the effects it wants to pick
+      from.
 
 config LANTERN_DISC
     bool "Build the disc: a disc from each pressed key, brightest at its rim, the palette's colours passing inside"
@@ -718,10 +721,10 @@ config LANTERN_STAIN
       the half is painted over in the palette's colours as you
       type, each press in the palette's next colour (a ring in from the
       other half, LANTERN_HIT, dyes the keys within its reach too, the
-      thumbs first). The dye goes when the
-      countdown changes the picture (LANTERN_COUNTDOWN_STAGE_MS after the
-      last key; the next key brings the picture back and its ring dyes it
-      afresh), when the pick changes and whenever the LEDs light; without
+      thumbs first, in this half's next colour, as the thin ring's). The dye
+      goes when the countdown changes the picture (LANTERN_COUNTDOWN_STAGE_MS
+      after the last key; the next key brings the picture back and its ring
+      dyes it afresh), when the pick changes and whenever the LEDs light; without
       the countdown it stays until the LEDs go dark. Default n, as the thin
       ring.
 

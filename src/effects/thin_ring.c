@@ -16,8 +16,12 @@
  *   crossing when longer, ring_life()), so it has crossed the half when it is
  *   gone; each press takes the palette's next shade (the press's number mod the
  *   shade count), at HI_LEVEL, and an LED under two rings shows the stronger
- *   one's colour at their summed strength. The idea is zmk-rgb-matrix's ripple,
- *   written from its description (its code is no clean room, its author says).
+ *   one's colour at their summed strength. Each half numbers the presses for
+ *   itself, its own and the relayed ones, while it is lit and plays no intro
+ *   (src/keys.c), so a ring in from the other half takes this half's next
+ *   shade, which need not be the shade it has there; the stain dyes in the
+ *   same shade. The idea is zmk-rgb-matrix's ripple, written from its
+ *   description (its code is no clean room, its author says).
  *   The distances are the geometry's (src/frame.h: the keys' places, an integer
  *   square root), so the ring is round on the board, not in the matrix.
  * - The stain: the thin ring dyes the keys it passes. An LED within the

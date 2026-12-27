@@ -844,7 +844,9 @@ workflow (Building this repository, below).
   units a second and fades out over a second, so it has crossed the half when
   it is gone; each press takes the palette's next colour, at full brightness
   within the frame's cap (above), and a key under two rings shows the
-  stronger one's colour.
+  stronger one's colour. Each half counts the presses for itself, so a ring in
+  from the other half takes this half's next colour, which need not be the
+  colour it has there.
 - The disc (`CONFIG_LANTERN_DISC`; the pick's `disc`): from each key this
   half presses (and, with the hit below, from the other half's keys too, the
   disc then living long enough to cross the whole board) a rim spreads at
@@ -860,7 +862,8 @@ workflow (Building this repository, below).
   ring's colour at the picture's brightness from the moment the crest reaches
   it (where two rings have passed, the newer press's colour). So the half is
   painted over in the palette's colours as you type, each press in the next
-  colour (a ring in from the other half dyes the keys within its reach too).
+  colour (a ring in from the other half dyes the keys within its reach too, in
+  this half's next colour, as the thin ring's).
   The dye goes when the countdown changes the picture (the next key brings
   the picture back and its ring dyes it afresh), when the pick changes and
   whenever the LEDs light; without the countdown it stays until the LEDs go
