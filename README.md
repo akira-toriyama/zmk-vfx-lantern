@@ -950,19 +950,19 @@ workflow (Building this repository, below).
   in place of its own source above (the stain dyes in it too); the picture
   keeps the palette's colours.
 - The tempo (`CONFIG_LANTERN_TEMPO`; the pick's `tempo on` and `tempo off`):
-  the effects whose shape grows with a press's age (the thin ring, the disc,
-  the stain's ring, the crossing ring, the beams, the water, the dart) run
-  faster the faster you type, up to twice their speed at eight presses a
-  second over the last two seconds, both halves' presses where the hit
-  carries them, and back to their own speed within a couple of seconds of
+  the thin ring, the disc, the stain's ring, the crossing ring, the beams and
+  the dart run faster the faster you type, up to twice their speed at eight
+  presses a second over the last two seconds, both halves' presses where the
+  hit carries them, and back to their own speed within a couple of seconds of
   the typing slowing. The speed changes smoothly (a time constant of about a
   quarter second), never by a step, and a ring in flight bends its speed
-  without jumping. The heatmap and the layer keys keep their own time, and
-  an effect's life is unchanged, so a ring has left the board before its
-  press goes. Whether it runs is the pick of the tempo (The picks, below),
-  and without one `CONFIG_LANTERN_TEMPO_DEFAULT` (y: it runs). About 270
-  bytes of RAM. rgblight's Velocikey (QMK) and zmk-advanced-underglow-effects-vfx's
-  opacity source, from their idea (nothing copied).
+  without jumping. The water, the heatmap and the layer keys keep their own
+  time (the water would blink at twice its speed). An effect's life is
+  unchanged, so a ring has left the board before its press goes. Whether it
+  runs is the pick of the tempo (The picks, below), and without one
+  `CONFIG_LANTERN_TEMPO_DEFAULT` (y: it runs). About 270 bytes of RAM.
+  rgblight's Velocikey (QMK) and zmk-advanced-underglow-effects-vfx's opacity
+  source, from their idea (nothing copied).
 - The intros: what the boot light plays, the two below. The conf builds the
   ones it wants into the image (`CONFIG_LANTERN_INTRO_BANDS`, on by default;
   `CONFIG_LANTERN_INTRO_STAR_WAVES`), and the pick says which plays (The

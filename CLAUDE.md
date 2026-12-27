@@ -75,7 +75,8 @@ Claude Code のためのメモ: 何が壊れるか、理由がどこにあるか
     （`CONFIG_LANTERN_INTRO`。[src/intro.c](src/intro.c)、binding は `lantern,behavior-intro`。
     canon t-qvgv）。
   - tempo: 打鍵からの時間とともに広がる effect を、直近 2 秒の打鍵が毎秒 8 回になるところで最大の
-    2 倍まで速める。動かすかどうかの pick は、host かキー（`&tempo <mask> 0`）が選ぶ。
+    2 倍まで速める。water だけは、広がるが速めない（理由は [src/effects/water.c](src/effects/water.c)）。
+    動かすかどうかの pick は、host かキー（`&tempo <mask> 0`）が選ぶ。
     symbol は `CONFIG_LANTERN_TEMPO`、`CONFIG_LANTERN_TEMPO_PICK`、`CONFIG_LANTERN_TEMPO_DEFAULT`
     （数えるのは src/hits.c、pick は [src/tempo.c](src/tempo.c)、binding は `lantern,behavior-tempo`。
     canon t-6ttk）。

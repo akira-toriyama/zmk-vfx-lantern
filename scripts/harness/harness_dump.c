@@ -21,7 +21,7 @@
  *   them, and a colour change while the stain dyes;
  * - a burst of presses at eight a second under the crossing ring with the
  *   tempo not picked (the Kconfig default), picked off and picked on, and
- *   under the heatmap and the layer keys, which keep their own time;
+ *   under the water, the heatmap and the layer keys, which keep their own time;
  * - with the scatter, a throw at each light and one mid-ring in each pick;
  * - with the countdown, its tick run at each stage's end from a key on, over
  *   five colours and over three, a key between, and a light a stage and a half
@@ -355,6 +355,8 @@ int main(int argc, char **argv) {
     base += 5000;
     burst("tempo-on", base, LANTERN_EFFECT_CROSS_RING);
     fake_tempo_have = false;
+    base += 5000;
+    burst("tempo-water", base, LANTERN_EFFECT_WATER);
     base += 5000;
     burst("tempo-heatmap", base, LANTERN_EFFECT_HEATMAP);
     base += 5000;

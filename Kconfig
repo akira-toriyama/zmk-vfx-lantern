@@ -603,18 +603,18 @@ config LANTERN_TEMPO
     bool "Build the tempo: the effects run faster the faster you type"
     depends on LANTERN_EFFECTS
     help
-      The tempo (src/hits.c): the effects whose shape grows with a press's
-      age (the thin ring, the disc, the stain's ring, the crossing ring, the
-      beams, the water, the dart) run faster the faster you type, up to
-      twice their speed at eight presses a second over the last two seconds,
-      counting both halves' presses where the hit carries them (LANTERN_HIT),
-      eased with a time constant of about a quarter second so that no ring
-      changes speed by a step; the heatmap and the layer keys keep their own
-      time. An effect's life is unchanged, so a ring on the tempo has left
-      the board before its hit goes. Whether it runs is the pick of the tempo
-      (LANTERN_TEMPO_PICK, on or off from the host), and without a pick
-      LANTERN_TEMPO_DEFAULT. About 270 bytes of RAM. Default n, as the thin
-      ring.
+      The tempo (src/hits.c): the thin ring, the disc, the stain's ring, the
+      crossing ring, the beams and the dart run faster the faster you type,
+      up to twice their speed at eight presses a second over the last two
+      seconds, counting both halves' presses where the hit carries them
+      (LANTERN_HIT), eased with a time constant of about a quarter second so
+      that no ring changes speed by a step; the water, the heatmap and the
+      layer keys keep their own time (the water would blink at twice its
+      speed, src/effects/water.c). An effect's life is unchanged, so a ring
+      on the tempo has left the board before its hit goes. Whether it runs is
+      the pick of the tempo (LANTERN_TEMPO_PICK, on or off from the host), and
+      without a pick LANTERN_TEMPO_DEFAULT. About 270 bytes of RAM. Default n,
+      as the thin ring.
 
 config LANTERN_TEMPO_DEFAULT
     bool "The tempo runs while no pick is stored"
