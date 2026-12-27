@@ -24,7 +24,8 @@ how to build. Usage: [README.md](README.md). English only.
   until the host's palette,
   `CONFIG_LANTERN_BRIGHTNESS`, `CONFIG_LANTERN_PICTURE_BRIGHTNESS`,
   `CONFIG_LANTERN_COUNTDOWN`,
-  `CONFIG_LANTERN_COUNTDOWN_STAGE_MS`; [src/keys.c](src/keys.c), binding
+  `CONFIG_LANTERN_COUNTDOWN_STAGE_MS`; [src/keys.c](src/keys.c), the node's
+  tables and the board's measure [src/board.c](src/board.c), binding
   `lantern,keys`: the strip and `positions` required, `slots` optional,
   every key slot 0 without, `coords` optional where the keyboard has a
   `zmk,physical-layout`, whose key centres place the keys then); the
@@ -49,8 +50,8 @@ how to build. Usage: [README.md](README.md). English only.
   `CONFIG_LANTERN_LAYER_KEYS`, each built into the
   image by the consumer's conf, off by default;
   one file an effect under src/effects/ on the engine of src/keys.c, the
-  table and the node's `coords` through src/frame.h and
-  `CONFIG_LANTERN_GEOMETRY`), and the
+  presses they draw from [src/hits.c](src/hits.c), the table and the node's
+  `coords` through src/frame.h and `CONFIG_LANTERN_GEOMETRY`), and the
   pick of which built effects draw and in which colour, the host's over the
   central's port or a key's (`&effect <mask> <colour>`), kept across boots,
   or the Kconfig choice `LANTERN_EFFECT_DEFAULT` and `CONFIG_LANTERN_EFFECT_COLOUR`
@@ -83,11 +84,13 @@ how to build. Usage: [README.md](README.md). English only.
   as fast at eight presses a second over the last two seconds, and the pick
   of whether it runs, the host's or a key's (`&tempo <mask> 0`)
   (`CONFIG_LANTERN_TEMPO`, `CONFIG_LANTERN_TEMPO_PICK`,
-  `CONFIG_LANTERN_TEMPO_DEFAULT`; the counting in src/keys.c, the pick
+  `CONFIG_LANTERN_TEMPO_DEFAULT`; the counting in src/hits.c, the pick
   [src/tempo.c](src/tempo.c), binding `lantern,behavior-tempo`; canon
   t-6ttk); the three picks' one
   mechanism, the store, the save and the resend ([src/pick.c](src/pick.c),
-  `CONFIG_LANTERN_PICK`); the split link's peripheral
+  `CONFIG_LANTERN_PICK`; each pick's file is one `LANTERN_PICK_DEFINE()` of
+  [src/pick.h](src/pick.h), which writes its registrations, and a fourth
+  pick would be another); the split link's peripheral
   latency, 0 while USB powers a split peripheral and the central's on battery
   (`CONFIG_LANTERN_USB_LATENCY`; [src/latency.c](src/latency.c)); the palette: six
   colours the host hands the
@@ -139,8 +142,10 @@ how to build. Usage: [README.md](README.md). English only.
   the countdown off, both intros, every effect, the tempo and, with ZMK's
   sleep off, the wake; canon t-a0c6), so that a change which breaks canon's
   halves fails here first,
-  and ZMK's own Corne shield on the nice!nano (`config/corne.dtsi`, which
-  `config/corne_left.overlay` and `config/corne_right.overlay` include,
+  and ZMK's own Corne shield on the nice!nano (`config/corne.dtsi`, what the
+  halves share, which `config/corne_left.overlay` and
+  `config/corne_right.overlay` include to add their half's `chain-length` and
+  `positions`, since a key position counts across the whole split;
   `config/corne.conf`, `config/corne_left.conf`; canon t-41g7): a standard
   split with a `zmk,physical-layout` and the per-key strip ZMK's underglow
   would drive, built with the least a consumer writes, no `lantern,rail`
@@ -173,7 +178,9 @@ how to build. Usage: [README.md](README.md). English only.
   the check builds compile the palette's and the picks' central side on the
   left halves, the dongle and the Reviung41, their half side on every half. Every check
   build's `lantern,keys` node takes the chain in key order (`positions`), a
-  placeholder a consumer replaces with its measurement.
+  placeholder a consumer replaces with its measurement. The Corne's halves
+  each name their own keys; the Imprint's two halves share one list, which
+  only a build check can.
 - The one consumer, [canon](https://github.com/akira-toriyama/canon), pins
   this repository by commit SHA in its `config/west.yml` and carries the real
   overlays and confs; a merge here reaches the halves with canon's pin bump,
@@ -187,145 +194,121 @@ how to build. Usage: [README.md](README.md). English only.
   `zmk-vfx-lantern`, never the old `zmk-lantern` (canon t-g1p7, 2026-11-09;
   a rename moves all four together, canon's `build-zmk.sh --module` matches
   the module.yml name against its west project).
-- Tasks: on canon's board for now (epic e-exg9).
-- README is written for a consumer, in the order a consumer reads it (the
-  least, then the options, then what it does): no canon task ids, dates or
-  history there (canon t-41g7); they live here. canon is named only in its
-  section The one consumer, the one before License (the one keyboard, its
-  host and its patch), and is "the one consumer" elsewhere. Kconfig help and
-  the bindings' descriptions are a consumer's text under the same rule (canon t-e5pa,
-  2026-11-10): what they carried lives in the item before the hardware
-  record. The hardware record, the last item of Invariants, is where a
-  hardware fact and its date go.
+- Tasks: the furrow board in
+  [akira-toriyama/projects](https://github.com/akira-toriyama/projects). The
+  `canon t-…` ids in this file are its tasks (`.furrow/bodies/<id>.md`).
+- README is written for a consumer, in the order a consumer reads it: what has
+  run on a keyboard (Status), the least, the options, what it does. No canon
+  task ids, dates or history there (canon t-41g7); they live here. canon is
+  named only in its section The one consumer, the one before License (the one
+  keyboard, its host and its patch), and is "the one consumer" elsewhere.
+  - The same rule holds for `docs/sprite-colours.md`, which README's The host
+    points to, and for Kconfig help and the bindings' descriptions (canon
+    t-e5pa, 2026-11-10). What those carried is in Invariants, the item What the
+    consumer's text leaves here.
+  - The comments of the `config/` files that README links name canon at most
+    once in a file, with its address, and no task ids.
+  - The hardware record, the last item of Invariants, is where a hardware fact
+    and its date go. README's Status lists what has not run on a keyboard; the
+    two change together.
+- The comments of `src/` and `scripts/harness/` hold the reasons in force,
+  without task ids or history (zmk-vfx-lantern#104). A reason has one place,
+  the header of the file that acts on it.
 
 ## Build
 
-- `./scripts/build.sh [shield | board:shield] [--logging] [--kconfig CONFIG_X=V]...
-  [--tag <name>] [--update]`, or `--clean` alone to delete the workspace
-  (flags: its header). Docker, workspace `$ZMK_WS`
+- `./scripts/build.sh [shield | board:shield]... [--logging] [--kconfig CONFIG_X=V]...
+  [--tag <name>] [--update]`, or `--clean` alone (its header has the flags, the
+  workspace and the checks). Docker, workspace `$ZMK_WS`
   (default `~/.cache/zmk-vfx-lantern`), images `firmware/<shield>[-logging][-kconfig][-<tag>].uf2`,
-  then a summary (sha256 prefix, FLASH, RAM, revisions). `--update` moves
-  zmk@main and zmk-keyboards@zephyr-4.1.
+  then a summary (sha256 prefix, FLASH, RAM, revisions).
+  - One run at a time uses a workspace (`$ZMK_WS/.lock`): a second one, or
+    `--clean`, stops at once with exit 1.
+  - `--clean` deletes `ws/`, `module/`, `kconfig/` and `output/` alone: the
+    harness's outputs, in the same default directory, stay. A run refuses, with
+    exit 2, a directory that holds one of the four without both `ws/` and
+    `module/`.
+  - `--update` moves zmk@main and zmk-keyboards@zephyr-4.1. A run updates
+    without it when `config/west.yml` is not the one of the last update that
+    ended well (`ws/.west/lantern-updated`), or when that copy is missing.
+  - One shield on two boards in a run is exit 2, since the shield alone names
+    the image: run them one at a time with `--tag`.
+  - `--logging` adds a USB port to log to, so a target that has the host's port
+    then has two. It is ZMK's snippet `zmk-usb-logging`, because
+    `CONFIG_ZMK_USB_LOGGING=y` alone builds only where the board chooses a CDC
+    ACM node as its console, the Imprint Dongle's here (CI, 2026-12-23).
 - The west topdir is never the module root: `$RUNNER_TEMP/ws` in CI, `$ZMK_WS/ws`
   locally, the repository passed as `-DZMK_EXTRA_MODULES` (as ZMK's
   `build-user-config.yml` does). Never `west init` inside the repository.
+- [scripts/build-targets.sh](scripts/build-targets.sh) alone reads
+  `build.yaml`, for `scripts/build.sh` and for CI's matrix.
 - Per build directory (`$ZMK_WS/ws/build/<image name>/`): `build.log` (west's
   output, FLASH/RAM at its end), `zephyr/.config`, `zephyr/zephyr.dts`,
-  `zephyr/zmk.map`, `zephyr/zmk.elf`. A half's build shows
-  `CONFIG_LANTERN_KEYS=y`, `CONFIG_LANTERN_ON_USB_POWER=y` and
-  `CONFIG_LANTERN_PALETTE=y` in `.config`, with the countdown (every half
-  but the Imprint's right) `CONFIG_LANTERN_COUNTDOWN=y` and
-  `CONFIG_LANTERN_COUNTDOWN_STAGE_MS=10000`, and no `CONFIG_ZMK_RGB_UNDERGLOW`,
-  a `lantern_keys` node with `compatible = "lantern,keys"` and a `palette`
-  node with `compatible = "lantern,behavior-palette"` in `zephyr.dts`, and
-  `keys.c.obj`, `on_usb_power.c.obj` and `palette.c.obj` in `zmk.map`; an
-  Imprint half's `CONFIG_LANTERN_RAIL=y`, a `lantern_rail` node with
-  `compatible = "lantern,rail"` and the strip's `chain-length = < 0x1d >`
-  (29); a Corne half's no `CONFIG_LANTERN_RAIL`, no `lantern_rail` node,
-  `chain-length = < 0x15 >` (21), `CONFIG_LANTERN_GEOMETRY=y` from the
-  effects with `lantern_coords` filled from the chosen
-  `foostan_corne_6col_layout` (42 keys, 168 bytes: key 0 at (50, 87), the
-  thumb key 38 at (598, 358), each a key's centre; read back from the ELF
-  with the SDK's nm and objdump, 2026-10-27) and `lantern_slots` 42 zeros;
-  the Imprint images unchanged to the byte by the rail, slots and coords
-  code of t-41g7 (the same sha256 before and after); the Imprint's right
-  half canon's combination (`config/imprint_right.conf`):
-  `CONFIG_LANTERN_NO_PICTURE=y`, no `CONFIG_LANTERN_COUNTDOWN`, the nine
-  effects' and both intros' symbols with
-  `CONFIG_LANTERN_EFFECT_DEFAULT_CROSS_RING=y` and
-  `CONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=y`, `CONFIG_LANTERN_TEMPO=y`,
-  `CONFIG_LANTERN_GEOMETRY=y` with the overlay's coords, and every effect's
-  file and `star_waves.c.obj` in zmk.map (the check builds of 2026-11-02,
-  canon t-a0c6); a split peripheral half's (canon's both, the Imprint's and
-  the Corne's right) `CONFIG_LANTERN_USB_LATENCY=y` and `latency.c.obj` too,
-  and with the hit node and `CONFIG_ZMK_SLEEP` unset (canon's halves, the
-  Corne's right, the Imprint's right, whose conf turns off the
-  `CONFIG_ZMK_SLEEP=y` of Cyboard's shield) `CONFIG_LANTERN_WAKE_ON_HIT=y`;
-  a split
-  central's (the dongle, the stock left halves) never the latency nor the
-  wake, and a central's (those and the Reviung41) with a CDC ACM port (the
-  dongle's board has one, the Corne's left half and the Reviung41 the node
-  of their overlays, the Imprint's stock left half none)
-  `CONFIG_LANTERN_PORT=y` and `port.c.obj`; the dongle's nothing of
-  the rail or the keys; a half's `CONFIG_LANTERN_INTROS=y`, `CONFIG_LANTERN_INTRO_BANDS=y`
-  and `bands.c.obj`, and `CONFIG_LANTERN_INTRO_DEFAULT_BANDS=y` where no star
-  waves are built (the Imprint's left half); every target
-  `CONFIG_LANTERN_EFFECT=y`, `CONFIG_LANTERN_INTRO=y`,
-  `CONFIG_LANTERN_TEMPO_PICK=y`, `CONFIG_LANTERN_PICK=y` and `effect.c.obj`,
-  `intro.c.obj`, `tempo.c.obj`, `pick.c.obj` from the effect, intro and tempo
-  nodes (`config/effect.dtsi`, `config/intro.dtsi`, `config/tempo.dtsi`, on
-  every target); a
-  central's (the dongle, the stock left halves, the Reviung41)
-  `CONFIG_LANTERN_EFFECT_NEXT=y`
-  and `effect_next.c.obj` from the effect-next node (`config/effect_next.dtsi`,
-  on every target, a driver on the central only), and with the effects or
-  the effect-next node `CONFIG_LANTERN_EFFECT_COLOUR=0` (`.config` writes a hex symbol's default
-  as `0`, autoconf.h as `0x0`); the Corne's left half has `CONFIG_SERIAL=y`,
-  `CONFIG_USB_CDC_ACM=y` and one `cdc-acm-uart` node in its `zephyr.dts`,
-  as the Reviung41 has
-  (the Imprint's stock left half, whose board has no port, no
-  `CONFIG_LANTERN_PORT`: the dongle covers the port there); the
-  Reviung41's no `CONFIG_ZMK_SPLIT`, none of the hit, the layer, the relay,
-  the latency and the wake nor their files, and `cross_ring.c.obj` (the
-  check build of 2026-11-09, canon t-5tyw; on 8428682, before the gates,
-  its build had `LANTERN_PORT` assigned y and got n for
-  `ZMK_SPLIT_ROLE_CENTRAL`, no `CONFIG_LANTERN_EFFECT_NEXT`, and
-  `--kconfig CONFIG_LANTERN_CROSS_RING=y` or `CONFIG_LANTERN_LAYER_KEYS=y`
-  stopped the configure with "Aborting due to Kconfig warnings", the hit
-  or the layer y-selected with unmet dependencies; the five other images
-  were the same to the byte before and after the gates, sha256 and
-  `.config`);
-  `config/pick_keys.dtsi` binds `&effect 1 0xFF0000`,
-  `&effect_next`, `&intro 2 0` and `&tempo 1 0` in a macro never invoked,
-  so the bindings compile as a consumer's keymap would write them.
-  `--kconfig CONFIG_LANTERN_THIN_RING=y`, `CONFIG_LANTERN_DISC=y`,
-  `CONFIG_LANTERN_BEAMS=y`, `CONFIG_LANTERN_WATER=y` or
-  `CONFIG_LANTERN_DART=y` adds
-  `CONFIG_LANTERN_EFFECTS=y` and `CONFIG_LANTERN_FRAMES=y`,
-  `CONFIG_LANTERN_GEOMETRY=y` and, the choice `LANTERN_EFFECT_DEFAULT` with
-  no line of its own, `CONFIG_LANTERN_EFFECT_DEFAULT_<the first built
-  effect>=y` unless a line names another;
-  `CONFIG_LANTERN_STAIN=y` adds `CONFIG_LANTERN_THIN_RING=y`;
-  `CONFIG_LANTERN_CROSS_RING=y` adds `CONFIG_LANTERN_EFFECTS=y`,
-  `CONFIG_LANTERN_GEOMETRY=y` and, on a BLE split, `CONFIG_LANTERN_HIT=y`,
-  which the hit node (`config/hit.dtsi`, on every split target) turns on
-  by itself, with `hit.c.obj`
-  in zmk.map;
-  `CONFIG_LANTERN_HEATMAP=y` adds `CONFIG_LANTERN_EFFECTS=y`,
-  `CONFIG_LANTERN_FRAMES=y` and `CONFIG_LANTERN_GEOMETRY=y` and no node, with
-  `heatmap.c.obj` in zmk.map;
-  `CONFIG_LANTERN_TEMPO=y`, with an effect built, adds
-  `CONFIG_LANTERN_TEMPO_DEFAULT=y` and no file of its own (the beats are
-  `keys.c`'s; `tempo.c.obj` is the pick's, on every target);
-  `CONFIG_LANTERN_LAYER_KEYS=y` adds `CONFIG_LANTERN_EFFECTS=y`,
-  `CONFIG_LANTERN_FRAMES=y` and, where it is the one effect built,
-  `CONFIG_LANTERN_EFFECT_DEFAULT_LAYER_KEYS=y`, and no
-  `CONFIG_LANTERN_GEOMETRY` (it measures nothing); it needs
-  `CONFIG_LANTERN_LAYER=y`, which the layer node (`config/layer.dtsi`, on
-  every split target) turns on by itself, with `layer.c.obj` in every
-  split target's zmk.map and `layer_keys.c.obj` where the effect is built
-  (the layer keys depend on `ZMK_SPLIT_BLE`); a split central
-  (the dongle, the stock left halves) shows `CONFIG_LANTERN_RELAY=y` and
-  `relay.c.obj` from the hit and the layer, a peripheral neither (the
-  check builds of 2026-10-28: all five targets, and the Imprint halves with
-  `--kconfig CONFIG_LANTERN_LAYER_KEYS=y`, whose sorted `.config` against
-  the stock one adds those, and on the right half, a peripheral, where the
-  effect-next node builds no driver (`CONFIG_LANTERN_EFFECT_NEXT` is a
-  central's), `CONFIG_LANTERN_EFFECT_COLOUR=0` too);
-  `CONFIG_LANTERN_INTRO_STAR_WAVES=y` adds `CONFIG_LANTERN_FRAMES=y`,
-  `CONFIG_LANTERN_GEOMETRY=y` and `CONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=y`
-  (the choice `LANTERN_INTRO_DEFAULT` with no line of its own, in place of
-  the bands') and puts `star_waves.c.obj` in zmk.map, as each built effect
-  puts its file's
-  (`thin_ring.c.obj`, the stain's too, `disc.c.obj`, `cross_ring.c.obj`,
-  `beams.c.obj`, `water.c.obj`, `dart.c.obj`, `heatmap.c.obj`,
-  `layer_keys.c.obj`);
-  a half shows `CONFIG_LANTERN_BANDS=y`, or `CONFIG_LANTERN_SOLID=y`,
-  `CONFIG_LANTERN_GRADIENT=y`, `CONFIG_LANTERN_SCATTER=y` or
-  `CONFIG_LANTERN_NO_PICTURE=y` in its place,
-  the gradient with `CONFIG_LANTERN_GEOMETRY=y`, the scatter with
-  `CONFIG_LANTERN_SCATTER_MS=10000` (the choice `LANTERN_PICTURE` has no
-  line of its own: a `--kconfig CONFIG_LANTERN_PICTURE=…` fails the build).
+  `zephyr/zmk.map`, `zephyr/zmk.elf`.
+- **Which Kconfig symbols and source files each target has, and has not, is
+  `scripts/expect/<shield>.txt`.** [scripts/check-expect.sh](scripts/check-expect.sh)
+  compares a build with it, in CI and in `scripts/build.sh`; an image with
+  `--logging` or `--kconfig` is not compared. A pull request that changes
+  `Kconfig` or `CMakeLists.txt` changes the six files too. What they do not say:
+  - In `zephyr.dts` every target has a `palette` node (`compatible =
+    "lantern,behavior-palette"`), and a half and the Reviung41 a `lantern_keys`
+    node (`"lantern,keys"`). An Imprint half has a `lantern_rail` node
+    (`"lantern,rail"`) and the strip's `chain-length = < 0x1d >` (29); a Corne
+    half has no rail node and `< 0x15 >` (21). The Corne's left half and the
+    Reviung41 have one `cdc-acm-uart` node.
+  - The Corne's places are the centres of the chosen
+    `foostan_corne_6col_layout`'s keys. Read back from the ELF with the SDK's
+    nm and objdump on 2026-10-27, `lantern_coords` held 42 keys in 168 bytes,
+    key 0 at (50, 87) and the thumb key 38 at (598, 358), and `lantern_slots`
+    42 zeros.
+  - The code of the rail, the slots and the coords (canon t-41g7) left the
+    Imprint's images unchanged to the byte, and the gates for a keyboard that
+    is not a split (canon t-5tyw, 2026-11-09) the five other targets' images
+    and `.config`.
+  - The wake is off under `CONFIG_ZMK_SLEEP=y`, which Cyboard's shield sets, so
+    the Imprint's right half turns the sleep off (`config/imprint_right.conf`),
+    as canon's halves do.
+  - `CONFIG_PM_DEVICE=y`, from that same `CONFIG_ZMK_SLEEP=y`, is the Imprint's
+    left half's alone. Its zmk.map has `.text.rail_pm_action`.
+  - The port needs a CDC ACM node on the device that runs the keymap. The
+    dongle's board has one, the Corne's left half and the Reviung41 have their
+    overlay's, and the Imprint's left half has none: the dongle covers the port
+    there.
+  - The effect-next node is on every target, its driver on a central alone.
+  - `.config` writes a hex symbol's default as `0`, autoconf.h as `0x0`
+    (`CONFIG_LANTERN_EFFECT_COLOUR`).
+  - `config/pick_keys.dtsi` binds `&effect 1 0xFF0000`, `&effect_next`,
+    `&intro 2 0` and `&tempo 1 0` in a macro never invoked, so the bindings
+    compile as a consumer's keymap would write them.
+- What a `--kconfig` line adds, on a target without it (the Imprint's left half
+  builds no effect):
+  - An effect's line adds `CONFIG_LANTERN_EFFECTS=y`, `CONFIG_LANTERN_FRAMES=y`,
+    `CONFIG_LANTERN_GEOMETRY=y` for every effect but the layer keys, and
+    `CONFIG_LANTERN_EFFECT_DEFAULT_<the first built effect>=y` unless a line
+    names another. Without the effect-next driver it adds
+    `CONFIG_LANTERN_EFFECT_COLOUR=0` too. In zmk.map it adds the effect's file
+    and `hits.c.obj`, the presses that the effects draw.
+  - `CONFIG_LANTERN_STAIN=y` adds `CONFIG_LANTERN_THIN_RING=y`, whose file is
+    the stain's too, and is the default effect where built.
+  - `CONFIG_LANTERN_CROSS_RING=y` on a BLE split asserts `CONFIG_LANTERN_HIT=y`,
+    and `CONFIG_LANTERN_LAYER_KEYS=y` asserts `CONFIG_LANTERN_LAYER=y`. Neither
+    selects it (zmk-vfx-lantern#97, src/effects/cross_ring.c says why): the hit
+    node (`config/hit.dtsi`) and the layer node (`config/layer.dtsi`), on every
+    split target, turn them on by themselves.
+  - The layer keys depend on `ZMK_SPLIT_BLE`, so on the Reviung41 the line does
+    not take and the build fails (scripts/check-conf-taken.sh).
+  - `CONFIG_LANTERN_TEMPO=y`, with an effect built, adds
+    `CONFIG_LANTERN_TEMPO_DEFAULT=y` and no file of its own: the beats are
+    `hits.c`'s, and `tempo.c.obj` is the pick's, on every target.
+  - `CONFIG_LANTERN_INTRO_STAR_WAVES=y` adds `CONFIG_LANTERN_FRAMES=y`,
+    `CONFIG_LANTERN_GEOMETRY=y`, `star_waves.c.obj` and, in place of the bands'
+    line, `CONFIG_LANTERN_INTRO_DEFAULT_STAR_WAVES=y`.
+  - A picture's line, `CONFIG_LANTERN_SOLID=y`, `CONFIG_LANTERN_GRADIENT=y`,
+    `CONFIG_LANTERN_SCATTER=y` or `CONFIG_LANTERN_NO_PICTURE=y`, takes the place
+    of `CONFIG_LANTERN_BANDS=y`; the gradient adds `CONFIG_LANTERN_GEOMETRY=y`,
+    the scatter `CONFIG_LANTERN_SCATTER_MS=10000`. The choice `LANTERN_PICTURE`
+    has no line of its own: `--kconfig CONFIG_LANTERN_PICTURE=…` fails the
+    build.
 - Kconfig merge order, later wins: board defconfig → ZMK `app/prj.conf` → the
   shield's confs → the consumer's `config/<prefix>.conf` files →
   `EXTRA_CONF_FILE` fragments (build.sh: logging, `--kconfig`) → `-DCONFIG_*`.
@@ -335,14 +318,17 @@ how to build. Usage: [README.md](README.md). English only.
 - ZMK tracks `main` and Cyboard's module `zephyr-4.1`, as canon does (its
   CLAUDE.md says why); the weekly run of `build.yml` warns early of an
   upstream break.
-- Against canon's exact tree (its ZMK pin and patches): canon's
-  `./scripts/build-zmk.sh imprint --module <this checkout>` (canon #267,
-  2026-10-19): the images carry `-lantern` and a stamp of canon's pinned
-  inputs plus that variant, which `dongle.py check` reports as `debug`.
+- Against canon's exact tree (its ZMK pin and patches): CI builds canon's
+  `imprint_dongle` on a pull request (the CI item, below). Its halves are built
+  by hand, with canon's `./scripts/build-zmk.sh imprint --module <this checkout>`
+  (canon #267, 2026-10-19): the images carry `-lantern` and a stamp of canon's
+  pinned inputs plus that variant, which `dongle.py check` reports as `debug`.
 - The tool's tests, `python3 -m unittest discover tools`
   ([tools/test_lantern_port.py](tools/test_lantern_port.py)): a
   pseudo-terminal in the port's place with a thread fed as `src/port.c`'s
-  `feed()` is, LINE_LIMIT and the overflow included (the prelude dropping a
+  `feed()` is, LINE_LIMIT and the overflow included (the tests compute
+  LINE_LIMIT from `src/port.c`'s macros and the picks' tables, and fail where
+  they cannot read one; the prelude dropping a
   leftover set, the reply found among a logging image's lines, the stale
   output read away, `not ready` asked again and a vanished device looked
   for again within `--wait`, the exit codes), ioreg's plist and a sysfs tree
@@ -354,54 +340,79 @@ how to build. Usage: [README.md](README.md). English only.
   a failing test hung the suite that way once (the refutation above).
   `.github/workflows/tools-test.yml` runs them on the Ubuntu runner's
   python3 and the macOS runner's `/usr/bin/python3` (the 3.9 floor) on a
-  change under `tools/`, with a ten-minute limit.
-- The host harness, [scripts/harness/run.sh](scripts/harness/run.sh) (its
-  header lists the steps, what a new effect or intro needs in the harness,
-  and where the outputs go: a directory a checkout, one run at a time; clang
-  on the Mac, never in CI): the real `src/keys.c` with the intros and the
-  effects as one translation unit over stubbed Zephyr (canon's halves'
-  tables), each program checking what it draws; the rail rule's 11 scenes,
-  and the wake's 10 more in a build with it, over the real
-  `src/on_usb_power.c` in four builds (with and without the wake, with and
-  without the rail; the settle is 100 ms with the rail, 0 without); the
-  central's `src/layer.c` over canon's keymap and a synthetic 76-key one;
-  the Kconfig combinations with `-fsyntax-only`; and `run.sh equiv [REF]`,
-  REF's `src/` (default: the merge base with `origin/main`) and this tree's
-  under one program built as canon's halves are, their frames compared to
-  the byte: both intros, every effect, the layer keys over a state, the
-  pick's colour and the tempo (`harness_dump.c` lists the script; REF has
-  the tempo, aeec40c, or later); and the port step, the palette, the picks,
-  the effect-next key and the port over their real sources, each its own
-  translation unit as the build compiles them (`port/`, canon t-5tyw):
-  a keyboard that is not a split (a line stored and applied here, saved,
-  asked back, refused before the load), a split central without key LEDs
-  (a line to both halves, the resend a second after a half's report) and
-  a split half (the central's invocations stored and applied); on
-  2026-11-09 each of 13 mutants of the sources failed it (a send left to
-  the split central, the event's source unguarded, no settings gate, no
-  repaint, no clearing of the effects, a resend at once or at a report of
-  0, an unchanged palette saved, the next key's colour dropped, the next
-  key over the whole table where the keyboard builds effects, which an
-  Opus review found its first checks blind to, two intros taken, the
-  pairs' packing). The flags are written out, so the step sees no Kconfig
-  gate: the Reviung41's check build does (below). A change to the engine,
-  an effect, an
-  intro, the rule or `src/layer.c` runs `./scripts/harness/run.sh` before
-  the Docker check builds (exit 0: every program exited 0, each ending in
-  `fails 0` or `0 failure(s)`). A change to the engine, an effect or an
-  intro that must not move a pixel also runs `run.sh equiv`, which compiles
-  neither `src/on_usb_power.c` nor `src/layer.c` (the `policy` and
-  `central` steps check those).
-- CI: `build.yml` → the local reusable `zmk-build.yml` (it says why not ZMK's),
-  whose build fails when a line of `config/` does not take, Kconfig's
-  `was assigned the value` warning, which Zephyr prints and builds on
-  (canon t-5tyw, 2026-11-09: 8428682's Reviung41 dropped `CONFIG_LANTERN_PORT`
-  so and built green; `scripts/build.sh` fails the same way, so a
-  `--kconfig` line that does not take fails a local build too; all six
-  targets had none of the warning then);
-  `shellcheck.yml`; the fleet gates. `release.yml` keeps a rolling draft
-  release of the notes alone (glyph's reusable, verdict-only: the module ships
-  no image), tagged when published by hand; consumers still pin a commit.
+  change under `tools/` or to the port's sources (its paths), with a
+  ten-minute limit.
+- The host harness, [scripts/harness/run.sh](scripts/harness/run.sh): the
+  module's real sources over stubbed Zephyr and ZMK, compiled with clang on
+  macOS or Linux, each program checking what it draws or sends. Its header
+  lists the steps, what a new effect, intro or picture needs in the harness,
+  and where the outputs go (a directory a checkout, one run at a time).
+  - A change under `src/` or `scripts/harness/` runs `./scripts/harness/run.sh`
+    before the Docker check builds (exit 0: every step passed). Every `.c` file
+    under `src/` is compiled by a step.
+  - `.github/workflows/harness.yml` runs every step but `equiv` on a pull
+    request or a push to main that changes either. It is no required check,
+    because a pull request outside those paths starts no run.
+  - A change to the engine, an effect or an intro that must not move a pixel
+    also runs `run.sh equiv [REF]`: REF's `src/` (default: the merge base with
+    `origin/main`) and this tree's under one program, their frames compared to
+    the byte, once a picture. An effect or an intro that REF has no file for is
+    left out of both trees and named, so a pull request that adds one can show
+    that the others did not move. `CONFIG_LANTERN_BRIGHTNESS` is 17 there, one
+    above the picture's 16, so that a level taken for the other shows. It
+    compiles neither the rail rule nor the split's sources (`src/layer.c`,
+    `src/hit.c`, `src/relay.c`, `src/latency.c`): the `policy`, `central` and
+    `link` steps check those.
+  - Two keyboards stand behind the engine's steps: canon's halves, and a ten-key
+    one whose keys' places come from a physical layout, built with `slots` and
+    without. The `port` step has a keyboard that is not a split, a split central
+    without key LEDs and a split half.
+  - What the engine does for every effect (the cap, a frame shared with the
+    crossing ring, a change of the pick, the blank, the wrap of a hit's time) is
+    `harness_engine.c`'s, over a table of the effects. The `effects` step fails
+    until a new effect has its line there.
+  - The flags are written out, so no step sees a Kconfig gate: the check builds
+    do.
+  - On 2026-11-09 each of 13 mutants of the port step's sources failed it: a
+    send left to the split central, the event's source unguarded, no settings
+    gate, no repaint, no clearing of the effects, a resend at once or at a report
+    of 0, an unchanged palette saved, the next key's colour dropped, the next key
+    over the whole table where the keyboard builds effects, which an Opus review
+    found its first checks blind to, two intros taken, the pairs' packing. Since
+    zmk-vfx-lantern#101 a report of 0 asks for a resend, and a mutant that sends
+    none at 0 fails the step (2026-12-24).
+- CI: `build.yml` → the local reusable `zmk-build.yml` (it says why not ZMK's).
+  Keep the job id `build` and the job name: they form the required checks
+  `build / Build (<board>, <shield>)`.
+  - **A line of `config/` that does not take fails the build**, in CI and in
+    `scripts/build.sh`, a `--kconfig` line there too. Kconfig only warns (`was
+    assigned the value`) and Zephyr builds on, as 8428682's Reviung41 did
+    without its `CONFIG_LANTERN_PORT` (canon t-5tyw, 2026-11-09).
+    [scripts/check-conf-taken.sh](scripts/check-conf-taken.sh) unfolds the
+    warning first, which kconfig.py folds at 100 columns. A line-by-line read
+    missed it: with `CONFIG_LANTERN_LAYER_KEYS=y` the Reviung41 was green on
+    2026-12-23 (run 51250127438), and red with the script (run 51255034150). A
+    warning about a symbol that no line of `config/` sets passes: both right
+    halves' boards set a `ZMK_USB=y` that a peripheral refuses.
+  - A pull request to main or a push to main that changes no file the build
+    reads runs those jobs with their steps skipped: `scripts/build-scope.sh`
+    lists such files in `unread()` and builds for anything else (its header says
+    how an entry is measured; `tests/build-scope.test.sh` is its table, which
+    `build-scope-test.yml` runs). A script, a workflow or an action that a step
+    of the build job comes to call leaves that list in the same pull request.
+  - On a pull request each of those jobs also builds the base branch's image in
+    the same place, and says in its summary and its log how the two compare:
+    byte-identical, or the change in FLASH and RAM. That shows that a comment or
+    a refactoring moves no image, in place of two builds by hand. The API gives
+    no summary: `gh run view <run> --log | grep '\*\*'` prints the lines. The
+    step never turns the job red.
+  - The job `Build (akira-toriyama/canon, imprint_dongle)` builds canon's main
+    with this checkout in place of its pin, on a pull request that changes a
+    file the build reads and on a manual run. It is no required check: a change
+    that canon has to follow stays red until canon's main has its half.
+  - `shellcheck.yml`; the fleet gates. `release.yml` keeps a rolling draft
+    release of the notes alone (glyph's reusable, verdict-only: the module ships
+    no image), tagged when published by hand; consumers still pin a commit.
 - The consumer's shape under ZMK's own CI is
   [zmk-config-lantern-check](https://github.com/akira-toriyama/zmk-config-lantern-check)
   (canon t-c95r, 2026-11-08): a fork of ZMK's `unified-zmk-config-template`
@@ -429,11 +440,22 @@ how to build. Usage: [README.md](README.md). English only.
   left half dark, 2026-10-19), and with `CONFIG_ZMK_SLEEP=n` nothing turns
   the rail off again. The module drives the node's `gpios` itself
   (`CONFIG_LANTERN_RAIL`, on by default with the node); the hog holds the
-  pin low from POST_KERNEL until it does. **Without the node the rule runs
-  the same machine with a rail that is nowhere** (`rail_set()` does nothing,
-  the settle is 0 ms; canon t-41g7): the supply is the board's, ZMK's
-  `ext_power` driver's or always on, and dark is the black frame; a
-  consumer whose LEDs cannot be unpowered loses only the saving.
+  pin low from POST_KERNEL until it does.
+  - The node is a device too, with a PM action under `CONFIG_PM_DEVICE`
+    (`rail_pm_action()` in `src/on_usb_power.c`). ZMK suspends every device
+    before it powers the SoC off, at a soft off and at `CONFIG_ZMK_SLEEP`'s
+    sleep, and the rail drops there; without the action the SoC could stop with
+    the rail on. The header's "The power-off" has the cases.
+  - The pin is configured in `lantern_init()` (SYS_INIT, APPLICATION), not by an
+    init of the device: Zephyr refuses a device init at APPLICATION
+    (`Z_DEVICE_CHECK_INIT_LEVEL`).
+  - **Without the node the rule runs the same machine with a rail that is
+    nowhere** (`rail_set()` does nothing, the settle is 0 ms; canon t-41g7): the
+    supply is the board's, ZMK's `ext_power` driver's or always on, and dark is
+    the black frame. LEDs that cannot be unpowered lose the saving. Where the
+    supply is the `ext_power` driver's, an off that it saved is restored at
+    boot, and the module then paints LEDs without power: README's Nothing lights
+    has the symptom and the cures.
 - **ZMK's underglow stays off on a half (`CONFIG_ZMK_RGB_UNDERGLOW=n`, asserted
   in `src/keys.c`): the module is the strip's one writer.** `rgb_underglow.c`
   repaints every LED with its one colour and effect at each 50 ms tick while
@@ -471,44 +493,50 @@ how to build. Usage: [README.md](README.md). English only.
   crosses to the painter as one atomic), so the light, the blank and the
   boot light are system work queue calls, the refresh any thread's.
 - **The idle timeout is ZMK's `CONFIG_ZMK_IDLE_TIMEOUT`, set by the consumer,
-  and the dark is ZMK's idle state, or the wake's end (below)**: it already counts a half's keys,
-  sensors and pointing input. The countdown (`CONFIG_LANTERN_COUNTDOWN`)
-  changes the picture every `CONFIG_LANTERN_COUNTDOWN_STAGE_MS` (10 s) from
-  a clock of its own, the half's key positions
-  (`zmk_position_state_changed`), kept while dark too: ZMK keeps the time of
-  its last input to itself. A light does not restart that clock (a cable
-  plugged into a half that typed a while ago lights the stage its keys say;
-  Opus review 2026-10-20) unless it is already past the idle timeout, the
-  sign that a sensor or pointing input woke ZMK; such input moves ZMK's idle
-  and not this clock (canon t-gsm2: the Imprint's trackballs are unused). Up
-  to 750f413 a stage was the timeout over the colour count and the last
-  colour held until the dark; the user chose the ten-second cycle on
-  hardware (t-x82q). A cable plugged into an idle half plays the boot
-  light's intro and goes dark at its end, a timed light that needs no idle
-  event, and lights nothing else until its next key or the other half's (the
-  wake), by design (the source
-  says why). **The one input of the rule that is the module's own is the
-  wake** (`CONFIG_LANTERN_WAKE_ON_HIT`, canon t-6ttk, 2026-10-28; the
-  research of 2026-10-20 had deferred it, the user chose it): a key press
-  of another half, which the central relays as the hit, is no input to
-  ZMK on a peripheral (the command handler raises no event, and a fake
-  position or sensor event would go to the central as a key), so a half
-  dark for idle never lit at the other half's keys, and an effect that
-  crosses the split stopped at the dark half after the idle timeout (canon's five minutes) without
-  its own key; the rule now keeps the half in use for the idle timeout from
-  the last relayed press, on a clock of its own (`src/on_usb_power.c`: one
-  atomic the hit handler writes from the Bluetooth receive queue, one
-  delayable item on the system work queue that re-reads it at each run, so
-  no press is lost to a reschedule), ZMK's activity left IDLE meanwhile
-  (its battery sampling stays paused). The waking press itself, own or
-  relayed, draws no effect (`src/keys.c` drops a press while dark, and the
-  light follows, after the rail's settle where there is one): the next does. Off under `CONFIG_ZMK_SLEEP`
-  (Kconfig), where ZMK powers the SoC off in the work item that raises
-  SLEEP and a rail the wake kept on could stay on in System OFF; Cyboard's
-  stock Imprint halves have sleep on, which the module's Imprint check build
-  turns off on its right half (`config/imprint_right.conf`), as canon does
-  on its halves, so that half builds the wake, as the Corne's right half
-  does.
+  and the dark is ZMK's idle state, or the wake's end (below)**: it already
+  counts a half's keys, sensors and pointing input.
+  - The countdown (`CONFIG_LANTERN_COUNTDOWN`) changes the picture every
+    `CONFIG_LANTERN_COUNTDOWN_STAGE_MS` (10 s) from a clock of its own, since ZMK
+    keeps the time of its last input to itself. The clock counts the half's own
+    keys, while dark too; a split central gets the other half's position events
+    as well and leaves them out.
+  - A light does not restart that clock: a cable plugged into a half that typed a
+    while ago lights the stage its keys say (Opus review 2026-10-20). Past the
+    idle timeout it does, the sign that something this clock does not count lit
+    the half: a sensor or pointing input (canon t-gsm2: the Imprint's trackballs
+    are unused), or the other half's key, through ZMK's activity on a split
+    central and through the wake on a peripheral.
+  - Up to 750f413 a stage was the timeout over the colour count, and the last
+    colour held until the dark; the user chose the ten-second cycle on hardware
+    (t-x82q).
+  - A cable plugged into an idle half plays the boot light's intro and goes dark
+    at its end, a timed light that needs no idle event. It lights nothing else
+    until its next key or the other half's (the wake), by design (the source says
+    why).
+- **The one input of the rule that is the module's own is the wake**
+  (`CONFIG_LANTERN_WAKE_ON_HIT`, canon t-6ttk, 2026-10-28; the research of
+  2026-10-20 had deferred it, the user chose it).
+  - The reason: a key press of another half, which the central relays as the hit,
+    is no input to ZMK on a peripheral. The command handler raises no event, and
+    a fake position or sensor event would go to the central as a key. So a half
+    dark for idle never lit at the other half's keys, and an effect that crosses
+    the split stopped there after the idle timeout (canon's five minutes).
+  - The rule keeps the half in use for the idle timeout from the last relayed
+    press, on a clock of its own (`src/on_usb_power.c`): one atomic that the hit
+    handler writes from the Bluetooth receive queue, and one delayable item on
+    the system work queue that re-reads it at each run, so no press is lost to a
+    reschedule. ZMK's activity stays IDLE meanwhile, and its battery sampling
+    paused.
+  - The waking press itself, own or relayed, draws no effect: `src/keys.c` drops
+    a press while dark, and the light follows, after the rail's settle where
+    there is one. The next press draws.
+  - It is off under `CONFIG_ZMK_SLEEP` (Kconfig), where ZMK powers the SoC off in
+    the work item that raises SLEEP. That can be before the black frame is out,
+    and LEDs whose supply neither a `lantern,rail` node nor ZMK's `ext_power`
+    driver switches would keep their picture in System OFF.
+  - Cyboard's stock Imprint halves have sleep on. The Imprint's right check build
+    turns it off (`config/imprint_right.conf`), as canon does on its halves, so
+    that half builds the wake, as the Corne's right half does.
 - A target without a `lantern,keys` node builds none of the painting
   (`CONFIG_LANTERN_KEYS` depends on `DT_HAS_LANTERN_KEYS_ENABLED`) and none of
   the rule (`CONFIG_LANTERN_ON_USB_POWER` depends on `LANTERN_KEYS`: the rule
@@ -521,12 +549,12 @@ how to build. Usage: [README.md](README.md). English only.
   `KEY_COUNT` is `ZMK_KEYMAP_LEN` (the longest physical layout's map where
   the keyboard has layouts, else the chosen matrix transform's: a Corne
   consumer who chooses the 5-column layout still writes 42 slots), never a
-  table's length, and `src/keys.c`
-  asserts the lengths (`positions` as many as the strip's `chain-length`,
-  `slots` as many as the keymap where given, `coords` twice that where
-  given) and the ranges (a position below the key count, a slot below
-  `LANTERN_PALETTE_SLOTS`, a coordinate at most 30000 so that a squared
-  distance fits 32 bits), and nothing about the order or the places: a wrong
+  table's length. `src/board.c` asserts the lengths (`slots` as many as the
+  keymap where given, `coords` twice that where given) and the ranges (a
+  position below the key count, a slot below `LANTERN_PALETTE_SLOTS`, a
+  coordinate at most 30000 so that a squared distance fits 32 bits), and
+  `src/keys.c` that `positions` has as many entries as the strip's
+  `chain-length`. Nothing asserts the order or the places: a wrong
   order paints the right colours on the wrong keys, a wrong table a ring that
   is round in the matrix and not on the board, which only the hardware shows
   (canon t-69g7 took Cyboard's own chain order, its QMK firmware's LED map,
@@ -548,7 +576,9 @@ how to build. Usage: [README.md](README.md). English only.
 - **The palette's node is named `palette` on every device of a split, and the
   two parameters of an invocation are a wire format**: ZMK's split transport
   carries a behavior by its node name (at most 8 characters: the Bluetooth
-  payload's `ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN` is 9 with the terminator) and
+  payload's `ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN` is 9 with the terminator;
+  `src/node_name.h` asserts it at build time, and a new behavior that is sent to
+  the halves calls its `LANTERN_ASSERT_NODE_NAME(DT_DRV_INST(0))` once) and
   param1/param2, so the central and the halves must agree on the name and on
   the packing (`src/palette.c`: param1 = pair << 24 | the first slot's
   0xRRGGBB, param2 = the second's). A change to either is a change on every
@@ -630,7 +660,7 @@ how to build. Usage: [README.md](README.md). English only.
   (2026-11-02), had 9; a device that ran either may hold it in its
   settings. A half notes a relayed
   press from the Bluetooth receive queue (`lantern_keys_hit()`:
-  `src/keys.c`'s hit ring advances by compare-and-set, so any of ZMK's
+  `src/hits.c`'s ring advances by compare-and-set, so any of ZMK's
   cooperative threads may note; `keys.h` lists the hit among the callers)
   and never moves the countdown's clock with it. With the hit built, the
   beams, the thin ring, the disc, the water and the dart draw the other
@@ -659,7 +689,10 @@ how to build. Usage: [README.md](README.md). English only.
   (`zmk_peripheral_battery_state_changed`, hence the asserted
   `CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING`): ZMK's split central
   raises no event of its own for a half's connection, and the report after a
-  (re)connection is the one signal it does raise. The palette's and the
+  (re)connection is the one signal it does raise. A report of 0 counts as any
+  other: ZMK sends 0 at a disconnection and for an empty battery alike, and
+  drops what is sent to a half that is gone (one "Source not connected" line an
+  invocation in the central's log). The palette's and the
   picks' sends each wait a second for the discovery to finish; a half saves
   only a changed palette or pick.
 - **A pick picks among what is built, and never hides what the host sent**
@@ -705,65 +738,50 @@ how to build. Usage: [README.md](README.md). English only.
 - The port (`src/port.c`) is the central's, the device where the keymap
   runs, as are the sends it calls (`src/pick.c`, `src/palette.c`) and the
   effect-next key: `!ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL`, ZMK's own form
-  (its `app/src/studio/Kconfig`, `app/src/pm.c`), in Kconfig and C alike;
-  the resends stay a split central's (`ZMK_SPLIT_ROLE_CENTRAL`), and ZMK's
-  binding event has a source only on a split (`src/send.h`). It reads every word (the palette's,
-  the picks') in one file because a device keeps one UART callback, and never
-  touches the port's rate: 1200 baud is zmk-vfx-beacon's bootloader entry, 2400
-  its screen dump, both the CDC driver's rate callback; this file is the UART
-  interrupt callback, which nothing else in a canon image sets. **The
-  callback runs on the USB device work queue (1 KiB of stack) and only
-  collects bytes**: a complete line goes through a message queue to the
-  system work queue, where the parse, the behavior and the reply run (Opus
-  review 2026-10-19: the behavior path's frames do not fit the USB queue's
-  stack with margin). Replies are never commands: a line shaped like a reply
-  is ignored, so an echoing host cannot start a loop; before the settings
-  have loaded a command gets an error.
-- **A new effect is a line in `LANTERN_EFFECT_LIST` (`src/effect.h`), its
-  Kconfig symbol `LANTERN_<SYMBOL>` (depends on `LANTERN_KEYS`, selects
-  `LANTERN_EFFECTS` and, when it measures the board, `LANTERN_GEOMETRY`) and
-  its member of the choice `LANTERN_EFFECT_DEFAULT`, a file under
-  `src/effects/` defining its table entry (`src/frame.h`'s
-  `struct lantern_effect_entry`: its life, a function returning the design's
-  floor or the board's measure when longer, `lantern_life()` over
-  `src/keys.c`'s `lantern_board()`, under `LANTERN_EFFECT_LIFE_MAX_MS`; its
-  draw; for a lasting state its picture and clear hooks; and in `serves` any
-  other line's bit it draws for) and that file's line in `CMakeLists.txt`,
-  never a change to
-  `src/keys.c`**: the engine builds its table from the list, in the list's
-  order, pairing each line's bit with its entry, and dispatches on that bit
-  and the entry's `serves` (the thin ring's entry names the stain's bit, so
-  the dyeing ring is one draw, first). An effect writes only the frame it is handed
-  and its own state, keeps every constant it needs in its file, and asserts
-  its design's life against `LANTERN_EFFECT_LIFE_MAX_MS`, under which
-  `lantern_life()` holds the board's; the board is measured once at boot on
-  the main thread (`src/keys.c`'s `board_init()`), and the frame's thread
-  reads it. The beams and the heatmap are the lives without a board term:
-  the beams' fade answers to the gap between the halves, and the heatmap's
+  (its `app/src/studio/Kconfig`, `app/src/pm.c`), in Kconfig and C alike.
+  The resends stay a split central's (`ZMK_SPLIT_ROLE_CENTRAL`,
+  `src/send.h`), and ZMK's binding event has a source only on a split
+  (`src/local_event.h`, which makes the event for the palette, the picks, the
+  hit and the layer).
+  - It reads every word (the palette's, the picks') in one file because a device
+    keeps one UART callback, and never touches the port's rate: 1200 baud is
+    zmk-vfx-beacon's bootloader entry, 2400 its screen dump, both the CDC
+    driver's rate callback. This file is the UART interrupt callback, which
+    nothing else in a canon image sets.
+  - ZMK Studio over USB sets that callback too, at POST_KERNEL, and the port at
+    APPLICATION would replace it. So `CONFIG_LANTERN_PORT` is off by default with
+    `CONFIG_ZMK_STUDIO_TRANSPORT_UART`, and `ports[]` leaves the chosen
+    `zmk,studio-rpc-uart` out. Built on 2026-12-24, not run on hardware: with
+    Studio the Corne's left half defaults to no port, and with
+    `CONFIG_LANTERN_PORT=y` reads its overlay's alone; the Imprint's left half,
+    whose one CDC ACM port is Studio's, stops at a BUILD_ASSERT.
+  - **The callback runs on the USB device work queue (1 KiB of stack) and only
+    collects bytes**: a complete line goes through a message queue to the
+    system work queue, where the parse, the behavior and the reply run (Opus
+    review 2026-10-19: the behavior path's frames do not fit the USB queue's
+    stack with margin).
+  - The words are one table, `words[]`. A fourth pick adds its row there, its
+    count to `LINE_LIMIT`, and its names to the length checks (`NAME_FITS_`, and
+    `UNKNOWN_FITS_` where an error lists them).
+  - Replies are never commands: a line shaped like a reply is ignored, so an
+    echoing host cannot start a loop. Before the settings have loaded, a command
+    or an ask gets the error `not ready`: the port has a settings commit handler
+    of its own (`lantern/port`, no key), and `handle()` refuses until it has run.
+- **The steps for a new effect are in `src/effect.h`'s header, the contract of
+  its entry in `src/frame.h`'s**: a line never changes its bit or name, and
+  `src/keys.c` never changes for an effect. A new effect adds its row to README's
+  effects table too (`#the-effects-table`), the only list of the effects' names
+  and masks in README. The beams and the heatmap are the lives without a board
+  term: the beams' fade answers to the gap between the halves, and the heatmap's
   is its hottest key's cooling.
-- **A new intro is a line in `LANTERN_INTRO_LIST` (`src/intro.h`), its
-  Kconfig symbol `LANTERN_INTRO_<SYMBOL>` (depends on
-  `LANTERN_ON_USB_POWER`, selects `LANTERN_INTROS` and, when it moves,
-  `LANTERN_FRAMES`, and `LANTERN_GEOMETRY` when it measures the board) and
-  its member of the choice `LANTERN_INTRO_DEFAULT`, a file under `src/intros/`
-  defining its table entry (`src/frame.h`'s `struct lantern_intro_entry`: its
-  length, which the rail rule keeps the LEDs lit for; a start, for a seed; its
-  draw, handed the time since the boot light opened and the frame's shades,
-  true while it moves and black from a moving one's end) and that file's line
-  in `CMakeLists.txt`, never a change to `src/keys.c` or
-  `src/on_usb_power.c`**: the engine resolves the pick when the rail rule
-  opens the boot light (the first built bit of the stored pick in the table's
-  order, else the default; on the system work queue), starts the intro and
-  hands the rail rule its length, and the frame's thread reads the row. The
-  bands (`src/intros/bands.c`) are a second of the palette's bands whatever
-  the picture (the boot light of before the table for the no picture and the
-  bands picture; the solid, the gradient and the scatter showed their own
-  picture then), one still frame; the star waves (`src/intros/star_waves.c`) the show, whose
-  thirds show at the design's level or what the cap allows with every key
-  lit, whichever is less, which at a brightness of 15 % or below on canon's
-  halves (or more LEDs) is less than before, where the cap held the whole
-  frame instead. No intro built (`CONFIG_LANTERN_INTRO_BANDS=n` and no
+- **The steps for a new intro are in `src/intro.h`'s header, the contract of its
+  entry in `src/frame.h`'s**: neither `src/keys.c` nor `src/on_usb_power.c`
+  changes for an intro. No intro built (`CONFIG_LANTERN_INTRO_BANDS=n` and no
   other) is no boot light.
+- **An init that reads the board's measure calls `lantern_board_measure()`
+  itself** (`src/board.c`, declared in `src/frame.h`), as the star waves'
+  `depth_init()` does: the linker orders the inits of one priority, so the
+  board's own (`board_init()`) may run later.
 - **An effect never dims the picture, and a frame draws at most CAP**
   (`src/keys.c`): an effect pulls an LED from the picture toward its colour,
   and the cap takes any excess out of the effects' brightening alone. CAP is
@@ -847,6 +865,35 @@ how to build. Usage: [README.md](README.md). English only.
   2026-11-10), and the thumb clusters, half a unit off the bottom row and the
   inner column, are the beams' two rows of three and three columns of two a
   half, the two clusters sharing their rows.
+- **What the code's comments leave here** (moved out of `src/` and
+  `scripts/harness/` by zmk-vfx-lantern#104, 2026-12-24): the user's choices,
+  what was measured, and the defects behind a number.
+  - The user's choices: the boot light plays under the no picture too
+    (2026-10-19, canon t-6ttk), and when a cable is plugged in (canon t-5v1f).
+    The star waves' first script ended in a white burst and a rainbow, which the
+    user took out on 2026-10-22 for having nothing to do with red, blue and green;
+    the stars' white heads went on 2026-10-27 (canon t-ky8x), the day the flow
+    came, more scenes at the same pace (canon t-x46t).
+  - `src/hits.c`: the ring went from 8 hits to 16, since 8 held five presses a
+    second under the crossing ring (2026-10-26, kept on 2026-11-02, canon t-gwsw).
+    A hit cleared by the longest built life alone read as a new press 262 s later
+    (2026-10-26), and beats kept in 18 bits did the same, the tempo running 1.5
+    times as fast (2026-11-02; they are 32 bits now).
+  - `src/effects/`: the disc's life was too short, and a far key went black in the
+    middle of its fade (2026-10-26). The water's wave went from two key units to
+    three, since two read as a blinking checkerboard (2026-10-26). The heatmap's
+    first version kept the newest number it had counted, and missed presses
+    (2026-11-02); that a half warms by its own keys alone is the design's choice
+    (2026-10-28, canon t-6ttk).
+  - `src/on_usb_power.c`: a cable pulled and plugged within the settle let the
+    first frame out before the LEDs' supply was up (2026-10-21, canon t-gwsw).
+  - Read from the disassembly, not measured on a device: the square roots of a
+    frame took about 0.7 ms with 8 hits (2026-10-21; with 16 unmeasured), a
+    latency request about 0.7 KB of stack (2026-10-20), and `intro_led()`'s locals
+    24 bytes in the star waves' first script and 40 in the second.
+  - Read from ZMK 4dd95d78's sources on 2026-10-19: with a run queue of 5 the
+    first half's slots 0-1 are the ones dropped. That a palette may be lost at all
+    is canon's choice (t-0967), and the hit's and the crossing ring's (t-6ttk).
 - Hardware verification is canon's: flash with canon's `scripts/flash-dongle.sh
   imprint_left` / `imprint_right` (a data cable, USB power), read a `--logging`
   image's lines with its `dongle.py log`, set and ask the palette with its
@@ -855,14 +902,16 @@ how to build. Usage: [README.md](README.md). English only.
   which on 2026-11-08 asked canon's Imprint Dongle, its pinned image of
   f29e307, its three picks (`intro none`, `tempo none`, `effect thin-ring`),
   before and after the prelude was added, got `effect error: no such effect
-  (the names: effect?)` for a made-up name, exit 1, exit 2 for `effect none`
+  (the names: effect?)` for a made-up name (the reply lists the names since
+  zmk-vfx-lantern#99), exit 1, exit 2 for `effect none`
   as usage, and timed out with exit 1 on a word the firmware does not read;
   the first draft refused the name of a device with two ports (another ZMK
   device on the same Mac) with exit 2, and the rule since, one device's
   first port, is the unit test's, not re-measured; no set was sent, the
   dongle's palette being the morning's; canon t-t63a).
   Hardware claims here and in task bodies carry a date; README carries none
-  (it is the consumer's). **The hardware record**, the one keyboard this
+  (it is the consumer's).
+- **The hardware record**, the one keyboard this
   module has run on, canon's Cyboard Imprint: builds for both halves
   against ZMK `main` and Cyboard's `zephyr-4.1` (CI, and canon's own tree
   with its patches, 2026-10-19). The USB rule and the boot light on both
@@ -934,17 +983,26 @@ how to build. Usage: [README.md](README.md). English only.
   user's OK on sight; its pick the same day on canon's product images of
   aeec40c on the dongle and both halves: `tempo none` after the flash, then
   `tempo ok off`, `tempo ok on` and the ask `tempo on` (whether a half
-  followed `off` was not looked at). Not on
-  hardware: the conf's colours (`CONFIG_LANTERN_COLOUR_0` to `_5`; the host
-  harness and the Corne check build, canon t-gwsw: canon's host hands a
-  palette every morning), the key bindings `&effect`, `&effect_next`, `&intro`
-  and `&tempo`, the rail-less
-  rule, the slot default and the physical layout's places (the Corne
-  check build and the host harness only, canon t-41g7; no such keyboard
-  at hand), and a keyboard that is not a split, its port, its sends and
-  the crossing ring without the hit (the Reviung41 check build, the host
-  harness's port step and, for the ring, its combos step only, canon
-  t-5tyw; none at hand either).
+  followed `off` was not looked at). README's way to measure `positions`
+  (2026-12-24, canon's left half, two trial images, canon t-514n): with
+  `CONFIG_LANTERN_PALETTE=n` the conf's six colours showed, and the two images'
+  colours gave the six thumb keys the LED numbers of canon's `positions`; the
+  other 23 keys were not compared one by one. The pinned images of 03a2daf
+  (2026-12-24, on the Imprint Dongle and both halves, canon t-514n):
+  `dongle.py check` said `current` for the three, and the user found the keys
+  and the light in order.
+  - Not on hardware, and README's Status says so too: the key bindings
+    `&effect`, `&effect_next`, `&intro` and `&tempo`; the rail in System OFF,
+    after a soft off (zmk-vfx-lantern#95, read from ZMK's sources and held in the
+    harness's policy step; left out of the session of 2026-12-24); the port on a
+    central with ZMK Studio over USB (built only).
+  - No such keyboard at hand (canon t-41g7, t-5tyw): the rail-less rule (the
+    policy step's builds without the rail, the Corne check build); the slot
+    default and the physical layout's places (the harness's ten-key keyboard, the
+    Corne check build); the nice!nano's rail as README writes it (built only); a
+    keyboard that is not a split, its port, its sends and the crossing ring
+    without the hit (the Reviung41 check build, the port step and, for the ring,
+    the combos step only).
 
 ## Commits, pull requests, fleet files
 
@@ -964,7 +1022,12 @@ how to build. Usage: [README.md](README.md). English only.
   zmk-vfx-beacon, carried here too, so no screenshot or picture of the LEDs ever
   enters this public tree (the repository tracks no binary).
 - Fleet-managed, never edited here (fleet-sync in akira-toriyama/.github
-  overwrites them from its `fleet/`):
-  `.github/workflows/{actionlint,commit-lint,repo-policy,taplo,task-lane,version-preview,zizmor}.yml`,
-  `.github/zizmor.yml`, `.github/dependabot.yml`, `docs/commit-convention.md`.
-  `glyph.toml` came from `glyph init --gemoji`: edit it, never regenerate it.
+  overwrites them from its `fleet/`): the files that
+  `grep -rl 'managed by fleet-sync' .github docs` lists, and
+  `docs/commit-convention.md` and `.github/textlint.yml`, which carry no such
+  line. A plain `grep fleet-sync` lists `picture-ban.yml` too, which is this
+  repository's own.
+- A pull request of more than 10 changed lines stays red at `review-gate` until
+  its reviewer adds the `reviewed` label
+  ([docs/review-gate.md](https://github.com/akira-toriyama/.github/blob/main/docs/review-gate.md)).
+- `glyph.toml` came from `glyph init --gemoji`: edit it, never regenerate it.
